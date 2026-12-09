@@ -9,19 +9,19 @@ _Committed, so it follows your branch: `git checkout` swaps this cursor to that 
 This file is generated (design section 4): the facts below (Mode, Position, from, Counts, Last touched) render from `.now/state.json`, never hand-typed. The Active thread's two lines are the one piece of human prose, prompted at boundaries and persisted as state fields too - so it survives a regeneration without ever being parsed back out of this file.
 
 Mode: design
-Position: designing docs/dev/V0_2_DESIGN.md
+Position: designing (no doc yet)
 from: (unplanned work)
 Counts: queue 0 · quick fixes 0 · ideas untriaged 5
 
-Last touched: 2026-10-07
+Last touched: 2026-12-08
 
 ## Active thread (only one)
 
-**GoShade Turbo v0.2 shipped: decisions 23-35 (`docs/dev/SHIPPED.md` 2026-10-11). No active thread.**
+**field taps: neighbor-sampling filters on generated layers**
 
 Next physical action:
 
-- [ ] no roadmap item committed next; `/claudhd:roadmap` the `custom` layer / save as library entry round (decisions 31, 32, `docs/dev/V0_2_DESIGN_reviewed.md`) or another `docs/dev/IDEAS.md` item, then `/claudhd:start`
+- [ ] grill fork 11: picker and add-below for filter slots
 
 Rule: when you finish a step, check it off and write the next single tiny step. Do not start another thread until this one ships or you consciously commit the next one to the roadmap (`/claudhd:roadmap <intent>`) and activate it in its turn (`/claudhd:start <id>`).
 

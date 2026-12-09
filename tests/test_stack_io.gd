@@ -160,7 +160,10 @@ func test_v0_1_stack_file_loads_with_v0_2_fields_at_default() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_v0_2_fields_save_only_when_non_default_and_round_trip() -> void:
+## Default-field omission is a header rule (V0_2_DESIGN_reviewed.md, tested in
+## test_header_roundtrip.gd). The `.tres` text is ResourceSaver output: Godot 4.4 writes
+## default-valued script exports, 4.6.2 omits them, so it is not asserted here.
+func test_v0_2_fields_round_trip_and_stack_carries_no_schema() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var ctx: Dictionary = _build_stack(lib)
 	var stack: GSTStack = ctx["stack"]
@@ -168,8 +171,7 @@ func test_v0_2_fields_save_only_when_non_default_and_round_trip() -> void:
 
 	GSTStackIO.save(stack, path)
 	var default_text: String = FileAccess.get_file_as_string(path)
-	for key: String in ["label = ", "enabled = ", "param_links = ", "schema"]:
-		assert_false(default_text.contains(key), "a stack with default v0.2 fields saves no '%s'" % key)
+	assert_false(default_text.contains("schema"), "a stack .tres carries no schema field")
 
 	var hash_layer: GSTLayer = ctx["hash"]
 	var fbm: GSTLayer = ctx["fbm"]
