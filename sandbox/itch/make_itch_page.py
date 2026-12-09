@@ -154,10 +154,10 @@ def card_recipes():
 
 
 def card_how():
-    steps = [("1", "Pick a recipe, or start from an empty stack."),
-             ("2", "Select a layer and drag its sliders. The preview updates live."),
-             ("3", "Connect layers through dropdowns. Fields and colors convert."),
-             ("4", "Export one .gdshader. Reopening it restores every layer.")]
+    steps = [("1", "Open a recipe, or start with an empty stack."),
+             ("2", "Select a layer and drag its sliders."),
+             ("3", "Choose each input from the layers below."),
+             ("4", "Export the stack as a .gdshader.")]
     im = card(PAD + 60 + 30 + len(steps) * 52 + PAD)
     y = heading(im, "HOW IT WORKS", PAD) + 30
     d = ImageDraw.Draw(im)
@@ -188,11 +188,12 @@ def card_library():
 
 
 def card_new():
-    lines = ["Right-click a layer to open the Layer menu.",
-             "Link a float or int slider to a layer below it, so noise can drive a value.",
-             "Texture params and an image source, set in the native Texture2D field.",
-             "Save your own stacks as recipes; they list beside the bundled 13.",
-             "The stack list highlights the layers that read the selected layer."]
+    lines = ["Right-click menu on layers",
+             "Slider links to layers below",
+             "Texture parameters",
+             "Image source layer",
+             "Save as Recipe",
+             "Stack list highlights layers that read the selected one"]
     im = card(PAD + 60 + 30 + len(lines) * 44 + PAD)
     y = heading(im, "NEW IN 0.2", PAD) + 30
     text_lines(im, lines, PAD + 20, y, size=24, gap=20)
