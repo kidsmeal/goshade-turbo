@@ -29,7 +29,8 @@ Stack rules:
 ## Layer ops
 
 Duplicate, Rename and Bypass sit in the Layer menu beside the Layer
-settings heading, enabled while a layer is selected.
+settings heading, enabled while a layer is selected. Right-clicking a row in
+Layers selects it and opens the same menu at the cursor.
 
 Rename a layer:
 

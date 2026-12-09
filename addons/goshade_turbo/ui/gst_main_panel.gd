@@ -199,6 +199,7 @@ func _ready() -> void:
 	_library.scan()
 	_stack = GSTStack.new()
 	_stack_list.layer_selected.connect(_on_layer_selected)
+	_stack_list.layer_context_requested.connect(_on_layer_context_requested)
 	for control: Node in [_stack_list, _inspector_column, _output_block]:
 		control.set_shared_picker(_picker)
 		control.chooser_requested.connect(_on_chooser_requested)
@@ -2171,6 +2172,16 @@ func _on_layer_menu_pressed(id: int) -> void:
 		LAYER_BYPASS:
 			_stack_list.set_layer_enabled(selected, not layer.enabled)
 	_update_layer_menu()
+
+
+## Right click on a Layers row opens %LayerMenu's own popup at the click, so
+## the context menu and the Layer button list the same items and share
+## _on_layer_menu_pressed.
+func _on_layer_context_requested(_layer_id: StringName, screen_position: Vector2) -> void:
+	_update_layer_menu()
+	if _layer_menu.disabled:
+		return
+	_layer_menu.get_popup().popup(Rect2i(Vector2i(screen_position), Vector2i.ZERO))
 
 
 func _preview_selected_layer(selected: StringName) -> void:

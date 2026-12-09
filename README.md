@@ -34,7 +34,7 @@ Some of the 13 bundled recipes, rendered by the plugin on its default preview sp
 - Randomize rerolls every layer's sliders within their ranges, for exploring variations of a recipe.
 - Exports one `.gdshader`. A one-line header comment carries the whole stack, so opening the file restores the layers.
 - Routes every edit through the editor's undo history.
-- Duplicates, renames or bypasses any layer from the Layer menu beside Layer settings.
+- Duplicates, renames or bypasses any layer from the Layer menu beside Layer settings, or from a right-click on the layer's row.
 - Takes a texture param on an entry like `source/image`, assigned through the native `Texture2D` field.
 - Links a float or int param to a layer below it, with a base slider and an amount slider.
 - Lists a user recipes folder beside the bundled one and saves the open stack into it.

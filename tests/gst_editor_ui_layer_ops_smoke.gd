@@ -39,6 +39,7 @@ func run(plugin: EditorPlugin) -> void:
 	await _run_rename_cancel(plugin, panel, invert)
 	await _run_bypass(plugin, panel, invert)
 	await _run_bypass_refused(plugin, panel, hash_layer)
+	await _run_context_menu(plugin, panel, fbm, invert)
 	_finish(plugin)
 
 
@@ -171,6 +172,39 @@ func _run_bypass_refused(plugin: EditorPlugin, panel: GSTMainPanel, hash_layer: 
 	var label: Label = stack_list.get_refusal_label()
 	var row: String = stack_list.get_row_text(hash_layer.id)
 	_check("bypass_refused", hash_layer.enabled and not expected.is_empty() and label.visible and label.text == expected and not _bypass_checked(panel) and not row.ends_with(GSTStackList.BYPASSED_SUFFIX) and history.get_history_count() == count and history.get_current_action() == action, "enabled=%s refusal='%s' expected='%s' checked=%s history=%d->%d current_action=%d->%d" % [hash_layer.enabled, label.text, expected, _bypass_checked(panel), count, history.get_history_count(), action, history.get_current_action()])
+
+
+## Right click on an unselected row selects it and opens %LayerMenu's popup
+## at the click; an item picked there acts on the right-clicked layer. Left
+## click opens nothing.
+func _run_context_menu(plugin: EditorPlugin, panel: GSTMainPanel, fbm: GSTLayer, invert: GSTLayer) -> void:
+	var stack: GSTStack = panel.get_stack()
+	var stack_list: GSTStackList = panel.get_stack_list()
+	var list: ItemList = stack_list.get_node("%List") as ItemList
+	var popup: PopupMenu = panel.get_layer_menu().get_popup()
+	var menu_style: StyleBox = panel.get_layer_menu().get_theme_stylebox("normal")
+	var save_style: StyleBox = (panel.get_node("%SaveButton") as Button).get_theme_stylebox("normal")
+	_check("layer_menu_button_style", menu_style != null and menu_style == save_style, "layer_normal=%s save_normal=%s" % [menu_style, save_style])
+	stack_list.select_layer(fbm.id)
+	await plugin.get_tree().process_frame
+	var invert_index: int = -1
+	for i: int in range(list.item_count):
+		if list.get_item_metadata(i) == invert.id:
+			invert_index = i
+	list.item_clicked.emit(invert_index, Vector2(10, 5), MOUSE_BUTTON_LEFT)
+	await plugin.get_tree().process_frame
+	var left_opened: bool = popup.visible
+	list.item_clicked.emit(invert_index, Vector2(10, 5), MOUSE_BUTTON_RIGHT)
+	await plugin.get_tree().process_frame
+	var expected: Vector2i = Vector2i(list.get_screen_position() + Vector2(10, 5))
+	_check("context_menu_opens", list.allow_rmb_select and not left_opened and popup.visible and popup.position == expected and stack_list.get_selected_layer_id() == invert.id, "rmb_select=%s left_opened=%s visible=%s position=%s expected=%s selected=%s" % [list.allow_rmb_select, left_opened, popup.visible, popup.position, expected, stack_list.get_selected_layer_id()])
+	var layer_count: int = stack.layers.size()
+	popup.id_pressed.emit(GSTMainPanel.LAYER_DUPLICATE)
+	popup.hide()
+	await plugin.get_tree().process_frame
+	var invert_pos: int = GSTStackOps.find_index(stack, invert.id)
+	var copy: GSTLayer = stack.layers[invert_pos + 1] if invert_pos + 1 < stack.layers.size() else null
+	_check("context_menu_duplicate", stack.layers.size() == layer_count + 1 and copy != null and copy.entry == invert.entry, "layers=%d->%d copy_entry=%s" % [layer_count, stack.layers.size(), copy.entry if copy != null else "null"])
 
 
 func _press_layer_menu(panel: GSTMainPanel, id: int) -> void:

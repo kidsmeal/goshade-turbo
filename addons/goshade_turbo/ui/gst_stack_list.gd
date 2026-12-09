@@ -10,6 +10,9 @@ extends VBoxContainer
 signal layer_selected(layer_id: StringName)
 signal structural_edit_refused(reason: String)
 signal chooser_requested(purpose: String, layer_id: StringName, slot_name: String, initiator: Control)
+## Right click on a row, emitted after the row is selected. screen_position
+## is the click in screen coordinates, for placing a popup.
+signal layer_context_requested(layer_id: StringName, screen_position: Vector2)
 
 ## Row suffix for a layer with enabled == false (decision 26).
 const BYPASSED_SUFFIX: String = "  bypassed"
@@ -43,6 +46,8 @@ func _ready() -> void:
 	_up_button.pressed.connect(_on_up_pressed)
 	_down_button.pressed.connect(_on_down_pressed)
 	_list.item_selected.connect(_on_item_selected)
+	_list.allow_rmb_select = true
+	_list.item_clicked.connect(_on_item_clicked)
 	_rename_edit.text_submitted.connect(_on_rename_submitted)
 	_rename_edit.focus_exited.connect(_on_rename_focus_exited)
 	_rename_edit.gui_input.connect(_on_rename_gui_input)
@@ -177,6 +182,15 @@ func _select_layer_silently(layer_id: StringName) -> void:
 func _on_item_selected(index: int) -> void:
 	_apply_dependency_marks()
 	layer_selected.emit(_list.get_item_metadata(index) as StringName)
+
+
+func _on_item_clicked(index: int, at_position: Vector2, mouse_button_index: int) -> void:
+	if mouse_button_index != MOUSE_BUTTON_RIGHT:
+		return
+	var layer_id: StringName = _list.get_item_metadata(index) as StringName
+	if get_selected_layer_id() != layer_id:
+		select_layer(layer_id)
+	layer_context_requested.emit(layer_id, _list.get_screen_position() + at_position)
 
 
 func get_picker() -> GSTPicker:
