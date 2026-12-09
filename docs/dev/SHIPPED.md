@@ -4,6 +4,12 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-08
+- docs/dev: log the v0.2.0 release commits in SHIPPED.md
+- docs/dev: log the v0.2.0 release commits in SHIPPED.md
+- docs/dev: record the v0.2.0 editor smoke rerun `cf0fbc0`
+- tests: expect Save as Recipe in the File menu smoke check `266f177`
+
 ### 2026-10-11
 - GoShade Turbo v0.2: decisions 23 through 35 shipped (schema bump; layer
   duplicate, rename, bypass; texture param type and `source/image`; param
