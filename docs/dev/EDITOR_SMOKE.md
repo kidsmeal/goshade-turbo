@@ -5056,3 +5056,23 @@ SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
 ```
 
 Reason: v0.1 addon lacks class definitions present in v0.2 (GSTManifestEntry, GSTStack, GSTLibrary, GSTCodegen, GSTCodegenResult, GSTOverwriteCheck, GSTHeader). Class resolution fails in headless context, preventing export mechanism initialization.
+
+### v0.2.0 release rerun (2026-12-08)
+
+Local Windows 11 machine with a GPU, Godot `4.6.2`, `--rendering-method gl_compatibility`, isolated `APPDATA`/`LOCALAPPDATA` and an isolated project copy. The matrix harness above had no GPU (`img_null=true`, `image=(0, 0)` in its preview FAIL lines).
+
+| Selector | Result |
+|---|---|
+| `5` | `18/0` |
+| `6` | `15/1`, `16/0`, `15/1` over 3 runs: `SMOKE 4` `preview_nonuniform=false` after `_on_open_file_selected`, ids, params and path match. Flaky, cause unverified. |
+| `8` | `16/0` |
+| `ui_layout` | `17/0` after `266f177` (expected File menu list) |
+| `ui_actions` | `20/0` |
+| `ui_picker` | `45/0` |
+| `ui_complete` | `29/0` |
+| `tabs_recovery` | exit `0` |
+| `tabs_proof` | not a product check: needs the shutdown probe plugin from the `.now/tabs-validation` spike project |
+
+Headless codegen after `4bdd1ca`: `210/0` on `4.4` and `4.6.2`.
+
+Manual reopen check (v0.1 export in v0.2): covered by `tests/test_overwrite_check.gd`, which reopens the real v0.1.4 export `sandbox/logo/logo.gdshader` and passes in the codegen run above.
