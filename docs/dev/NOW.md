@@ -9,7 +9,7 @@ _Committed, so it follows your branch: `git checkout` swaps this cursor to that 
 This file is generated (design section 4): the facts below (Mode, Position, from, Counts, Last touched) render from `.now/state.json`, never hand-typed. The Active thread's two lines are the one piece of human prose, prompted at boundaries and persisted as state fields too - so it survives a regeneration without ever being parsed back out of this file.
 
 Mode: design
-Position: designing (no doc yet)
+Position: designing docs/dev/FIELD_TAPS_reviewed.md
 from: (unplanned work)
 Counts: queue 0 · quick fixes 0 · ideas untriaged 5
 
@@ -21,7 +21,7 @@ Last touched: 2026-12-08
 
 Next physical action:
 
-- [ ] grill fork 11: picker and add-below for filter slots
+- [ ] /claudhd:plan docs/dev/FIELD_TAPS_reviewed.md
 
 Rule: when you finish a step, check it off and write the next single tiny step. Do not start another thread until this one ships or you consciously commit the next one to the roadmap (`/claudhd:roadmap <intent>`) and activate it in its turn (`/claudhd:start <id>`).
 
