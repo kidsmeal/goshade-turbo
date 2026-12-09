@@ -158,7 +158,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 3: Add manifest tap fields and shipped filter data
 
-**Status:** pending
+**Status:** committed (2026-12-09)
 
 **Goal:** Add `taps` and `fragment_only` to `GSTManifestEntry` and set them, with rewritten picker text, on the 5 shipped filters.
 

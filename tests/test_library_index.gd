@@ -137,6 +137,52 @@ func test_every_manifest_input_and_param_has_editor_metadata() -> void:
 			assert_false(String(param.get("description", "")).strip_edges().is_empty(), "%s param %s has a nonempty editor description" % [id, param_name])
 
 
+const EXPECTED_FILTER_TAPS: Dictionary = {
+	"filter/box_blur": 9,
+	"filter/outline": 5,
+	"filter/chromatic_split": 4,
+	"filter/pixelate": 1,
+	"filter/dither": 1,
+}
+
+
+## FIELD_TAPS phase 3: `taps` on the 5 shipped filters, `fragment_only` only
+## on dither, defaults (1, false) on every other entry.
+func test_shipped_filters_carry_tap_counts_and_fragment_only() -> void:
+	var lib: GSTLibrary = GSTLibrary.new()
+	lib.scan()
+	for id: String in lib.entries.keys():
+		var manifest_entry: GSTManifestEntry = lib.get_entry(id)
+		var expected_taps: int = int(EXPECTED_FILTER_TAPS.get(id, 1))
+		assert_eq(manifest_entry.taps, expected_taps, "%s taps is %d" % [id, expected_taps])
+		assert_eq(manifest_entry.fragment_only, id == "filter/dither", "%s fragment_only matches the shipped data" % id)
+
+
+## The picker shows filter text; no shipped filter may call its input a
+## texture or screen source now that a filter can read any layer.
+func test_shipped_filter_text_does_not_claim_a_texture_or_screen_source() -> void:
+	var lib: GSTLibrary = GSTLibrary.new()
+	lib.scan()
+	var checked: int = 0
+	for id: String in lib.entries.keys():
+		var manifest_entry: GSTManifestEntry = lib.get_entry(id)
+		if not manifest_entry.samples_source:
+			continue
+		checked += 1
+		var texts: Array[String] = [manifest_entry.description]
+		for input: Dictionary in manifest_entry.inputs:
+			texts.append(String(input.get("label", "")))
+			texts.append(String(input.get("description", "")))
+		for param: Dictionary in manifest_entry.params:
+			texts.append(String(param.get("label", "")))
+			texts.append(String(param.get("description", "")))
+		for text: String in texts:
+			assert_false(text.contains("texture or screen"), "%s text has no 'texture or screen': %s" % [id, text])
+			assert_false(text.contains("texture space"), "%s text has no 'texture space': %s" % [id, text])
+			assert_false(text.begins_with("Image"), "%s text does not start with 'Image': %s" % [id, text])
+	assert_eq(checked, 5, "all 5 shipped filters were checked")
+
+
 func test_add_entry_flags_a_duplicate_function_name() -> void:
 	var lib: GSTLibrary = GSTLibrary.new()
 	var first: GSTManifestEntry = GSTManifestEntry.new()

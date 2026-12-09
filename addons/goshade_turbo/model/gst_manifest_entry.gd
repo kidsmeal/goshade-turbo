@@ -54,6 +54,12 @@ extends Resource
 ## No `gst_self_texture` uniform exists; `source/texture` reads TEXTURE
 ## directly.
 @export var samples_source: bool = false
+## Samples one tapping filter reads per fragment, used for the product cap on
+## nested taps. Read only for filters (samples_source == true).
+@export var taps: int = 1
+## True when the filter reads FRAGCOORD and so cannot run inside a tap
+## function. Read only for filters (samples_source == true).
+@export var fragment_only: bool = false
 ## Other manifest ids this function's body calls. Depth-first, deduped by id.
 @export var depends: Array[String] = []
 ## Raw GLSL. Three contracts, keyed by is_source() and `samples_source`:

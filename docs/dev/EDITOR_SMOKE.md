@@ -5126,3 +5126,20 @@ Scope: `N = 77` fixtures in `tests/fixtures/codegen_golden/` (13 recipes, 64 san
 - Negative check, `4.4`: first `vec2` in `recipes__flame.txt` changed to `vec3`; run gave `2 failure(s)`, naming `flame.tres` (text differs) and `recipes__flame.txt` (`GSTOverwriteCheck` differs); fixture restored (`cmp` identical), rerun `0 failure(s)`.
 - Fixtures read with CRLF folded to LF (`.txt` is `text=auto`; a Windows `core.autocrlf` checkout rewrites line endings).
 - `project.godot` unchanged after the `4.7` run; no churn under `addons/goshade_turbo/library/`.
+
+### Field taps phase 3: manifest tap fields and shipped filter data (2026-12-09)
+
+HEAD `b0c60bb`, uncommitted phase 3 files. Isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`, repo as `--path`.
+
+Command: `"$GODOT" --headless --path . -s res://tests/run_codegen_tests.gd`, exit `0` on each engine.
+
+| Engine | Unit | Golden |
+|---|---|---|
+| `4.4` | `24 file(s), 220 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.6.2` | `24 file(s), 220 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.7` | `24 file(s), 220 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+
+- Baseline before phase 3: `24 file(s), 218 test method(s), 0 failure(s)` (phase 2 record). Added: `test_shipped_filters_carry_tap_counts_and_fragment_only`, `test_shipped_filter_text_does_not_claim_a_texture_or_screen_source`.
+- Golden fixtures unchanged: picker text and `taps` / `fragment_only` do not reach codegen output.
+- No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any run.
+- After the `4.7` run: `project.godot` unchanged (`config/features` stays `"4.4"`); `git diff --stat -- addons` shows only the 5 filter manifests and `gst_manifest_entry.gd`.

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "filter/box_blur"
 function = "box_blur"
-description = "3x3 box blur of a texture or screen source"
+description = "3x3 box blur of the input layer"
 source_math = "3x3 box filter, unweighted mean, standard convolution kernel."
 source_code_url = ""
 source_code_license = ""
@@ -14,7 +14,7 @@ kind_out = 1
 inputs = Array[Dictionary]([{
 "kind": 1,
 "name": "source",
-"label": "Image to blur",
+"label": "Layer to blur",
 "description": "Sampled on a 3x3 grid."
 }])
 params = Array[Dictionary]([{
@@ -24,10 +24,11 @@ params = Array[Dictionary]([{
 "name": "radius",
 "type": "float",
 "label": "Blur radius",
-"description": "Sample spacing in texture space; 0 is no blur."
+"description": "Sample spacing in UV units; 0 is no blur."
 }])
 coord = false
 samples_source = true
+taps = 9
 depends = Array[String]([])
 code = "vec4 sum = vec4(0.0);
 for (int x = -1; x <= 1; x++) {

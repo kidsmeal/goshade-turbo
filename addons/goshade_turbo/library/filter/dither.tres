@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "filter/dither"
 function = "dither"
-description = "ordered dither before quantization of a texture or screen source"
+description = "ordered dither before quantization of the input layer"
 source_math = "ordered dithering via a per-pixel hash threshold before quantization, standard shader dither construction (threshold from this library's hash() of the integer pixel coordinate FRAGCOORD.xy, so the pattern is per pixel and independent of UV scale)."
 source_code_url = ""
 source_code_license = ""
@@ -14,7 +14,7 @@ kind_out = 1
 inputs = Array[Dictionary]([{
 "kind": 1,
 "name": "source",
-"label": "Image to dither",
+"label": "Layer to dither",
 "description": "Alpha passes through unchanged; only rgb gets the per-pixel dither offset before quantization."
 }])
 params = Array[Dictionary]([{
@@ -28,6 +28,8 @@ params = Array[Dictionary]([{
 }])
 coord = false
 samples_source = true
+taps = 1
+fragment_only = true
 depends = Array[String](["generative/hash"])
 code = "vec4 c = GST_SAMPLE(GST_UV);
 float bayer = hash(floor(FRAGCOORD.xy));

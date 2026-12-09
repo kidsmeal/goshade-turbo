@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "filter/chromatic_split"
 function = "chromatic_split"
-description = "splits RGB channels of a texture or screen source by opposing offsets"
+description = "splits RGB channels of the input layer by opposing offsets"
 source_math = "RGB channel split by opposing horizontal offsets, standard chromatic aberration construction."
 source_code_url = ""
 source_code_license = ""
@@ -14,7 +14,7 @@ kind_out = 1
 inputs = Array[Dictionary]([{
 "kind": 1,
 "name": "source",
-"label": "Image to split",
+"label": "Layer to split",
 "description": "Red shifts left, blue shifts right, green stays."
 }])
 params = Array[Dictionary]([{
@@ -24,10 +24,11 @@ params = Array[Dictionary]([{
 "name": "offset",
 "type": "float",
 "label": "Channel offset",
-"description": "Shift distance in texture space; 0 is no split."
+"description": "Shift distance in UV units; 0 is no split."
 }])
 coord = false
 samples_source = true
+taps = 4
 depends = Array[String]([])
 code = "float r = GST_SAMPLE(GST_UV + vec2(GST_PARAM(offset), 0.0)).r;
 float g = GST_SAMPLE(GST_UV).g;
