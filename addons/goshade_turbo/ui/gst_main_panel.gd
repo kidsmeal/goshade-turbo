@@ -413,14 +413,14 @@ func _measure_tab_bar_content_width() -> float:
 	return width
 
 
-## MenuButton::MenuButton calls set_flat(true) unconditionally (Godot 4.4),
-## and the editor theme supplies distinct "MenuButton" styleboxes, so
-## gst_main_panel.tscn's flat = false has no effect. Copying "Button"
-## styleboxes/font colors onto a MenuButton (%FileMenu, %LayerMenu) as
-## per-instance overrides makes it draw like the toolbar's plain Buttons.
-## has_theme_stylebox/has_theme_color gate each copy so a missing theme item
-## leaves the default.
+## MenuButton::MenuButton calls set_flat(true) (Godot 4.4), and a flat button
+## draws no stylebox, so flat goes false here. The editor theme supplies
+## distinct "MenuButton" styleboxes; copying "Button" styleboxes/font colors
+## onto a MenuButton (%FileMenu, %LayerMenu) as per-instance overrides makes
+## it draw like the toolbar's plain Buttons. has_theme_stylebox/has_theme_color
+## gate each copy so a missing theme item leaves the default.
 func _style_menu_as_button(menu: MenuButton) -> void:
+	menu.flat = false
 	for style_name: StringName in [&"normal", &"hover", &"pressed", &"disabled", &"focus", &"hover_pressed"]:
 		if has_theme_stylebox(style_name, &"Button"):
 			menu.add_theme_stylebox_override(style_name, get_theme_stylebox(style_name, &"Button"))

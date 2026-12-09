@@ -184,7 +184,8 @@ func _run_context_menu(plugin: EditorPlugin, panel: GSTMainPanel, fbm: GSTLayer,
 	var popup: PopupMenu = panel.get_layer_menu().get_popup()
 	var menu_style: StyleBox = panel.get_layer_menu().get_theme_stylebox("normal")
 	var save_style: StyleBox = (panel.get_node("%SaveButton") as Button).get_theme_stylebox("normal")
-	_check("layer_menu_button_style", menu_style != null and menu_style == save_style, "layer_normal=%s save_normal=%s" % [menu_style, save_style])
+	var menu_flat: bool = panel.get_layer_menu().flat
+	_check("layer_menu_button_style", not menu_flat and menu_style != null and menu_style == save_style, "flat=%s layer_normal=%s save_normal=%s" % [menu_flat, menu_style, save_style])
 	stack_list.select_layer(fbm.id)
 	await plugin.get_tree().process_frame
 	var invert_index: int = -1
