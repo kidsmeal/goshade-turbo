@@ -132,7 +132,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 2: Freeze untapped codegen output
 
-**Status:** pending
+**Status:** committed (2026-12-09)
 
 **Goal:** Capture current shader text for every shipped recipe and sandbox reference stack and assert it byte-for-byte, before any codegen edit.
 

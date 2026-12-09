@@ -4,6 +4,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-09
+- tests: add tap function compile and render probes `1413200`
+
 ### 2026-12-08
 - docs/dev: log the field taps design commits in SHIPPED.md
 - docs/dev: add field taps plan with B1-B4 resolved `c68b8f7`

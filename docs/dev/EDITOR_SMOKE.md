@@ -5105,3 +5105,24 @@ Commands:
 - Conditional blockers: C1 not triggered (probe A passes), C2 not triggered (probe B passes: uniform, `TIME`, `source/image` sampler, nested call, all 3 coord spaces).
 - After `4.7` runs: `project.godot` unchanged (`config/features` stays `"4.4"`), no churn under `addons/goshade_turbo/library/`.
 - Renderer flags: the engine strips `--path` and `--rendering-*` from `OS.get_cmdline_args()`, so `run_tap_probe_render.gd` rebuilds the child's flags from `RenderingServer.get_current_rendering_method()` and `get_current_rendering_driver_name()`.
+
+### Field taps phase 2: untapped codegen golden fixtures (2026-12-09)
+
+HEAD `1413200`, no addon changes, uncommitted phase 2 files. Isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`, repo as `--path`.
+
+Commands:
+- Capture: `"$GODOT" --headless --path . -s res://tests/capture_codegen_golden.gd` on `4.4`: `CAPTURE written=77 failures=0`.
+- Unit: `"$GODOT" --headless --path . -s res://tests/run_codegen_tests.gd`.
+
+Scope: `N = 77` fixtures in `tests/fixtures/codegen_golden/` (13 recipes, 64 sandbox stacks: every `ref_*.tres` plus `clouds.tres`; `weird1.tres`, `weird2.tres` excluded). No stack in scope is tapped.
+
+| Engine | Unit | Golden |
+|---|---|---|
+| `4.4` | `24 file(s), 218 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.6.2` | `24 file(s), 218 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.7` | `24 file(s), 218 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+
+- Baseline before phase 2: `23 file(s), 215 test method(s), 0 failure(s)` (phase 1 record).
+- Negative check, `4.4`: first `vec2` in `recipes__flame.txt` changed to `vec3`; run gave `2 failure(s)`, naming `flame.tres` (text differs) and `recipes__flame.txt` (`GSTOverwriteCheck` differs); fixture restored (`cmp` identical), rerun `0 failure(s)`.
+- Fixtures read with CRLF folded to LF (`.txt` is `text=auto`; a Windows `core.autocrlf` checkout rewrites line endings).
+- `project.godot` unchanged after the `4.7` run; no churn under `addons/goshade_turbo/library/`.
