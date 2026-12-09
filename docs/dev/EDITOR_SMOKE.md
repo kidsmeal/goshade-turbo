@@ -5076,3 +5076,7 @@ Local Windows 11 machine with a GPU, Godot `4.6.2`, `--rendering-method gl_compa
 Headless codegen after `4bdd1ca`: `210/0` on `4.4` and `4.6.2`.
 
 Manual reopen check (v0.1 export in v0.2): covered by `tests/test_overwrite_check.gd`, which reopens the real v0.1.4 export `sandbox/logo/logo.gdshader` and passes in the codegen run above.
+
+Godot `4.4`, `ui_layer_ops`: `rename`, `rename_redo`, `rename_empty`, `rename_empty_undo` FAIL at `v0.2.0` and after. The inline edit opens (placeholder set) and closes in the same frame through `focus_exited`. Manual rename in the 4.4 editor works (user, 2026-12-08). Test-environment focus, cause unverified. `4.6.2`: `18/0`.
+
+Manual pass by the user, 2026-12-08, Godot 4.4: duplicate, rename, bypass and their undo; param link, amount, unlink; `source/image` with a texture, export; Save as Recipe and its overwrite prompt; Reopen Shader on the v0.1 export `sandbox/logo/logo.gdshader` (12 layers, output color `l9`, transparency `l11`, no hand-edit message).
