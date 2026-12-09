@@ -76,6 +76,19 @@ The code, tests and docs were written by AI coding agents (Anthropic Claude, Ope
 - Media: `docs/media/store/thumbnail_16x9.png` as cover, the three previews as screenshots.
 - AI disclosure: fill itch's disclosure if the form asks (field existence unverified); code, tests and docs were written by AI agents.
 
+## itch.io page theme
+
+Every upload is in `docs/media/itch/`, numbered in page order. Rendered by `python sandbox/itch/make_itch_page.py`, which also copies in the cover and the two gifs. Layout follows the Capsule Font page: patterned background, banner, cards in the body, screenshots hidden.
+
+- `00_cover_630x500.png`: cover image.
+- `01_bg_tile.png`: background image, tiled, no stretch. Background color `#141418`.
+- `02_header.png`: banner, 960x180, transparent, centered.
+- Body container `#1c1c21` (the card color). Text `#e8e8ee`. Links and buttons `#3c9ca2`.
+- Screenshots hidden. The body column is then 920 wide, the card width.
+- Body: `03` to `11` in order, one paragraph, shift+enter between images so itch adds no gaps.
+- `12_cards_stacked.png`: all seven cards as one image (920x3496), for a body without the gifs.
+- `05_tune_flame.gif` is 3,067,765 bytes. A community guide lists a 3 MB image limit (unverified). Drop it if itch refuses it.
+
 ## Recipe pack
 
 Paid extra on its own itch page, `$5` fixed (owner decision pending). Installs by copying the `.tres` files into `goshade_turbo/recipes_dir` (default `res://goshade_recipes/`); they then list under the user recipes heading.
