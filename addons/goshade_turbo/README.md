@@ -10,6 +10,11 @@ Godot editor plugin for 2D shaders on sprites, UI and any other `CanvasItem`, bu
 - Randomize rerolls every layer's sliders within their ranges.
 - Exports one `.gdshader`. A one-line header comment carries the whole stack, so opening the file restores the layers.
 - Routes every edit through the editor's undo history.
+- Duplicates, renames or bypasses any layer from the Layer menu beside Layer settings, or from a right-click on the layer's row.
+- Takes a texture param on an entry like `source/image`, assigned through the native `Texture2D` field.
+- Links a float or int param to a layer below it, with a base slider and an amount slider.
+- Lists a user recipes folder beside the bundled one and saves the open stack into it.
+- Marks a selected layer's dependencies and dependents in the stack list.
 
 ## Requirements
 - Godot `>= 4.4`. Tested on `4.4`, `4.6`, `4.7`.
@@ -30,8 +35,13 @@ Every layer outputs one of two types:
 
 Panel, picker, coordinate spaces, export header: https://github.com/kidsmeal/goshade-turbo/blob/main/docs/USAGE.md
 
+## Configuration
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `goshade_turbo/recipes_dir` | String | `res://goshade_recipes/` | folder listed as the second recipe category and target of Save as Recipe |
+
 ## Library
-61 functions: noise and patterns, shapes, math on fields, color and blends, texture and screen sources, filters. Kind signatures and math sources: https://github.com/kidsmeal/goshade-turbo/blob/main/docs/LIBRARY.md
+62 functions: noise and patterns, shapes, math on fields, color and blends, texture, image and screen sources, filters. Kind signatures and math sources: https://github.com/kidsmeal/goshade-turbo/blob/main/docs/LIBRARY.md
 
 ## Attribution
 - `generative/hash`: David Hoskins hash12, MIT. Every other function cites its source in `docs/LIBRARY.md` in the repository.
