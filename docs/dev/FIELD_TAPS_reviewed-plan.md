@@ -94,7 +94,9 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 1: Prove the two compile paths
 
-**Status:** pending
+**Status:** committed (2026-12-09)
+
+**Review:** round 1 (native) PASS-WITH-NOTES, 2 fix-now notes applied. Round 2 (antigravity, `gemini-4-neon-high`) FAIL on one finding: out-of-plan `MenuButton` edits in `gst_main_panel.gd` and `tests/gst_editor_ui_layer_ops_smoke.gd`. Resolved with no phase 1 change (owner decision 2026-12-09): the edits came from a concurrent session and landed separately as `8dc8877`; phase 1 commits by explicit path.
 
 **Goal:** Prove on `4.4`, `4.6.2` and `4.7` that a uniform `sampler2D` passes as a function argument and that a custom tap function reads uniforms, `TIME` and a `source/image` sampler.
 

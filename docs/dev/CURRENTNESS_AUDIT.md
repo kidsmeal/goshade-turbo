@@ -50,6 +50,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/dev/EDITOR_UI_DESIGN_reviewed.md:35 (superseded note appended 2026-09-15): decision 6 message-label lifetime no longer describes file-operation messages, which are per-document and re-shown on activation (phase 5, Multiple shader tabs)
 - [x] docs/dev/EDITOR_UI_DESIGN_reviewed.md:37 (superseded note appended 2026-09-15): decision 7 says stack edits stay in `EditorUndoRedoManager`; phase 2 moved them to a per-document `UndoRedo` (phase 2, Multiple shader tabs; found at audit 2026-09-15)
 - [x] docs/dev/SHADER_TABS_reviewed.md:25 (decision 10 rewritten 2026-09-15): decision 10 lists "dirty shader documents" and says shutdown cannot be vetoed; code lists `needs_shutdown_attention()` documents and the engine re-gates the quit (phase 7, Multiple shader tabs)
+- [ ] docs/TESTING.md: does not list the GPU probe runner `tests/run_tap_probe_render.gd`; open whether a phase-1 probe runner belongs in user docs (phase 1, Field taps)
+- [ ] docs/canon/testing.md: "Rendered checks" does not list `tests/run_tap_probe_render.gd`; same call as docs/TESTING.md (phase 1, Field taps)
 
 ## Deferred review notes
 

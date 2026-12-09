@@ -5080,3 +5080,28 @@ Manual reopen check (v0.1 export in v0.2): covered by `tests/test_overwrite_chec
 Godot `4.4`, `ui_layer_ops`: `rename`, `rename_redo`, `rename_empty`, `rename_empty_undo` FAIL at `v0.2.0` and after. The inline edit opens (placeholder set) and closes in the same frame through `focus_exited`. Manual rename in the 4.4 editor works (user, 2026-12-08). Test-environment focus, cause unverified. `4.6.2`: `18/0`.
 
 Manual pass by the user, 2026-12-08, Godot 4.4: duplicate, rename, bypass and their undo; param link, amount, unlink; `source/image` with a texture, export; Save as Recipe and its overwrite prompt; Reopen Shader on the v0.1 export `sandbox/logo/logo.gdshader` (12 layers, output color `l9`, transparency `l11`, no hand-edit message).
+
+### Field taps phase 1: tap compile probes (2026-12-08)
+
+HEAD `068eec7`, uncommitted probe files. Local Windows 11, NVIDIA GeForce RTX 5070 Ti Laptop GPU (OpenGL 3.3 / Vulkan 1.4), isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`, repo as `--path`.
+
+Unit baseline before any change, `4.4`: `GST tests: 22 file(s), 210 test method(s), 0 failure(s)`, wrapper PASS.
+
+Commands:
+- Unit: `"$GODOT" --headless --path . -s res://tests/run_codegen_tests.gd`
+- Render, Compatibility: `"$GODOT" --path . --rendering-driver opengl3 -s res://tests/run_tap_probe_render.gd`
+- Render, Forward+: `"$GODOT" --path . --rendering-method forward_plus -s res://tests/run_tap_probe_render.gd`
+
+| Engine | Unit | Render Compatibility | Render Forward+ |
+|---|---|---|---|
+| `4.4` | `23 file(s), 215 test method(s), 0 failure(s)` | exit `0`, 8/8 probes PASS | exit `0`, 8/8 probes PASS |
+| `4.6.2` | `23 file(s), 215 test method(s), 0 failure(s)` | exit `0`, 8/8 probes PASS | exit `0`, 8/8 probes PASS |
+| `4.7` | `23 file(s), 215 test method(s), 0 failure(s)` | exit `0`, 8/8 probes PASS | exit `0`, 8/8 probes PASS |
+
+- Probes per run: `A1`, `A2`, `B_uv`, `B_screen_uv`, `B_local`, `B_uv_nested`, `B_screen_uv_nested`, `B_local_nested`.
+- `A1`/`A2`: column `x = 0` read red and `x = 127` read blue within `0.02` per channel on every pair (wrap clamp holds). Fixture `tests/fixtures/tap_probe_ramp.tres` is `width = 2`, so unclamped edge columns blend both stops. Negative control (scratch copy of the project outside the repo, `float u = clamp(t, h, 1.0 - h);` replaced by `float u = t;`, `4.4` Compatibility): `A1` and `A2` FAIL (`x=0` read `(0.5059, 0.0, 0.4941)`, `x=127` read `(0.4941, 0.0, 0.5059)`), wrapper exit `1`. Re-run after the fixture change (review round 1): all 6 render pairs 8/8 PASS, unit `23 file(s), 215 test method(s), 0 failure(s)` on `4.4`, `4.6.2`, `4.7`, `project.godot` unchanged.
+- No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any child output.
+- Negative control (`4.4` headless, scratch script): a tap function reading `TEXTURE` gives `compiles=false` and `SHADER ERROR: Unknown identifier in expression: 'TEXTURE'`, so `GSTShaderCompile.compiles` discriminates.
+- Conditional blockers: C1 not triggered (probe A passes), C2 not triggered (probe B passes: uniform, `TIME`, `source/image` sampler, nested call, all 3 coord spaces).
+- After `4.7` runs: `project.godot` unchanged (`config/features` stays `"4.4"`), no churn under `addons/goshade_turbo/library/`.
+- Renderer flags: the engine strips `--path` and `--rendering-*` from `OS.get_cmdline_args()`, so `run_tap_probe_render.gd` rebuilds the child's flags from `RenderingServer.get_current_rendering_method()` and `get_current_rendering_driver_name()`.
