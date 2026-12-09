@@ -48,4 +48,4 @@ Panel, picker, coordinate spaces, export header: https://github.com/kidsmeal/gos
 - AI use: the code, tests and docs were written by AI coding agents, Anthropic Claude and OpenAI Codex. Exceptions, written by hand: `fieldops/ease`, `fieldops/ratchet`, `generative/cell_borders_round_varied`, `generative/cell_borders_edge_warp`.
 
 ## License
-MIT. See `LICENSE` in this folder.
+MIT. See `LICENSE.txt` in this folder.
