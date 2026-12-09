@@ -21,7 +21,7 @@ Last touched: 2026-12-08
 
 Next physical action:
 
-- [ ] /claudhd:plan docs/dev/FIELD_TAPS_reviewed.md
+- [ ] /claudhd:build phase 1: compile probes A and B
 
 Rule: when you finish a step, check it off and write the next single tiny step. Do not start another thread until this one ships or you consciously commit the next one to the roadmap (`/claudhd:roadmap <intent>`) and activate it in its turn (`/claudhd:start <id>`).
 

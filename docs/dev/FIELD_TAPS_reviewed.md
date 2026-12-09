@@ -16,6 +16,7 @@ Review: 2026-12-08, design review against `.claude/CLAUDE.md` Design Rules and t
 - A tap: a filter whose input slot targets a non-source layer.
 - The tap's closure: every layer reached from its input through slots, `coord.warp_x`, `coord.warp_y` and `param_links` targets, recursively, using `GSTStackOps.edges_of`.
 - The walk stops at the input slot of a nested tapping filter: that filter's input chain lives in its own `gst_tap_l<inner>` function. The nested filter's warps and param link targets stay in the walk. Reason: without the stop, the outer function computes locals it never reads.
+- Exception (owner decision, plan B1): the codegen walk continues through the input slot of a bypassed nested filter, because a bypassed filter emits its input local and that local must be declared in the outer function. `tap_violation` keeps the structural walk and still counts the bypassed filter's `taps`, so toggling bypass never changes validity.
 - Codegen emits the closure once per tap at file scope, after the library code and before `fragment()`, as `vec4 gst_tap_l<id>(vec2 space_coord)`. `<id>` is the tapping filter's id.
 - Tap functions emit in the stack order of their tapping filters. A nested tapping filter sits below every filter whose closure holds it, so its function is declared before any call to it.
 - The function body is the closure's body lines in stack order, produced by the existing `_layer_body_lines`. The parameter is named `space_coord`, so `_coord_block_lines` output compiles unchanged inside it.
@@ -110,6 +111,7 @@ Review: 2026-12-08, design review against `.claude/CLAUDE.md` Design Rules and t
   - The ramp must be a saved resource file. `gst_inspector_column.gd` `texture_refusal_reason` refuses a texture with no `resource_path` (decision 27), which covers a `GradientTexture1D` created inline in the inspector.
   - Ramp presets (owner decision): 5 saved `GradientTexture1D` files in `addons/goshade_turbo/ramps/`, all constant interpolation: `clouds_day` (4 bands: sky, background cloud, shade, lit), `sunset`, `fire`, `toon_gray` (3 bands), `night`. Exact colors set at build.
   - Texture param default: a texture param may carry an optional `default` key holding a `res://` path. `GSTManifestEntry.param_default` loads it; absent key keeps `null` (decision 27 unchanged for `source/image`). `ramp` defaults to `res://addons/goshade_turbo/ramps/clouds_day.tres`, so a new `ramp_texture` layer renders bands with no setup.
+  - Default write (owner decision, plan B2 option a): the `gst_undo.gd` add paths (`add_layer_for_ui`, `add_layer_below_and_wire`, `add_layer_below_and_wire_warp`) write the loaded default into `layer.params` at creation, through one helper. Reason: `GSTMaterialSync` binds `null` and `GSTHeader._params_to_json` omits an absent texture key, so a default left unwritten renders transparent and stores no path.
   - The header stores the preset's `res://` path like any texture param (decision 27). A missing preset file reports through the existing `missing_textures` path.
   - Swapping presets: the native `Texture2D` property editor (decision 27); Quick Load lists every `Texture2D` in the project, presets included (Godot editor behavior, unverified in-repo).
   - Editing a preset in place writes the addon file, which a plugin update overwrites. `docs/USAGE.md` states: Save As a copy under the project before editing.
@@ -117,7 +119,8 @@ Review: 2026-12-08, design review against `.claude/CLAUDE.md` Design Rules and t
   - First operator with a texture param. A uniform sampler passed as a function argument is unverified. The first build phase runs a compile test; on failure the entry gets an inline template like `source/image`.
 - `addons/goshade_turbo/recipes/clouds.tres`: built from shipped entries plus the three new ones. Foreground chain with `slope_light`, background chain without, combined, mapped through `ramp_texture`.
   - The recipe reads the `clouds_day` preset from `addons/goshade_turbo/ramps/`, outside `RECIPES_DIR`: `gst_main_panel.gd` `_recipe_rows` lists every `.tres` directly inside that folder as a recipe.
-  - No attribution line (owner decision): the recipe copies no code or art, and noise thresholding plus central-difference slope lighting are standard techniques. The recipe description states what the stack does.
+  - No attribution line (owner decision): the recipe copies no code or art, and noise thresholding plus central-difference slope lighting are standard techniques.
+  - Each step is named through layer labels (decision 25), shown in Layers (owner decision, plan B3): `GSTStack` has no description field.
   - Serves as the acceptance demo and the section 9 frame-time fixture.
 
 ### 11. Picker and add-below
@@ -141,6 +144,7 @@ Review: 2026-12-08, design review against `.claude/CLAUDE.md` Design Rules and t
 - `DESIGN.md` decision 21: superseded for non-source inputs by this doc. Also `DESIGN.md` Codegen rules filter bullet ("Any other input is refused at slot assignment"), the Manifest entry `samples_source` comment, and the Expansions bullet for layers compiled as functions of coord.
 - Canon: `docs/canon/codegen.md` Sources and filters (filters never GLSL functions; `GST_UV` never the stack's coord space), `docs/canon/stack-model.md` filter bullets (source-only input, filter-of-filter refused), `docs/canon/glossary.md` `filter`.
 - Docs: `docs/USAGE.md` new `## Filters` section and Bypass step 2 ("a filter emits its source unchanged"), `docs/LIBRARY.md` new entries, `docs/dev/RUNTIME_VERIFICATION_QUEUE.md`.
+- `README.md` and `addons/goshade_turbo/README.md` (owner decision, plan B4): `62` functions to `65`, `13` bundled recipes to `14`, filter line names generated-layer inputs. `docs/canon/conventions.md` requires the two to match.
 - Assets: `addons/goshade_turbo/recipes/clouds.tres` and its saved ramp texture.
 
 ## Edge cases
