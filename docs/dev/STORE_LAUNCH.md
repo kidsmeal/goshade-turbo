@@ -86,7 +86,7 @@ Every upload is in `docs/media/itch/`, numbered in page order. Rendered by `pyth
 - Body container `#1c1c21` (the card color). Text `#e8e8ee`. Links and buttons `#3c9ca2`.
 - Screenshots hidden. The body column is then 920 wide, the card width.
 - Body: `03` to `11` in order, one paragraph, shift+enter between images so itch adds no gaps.
-- `12_cards_stacked.png`: all seven cards as one image (920x3540), for a body without the gifs.
+- `12_cards_stacked.png`: all seven cards as one image (920x3414), for a body without the gifs.
 - `05_tune_flame.gif` is 3,067,765 bytes. A community guide lists a 3 MB image limit (unverified). Drop it if itch refuses it.
 
 ## Recipe pack

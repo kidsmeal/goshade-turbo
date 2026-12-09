@@ -206,7 +206,7 @@ def card_zip():
             ("   recipes/        13 bundled recipes", DIM),
             ("   library/        62 function manifests", DIM),
             ("   ui/  codegen/  io/  model/", DIM),
-            ("   README.md   LICENSE", DIM)]
+            ("   README.md   LICENSE.txt", DIM)]
     im = card(PAD + 60 + 30 + len(tree) * 40 + 20 + 3 * 40 + PAD)
     y = heading(im, "IN THE ZIP", PAD) + 30
     y = text_lines(im, tree, PAD + 20, y, size=24, gap=16)
@@ -219,10 +219,7 @@ def card_zip():
 
 def card_license():
     lines = [("MIT license. Commercial use is allowed.", INK),
-             ("The download is free and payment is optional.", INK),
-             ("Source and issues: github.com/kidsmeal/goshade-turbo", TEAL + (255,)),
-             ("Written by AI coding agents (Claude, Codex).", DIM),
-             ("Hand-written exceptions are listed in the README.", DIM)]
+             ("Full text in LICENSE.txt inside the zip.", DIM)]
     im = card(PAD + 60 + 30 + len(lines) * 42 + PAD)
     y = heading(im, "LICENSE", PAD) + 30
     text_lines(im, lines, PAD + 20, y, size=24, gap=18)
