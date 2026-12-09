@@ -117,7 +117,7 @@ func _check_file_menu(plugin: EditorPlugin, panel: GSTMainPanel) -> void:
 	popup.id_pressed.emit(0)
 	await plugin.get_tree().process_frame
 	var direct_buttons: bool = (panel.get_node("%SaveButton") as Button).visible and (panel.get_node("%ExportButton") as Button).visible
-	_check("file_menu", labels == ["New", "Open...", "Save As...", "Reopen Shader..."] and panel.get_stack() != old_stack and panel.get_stack().layers.is_empty() and direct_buttons, "items=%s new_installed=%s save_export_visible=%s" % [labels, panel.get_stack() != old_stack, direct_buttons])
+	_check("file_menu", labels == ["New", "Open...", "Save As...", "Save as Recipe", "Reopen Shader..."] and panel.get_stack() != old_stack and panel.get_stack().layers.is_empty() and direct_buttons, "items=%s new_installed=%s save_export_visible=%s" % [labels, panel.get_stack() != old_stack, direct_buttons])
 	panel.get_picker().cancelled.emit()
 	await plugin.get_tree().process_frame
 	panel.set_narrow_tab(1)
