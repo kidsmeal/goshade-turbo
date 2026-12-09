@@ -5,6 +5,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-08
+- docs/dev: log the field taps design commits in SHIPPED.md
+- docs/dev: add field taps plan with B1-B4 resolved `c68b8f7`
+- docs/dev: add field taps design and reviewed doc `e999aea`
 - docs/dev: log the right-click menu commits in SHIPPED.md
 - docs: bring the plugin folder README to 0.2.0 `27084b7`
 - docs/dev: record the v0.2.0 manual pass and 4.4 rename smoke `a84b800`
