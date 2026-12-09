@@ -87,7 +87,7 @@ func _check_preview_and_output(measured: Dictionary) -> void:
 
 ## %FileMenu draws flat by construction (MenuButton::MenuButton,
 ## menu_button.cpp:217) regardless of its flat property, so
-## gst_main_panel.gd's _style_file_menu_as_button() copies %SaveButton's
+## gst_main_panel.gd's _style_menu_as_button() copies %SaveButton's
 ## "Button"-theme-type styleboxes onto %FileMenu as per-instance overrides.
 ## Asserts on the "normal" stylebox: same resource, or identical content
 ## margins on all four sides.

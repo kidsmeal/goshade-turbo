@@ -257,7 +257,8 @@ func _ready() -> void:
 	file_popup.add_item("Save as Recipe", FILE_SAVE_AS_RECIPE)
 	file_popup.add_item("Reopen Shader...", FILE_REOPEN_SHADER)
 	file_popup.id_pressed.connect(_on_file_menu_pressed)
-	_style_file_menu_as_button()
+	_style_menu_as_button(_file_menu)
+	_style_menu_as_button(_layer_menu)
 
 	_recipes_button.pressed.connect(_on_recipes_pressed)
 	_randomize_button.pressed.connect(_on_randomize_pressed)
@@ -414,16 +415,17 @@ func _measure_tab_bar_content_width() -> float:
 ## MenuButton::MenuButton calls set_flat(true) unconditionally (Godot 4.4),
 ## and the editor theme supplies distinct "MenuButton" styleboxes, so
 ## gst_main_panel.tscn's flat = false has no effect. Copying "Button"
-## styleboxes/font colors onto %FileMenu as per-instance overrides makes it
-## draw like the toolbar's plain Buttons. has_theme_stylebox/has_theme_color
-## gate each copy so a missing theme item leaves the default.
-func _style_file_menu_as_button() -> void:
+## styleboxes/font colors onto a MenuButton (%FileMenu, %LayerMenu) as
+## per-instance overrides makes it draw like the toolbar's plain Buttons.
+## has_theme_stylebox/has_theme_color gate each copy so a missing theme item
+## leaves the default.
+func _style_menu_as_button(menu: MenuButton) -> void:
 	for style_name: StringName in [&"normal", &"hover", &"pressed", &"disabled", &"focus", &"hover_pressed"]:
 		if has_theme_stylebox(style_name, &"Button"):
-			_file_menu.add_theme_stylebox_override(style_name, get_theme_stylebox(style_name, &"Button"))
+			menu.add_theme_stylebox_override(style_name, get_theme_stylebox(style_name, &"Button"))
 	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_disabled_color", &"font_focus_color"]:
 		if has_theme_color(color_name, &"Button"):
-			_file_menu.add_theme_color_override(color_name, get_theme_color(color_name, &"Button"))
+			menu.add_theme_color_override(color_name, get_theme_color(color_name, &"Button"))
 
 
 func _build_start_screen() -> void:
