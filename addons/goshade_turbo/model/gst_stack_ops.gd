@@ -18,6 +18,12 @@ const LINKABLE_PARAM_TYPES: Array[String] = ["float", "int"]
 ## Range of a param link's amount (decision 29).
 const LINK_AMOUNT_MIN: float = -1.0
 const LINK_AMOUNT_MAX: float = 1.0
+## Source entries a tap function cannot read: TEXTURE and SCREEN_UV are
+## fragment-only built-ins (FIELD_TAPS section 2).
+const TAP_TEXTURE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
+## Largest allowed product of `taps` along a nested tap path (FIELD_TAPS
+## section 5).
+const TAP_PRODUCT_CAP: int = 16
 
 
 static func find_index(stack: GSTStack, layer_id: StringName) -> int:
@@ -125,8 +131,10 @@ static func can_bypass(stack: GSTStack, layer_id: StringName, library: GSTLibrar
 
 ## Initializes every declared manifest input from the layer immediately
 ## below `layer_id`. Ordinary kind differences are legal because codegen
-## converts them. A samples_source entry initializes only from an immediate
-## source layer (is_source_layer) and never searches farther down the stack.
+## converts them. A samples_source entry (filter) wires the immediate-below
+## layer only when that wiring adds no tap violation (a triple the stack did
+## not already hold); otherwise its slot stays empty. It never searches
+## farther down the stack.
 static func initialize_inputs_from_immediate_below(stack: GSTStack, layer_id: StringName, library: GSTLibrary) -> Dictionary:
 	var layer: GSTLayer = find_layer(stack, layer_id)
 	if layer == null:
@@ -140,10 +148,15 @@ static func initialize_inputs_from_immediate_below(stack: GSTStack, layer_id: St
 	if layer_idx <= 0:
 		return {"ok": true, "reason": ""}
 	var lower: GSTLayer = stack.layers[layer_idx - 1]
-	if entry.samples_source and not is_source_layer(stack, lower.id):
-		return {"ok": true, "reason": ""}
+	var check_taps: bool = entry.samples_source and not is_source_layer(stack, lower.id)
+	var before: Array[Dictionary] = []
+	if check_taps:
+		before = tap_violations(stack, library)
+	var previous: Dictionary = layer.slots.duplicate()
 	for input: Dictionary in entry.inputs:
 		layer.slots[String(input["name"])] = lower.id
+	if check_taps and not _first_new_violation(before, tap_violations(stack, library))["ok"]:
+		layer.slots = previous
 	return {"ok": true, "reason": ""}
 
 
@@ -151,12 +164,12 @@ static func initialize_inputs_from_immediate_below(stack: GSTStack, layer_id: St
 ## it resets to the below default; every param link targeting it is cleared,
 ## which returns that param to its base slider value (decision 29).
 ##
-## `library` resolves each referencing layer's entry to check
-## `samples_source`. When the reset target for a `samples_source` slot is not
-## a source layer (is_source_layer), the slot is left empty; codegen then
-## refuses that layer instead of sampling a non-source. A null library is a
-## caller bug: returns an empty list without deleting. An unresolved entry
-## keeps the below-default behavior; coord warp refs are unaffected.
+## When a slot or warp reset to the below default would add a tap violation
+## to the stack with that reference cleared, the reference clears to ""
+## instead; violations the stack already held never clear a reference; a cleared operator slot reads its
+## fallback constant, a cleared warp reads 0.0, and a cleared filter slot
+## makes codegen refuse that layer. A null library is a caller bug: returns an
+## empty list without deleting.
 ##
 ## Returns the ids of the layers whose references changed (decision 22).
 ## `report`, when passed, receives one entry per cleared reference in the
@@ -175,20 +188,28 @@ static func remove_layer(stack: GSTStack, layer_id: StringName, library: GSTLibr
 				cleared.append(edge)
 		if cleared.is_empty():
 			continue
-		var entry: GSTManifestEntry = library.get_entry(layer.entry)
 		var reset_id: StringName = _below_default(stack, layer.id)
 		for edge: Dictionary in cleared:
 			match String(edge["kind"]):
 				"slot":
 					var slot_key: Variant = _slot_key(layer, String(edge["name"]))
-					if entry != null and entry.samples_source and not is_source_layer(stack, reset_id):
+					layer.slots[slot_key] = &""
+					var slot_before: Array[Dictionary] = tap_violations(stack, library)
+					layer.slots[slot_key] = reset_id
+					if reset_id != &"" and not _first_new_violation(slot_before, tap_violations(stack, library))["ok"]:
 						layer.slots[slot_key] = &""
-					else:
-						layer.slots[slot_key] = reset_id
 				"warp_x":
+					layer.coord.warp_x = &""
+					var warp_x_before: Array[Dictionary] = tap_violations(stack, library)
 					layer.coord.warp_x = reset_id
+					if reset_id != &"" and not _first_new_violation(warp_x_before, tap_violations(stack, library))["ok"]:
+						layer.coord.warp_x = &""
 				"warp_y":
+					layer.coord.warp_y = &""
+					var warp_y_before: Array[Dictionary] = tap_violations(stack, library)
 					layer.coord.warp_y = reset_id
+					if reset_id != &"" and not _first_new_violation(warp_y_before, tap_violations(stack, library))["ok"]:
+						layer.coord.warp_y = &""
 				"link":
 					layer.param_links.erase(edge["name"])
 			var entry_report: Dictionary = {"layer": layer.id}
@@ -314,11 +335,12 @@ static func reorder_layer(stack: GSTStack, layer_id: StringName, new_index: int)
 ## Assigns `target_id` to `slot_name` on `layer_id`. Refused, with a reason,
 ## when the target is not an earlier layer in the stack.
 ##
-## The assigning layer's entry must resolve through `library` to check
-## `samples_source`; an unresolved entry or a null library refuses and leaves
-## the slot unchanged. A `samples_source` slot refuses a target that is not a
-## "source/texture" or "source/screen" layer, which also refuses
-## filter-of-filter.
+## The assigning layer's entry must resolve through `library`; an unresolved
+## entry or a null library refuses and leaves the slot unchanged. Every slot,
+## operator slots included, refuses an assignment that adds a tap violation:
+## a triple in the post-assignment stack that the stack did not already hold
+## (FIELD_TAPS section 6, delta check). A filter slot accepts any earlier
+## source layer or non-source layer that adds none.
 ##
 ## An empty target clears the slot, except a `samples_source` slot, which
 ## only remove_layer's reset may leave empty.
@@ -332,13 +354,14 @@ static func assign_slot(stack: GSTStack, layer_id: StringName, slot_name: String
 
 
 ## Read-only counterpart to assign_slot for callers that need eligibility
-## without mutation.
+## without a lasting mutation. The post-assignment check writes the slot
+## temporarily and restores it before returning.
 static func validate_slot_assignment(stack: GSTStack, layer_id: StringName, slot_name: String, target_id: StringName, library: GSTLibrary) -> Dictionary:
 	var layer: GSTLayer = find_layer(stack, layer_id)
 	if layer == null:
 		return {"ok": false, "reason": "layer %s not found" % String(layer_id)}
 	if library == null:
-		return {"ok": false, "reason": "assign_slot requires a library to check samples_source (caller bug)"}
+		return {"ok": false, "reason": "assign_slot requires a library to resolve entries (caller bug)"}
 
 	var entry: GSTManifestEntry = library.get_entry(layer.entry)
 	if entry == null:
@@ -367,13 +390,17 @@ static func validate_slot_assignment(stack: GSTStack, layer_id: StringName, slot
 			"reason": "layer %s cannot reference layer %s: not earlier in the stack" % [String(layer_id), String(target_id)],
 		}
 
-	if entry.samples_source and not is_source_layer(stack, target_id):
-		var target_layer: GSTLayer = stack.layers[target_idx]
-		return {
-			"ok": false,
-			"reason": "slot %s on layer %s requires a texture, screen or image source layer; layer %s (%s) is not a source" % [slot_name, String(layer_id), String(target_id), target_layer.entry],
-		}
-	return {"ok": true, "reason": ""}
+	var slot_key: Variant = _slot_key(layer, slot_name)
+	var had_slot: bool = layer.slots.has(slot_key)
+	var previous: Variant = layer.slots.get(slot_key)
+	var before: Array[Dictionary] = tap_violations(stack, library)
+	layer.slots[slot_key] = target_id
+	var violation: Dictionary = _first_new_violation(before, tap_violations(stack, library))
+	if had_slot:
+		layer.slots[slot_key] = previous
+	else:
+		layer.slots.erase(slot_key)
+	return violation
 
 
 ## Read-only eligibility for linking `param_name` on `layer_id` to
@@ -382,7 +409,9 @@ static func validate_slot_assignment(stack: GSTStack, layer_id: StringName, slot
 ## vec3 and texture refuse), or when the target is not below the linker.
 ## A field target drives the param directly; a color target converts via
 ## luma at codegen (decision 2), so both kinds GSTLayer.Kind has qualify.
-## Reasons are user-facing and name layers by display_name.
+## The link must also add no tap violation (written temporarily and
+## restored). Reasons are user-facing: eligibility reasons name layers by
+## display_name, tap reasons use the `<function> (l<id>)` form.
 static func validate_param_link(stack: GSTStack, layer_id: StringName, param_name: String, target_id: StringName, library: GSTLibrary) -> Dictionary:
 	var layer: GSTLayer = find_layer(stack, layer_id)
 	if layer == null:
@@ -409,7 +438,248 @@ static func validate_param_link(stack: GSTStack, layer_id: StringName, param_nam
 	var target_layer: GSTLayer = stack.layers[target_idx]
 	if target_idx >= find_index(stack, layer_id):
 		return {"ok": false, "reason": "%s can only link to a layer below it; %s is not below." % [layer_name, display_name(target_layer, library)]}
+	var had_link: bool = layer.param_links.has(param_name)
+	var previous_link: Variant = layer.param_links.get(param_name)
+	var before: Array[Dictionary] = tap_violations(stack, library)
+	layer.param_links[param_name] = {"target": target_id, "amount": 0.0}
+	var violation: Dictionary = _first_new_violation(before, tap_violations(stack, library))
+	if had_link:
+		layer.param_links[param_name] = previous_link
+	else:
+		layer.param_links.erase(param_name)
+	return violation
+
+
+## Read-only eligibility for pointing the `axis` ("x" or "y") warp of
+## `layer_id` at `target_id`. Refused when the layer is missing or has no
+## coord block, the axis is unknown, the target is missing or not earlier in
+## the stack, or the assignment adds a tap violation (the warp is written
+## temporarily and restored). An empty target clears the warp and is
+## always allowed.
+static func validate_warp_assignment(stack: GSTStack, layer_id: StringName, axis: String, target_id: StringName, library: GSTLibrary) -> Dictionary:
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "layer %s not found" % String(layer_id)}
+	if layer.coord == null:
+		return {"ok": false, "reason": "layer %s has no coord block" % String(layer_id)}
+	if axis != "x" and axis != "y":
+		return {"ok": false, "reason": "unknown warp axis %s" % axis}
+	if target_id == &"":
+		return {"ok": true, "reason": ""}
+	if library == null:
+		return {"ok": false, "reason": "validate_warp_assignment requires a library (caller bug)"}
+	var layer_idx: int = find_index(stack, layer_id)
+	var target_idx: int = find_index(stack, target_id)
+	if target_idx == -1:
+		return {"ok": false, "reason": "layer %s not found" % String(target_id)}
+	if target_idx >= layer_idx:
+		return {
+			"ok": false,
+			"reason": "layer %s cannot warp from layer %s: not earlier in the stack" % [String(layer_id), String(target_id)],
+		}
+	var previous: StringName = layer.coord.warp_x if axis == "x" else layer.coord.warp_y
+	var before: Array[Dictionary] = tap_violations(stack, library)
+	if axis == "x":
+		layer.coord.warp_x = target_id
+	else:
+		layer.coord.warp_y = target_id
+	var violation: Dictionary = _first_new_violation(before, tap_violations(stack, library))
+	if axis == "x":
+		layer.coord.warp_x = previous
+	else:
+		layer.coord.warp_y = previous
+	return violation
+
+
+## True when `layer_id` is a filter (its entry resolves through `library` with
+## `samples_source`) whose input slot targets an existing non-source layer.
+## Such a filter reads its input through a tap function (FIELD_TAPS section 1).
+static func is_tapping_filter(stack: GSTStack, layer_id: StringName, library: GSTLibrary) -> bool:
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	if layer == null or library == null:
+		return false
+	var entry: GSTManifestEntry = _filter_entry(layer, library)
+	if entry == null:
+		return false
+	var target_id: StringName = _slot_target(layer, _input_name(entry))
+	if target_id == &"" or find_layer(stack, target_id) == null:
+		return false
+	return not is_source_layer(stack, target_id)
+
+
+## The ids a tapping filter's tap function must compute, in stack order:
+## every layer reached from the filter's input slot through slots, warps and
+## param links. The walk stops at the input slot of a nested tapping filter,
+## whose input chain lives in its own tap function; its warps and link
+## targets stay in the walk. `through_bypassed` is the codegen walk: it
+## continues through the input slot of a bypassed (not enabled) nested
+## filter, because a bypassed filter emits its input local (plan B1).
+## tap_violation uses the structural walk, so bypass never changes validity.
+## Empty for a filter with no input target or an unresolved entry.
+##
+## Wired-by: phase 5 (GSTCodegen tap function emission).
+static func tap_closure(stack: GSTStack, filter_id: StringName, library: GSTLibrary, through_bypassed: bool = false) -> Array[StringName]:
+	var closure: Array[StringName] = []
+	var filter: GSTLayer = find_layer(stack, filter_id)
+	if filter == null or library == null:
+		return closure
+	var entry: GSTManifestEntry = _filter_entry(filter, library)
+	if entry == null:
+		return closure
+	var start: StringName = _slot_target(filter, _input_name(entry))
+	if start == &"":
+		return closure
+	var seen: Dictionary = {}
+	var pending: Array[StringName] = [start]
+	while not pending.is_empty():
+		var current_id: StringName = pending.pop_back()
+		if seen.has(current_id):
+			continue
+		var current: GSTLayer = find_layer(stack, current_id)
+		if current == null:
+			continue
+		seen[current_id] = true
+		var stop_slot: String = ""
+		if is_tapping_filter(stack, current_id, library) and (current.enabled or not through_bypassed):
+			stop_slot = _input_name(_filter_entry(current, library))
+		for edge: Dictionary in edges_of(current):
+			if String(edge["kind"]) == "slot" and String(edge["name"]) == stop_slot:
+				continue
+			pending.append(edge["target"])
+	for layer: GSTLayer in stack.layers:
+		if seen.has(layer.id):
+			closure.append(layer.id)
+	return closure
+
+
+## Validates every tapping filter in stack order (FIELD_TAPS sections 5, 6):
+## - the closure holds no source/texture or source/screen layer;
+## - the closure holds no fragment_only filter;
+## - the product of `taps` along every nested path is at most
+##   TAP_PRODUCT_CAP: product(F) = F.taps * max(product(N)) over the filters N
+##   in closure(F), 1 when none. A source-input filter counts its own taps.
+## Returns {ok, reason}. The reason has the form
+## `<function> (l<id>) cannot read <function> (l<id>): <rule>`. Entries that
+## do not resolve through `library` are skipped.
+static func tap_violation(stack: GSTStack, library: GSTLibrary) -> Dictionary:
+	if library == null:
+		return {"ok": false, "reason": "tap_violation requires a library (caller bug)"}
+	var all: Array[Dictionary] = tap_violations(stack, library)
+	if all.is_empty():
+		return {"ok": true, "reason": ""}
+	return {"ok": false, "reason": all[0]["reason"]}
+
+
+## Every tap violation in the stack, in stack order of the tapping filter:
+## [{key, reason}] where `key` is the (tapping filter id, offending layer id,
+## rule) triple as a string. Per filter: one entry per texture or screen
+## closure member, one per fragment_only closure member, and one product-cap
+## entry keyed by the tapping filter alone (`<id>||product_cap`), so an over-cap
+## filter is one triple whichever nested filter is widest; its reason still
+## names the widest. The edit validators compare these
+## sets so an edit is refused only for a triple it adds (delta check).
+static func tap_violations(stack: GSTStack, library: GSTLibrary) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if library == null:
+		return found
+	var products: Dictionary = {}
+	for layer: GSTLayer in stack.layers:
+		if not is_tapping_filter(stack, layer.id, library):
+			continue
+		var closure: Array[StringName] = tap_closure(stack, layer.id, library)
+		for member_id: StringName in closure:
+			var member: GSTLayer = find_layer(stack, member_id)
+			if member.entry in TAP_TEXTURE_ENTRIES:
+				found.append(_tap_violation_entry(layer, member, library, "texture", "%s sources cannot be sampled at offsets" % _tap_name(member, library)))
+		for member_id: StringName in closure:
+			var member: GSTLayer = find_layer(stack, member_id)
+			var member_entry: GSTManifestEntry = _filter_entry(member, library)
+			if member_entry != null and member_entry.fragment_only:
+				found.append(_tap_violation_entry(layer, member, library, "fragment_only", "%s reads fragment-only built-ins and cannot run inside a tap function" % _tap_name(member, library)))
+		var widest: GSTLayer = null
+		var widest_product: int = 0
+		for member_id: StringName in closure:
+			var member: GSTLayer = find_layer(stack, member_id)
+			if _filter_entry(member, library) == null:
+				continue
+			var member_product: int = _tap_product(stack, member_id, library, products)
+			if member_product > widest_product:
+				widest_product = member_product
+				widest = member
+		if widest == null:
+			continue
+		var total: int = _filter_entry(layer, library).taps * widest_product
+		if total > TAP_PRODUCT_CAP:
+			found.append(_tap_violation_entry(layer, widest, library, "product_cap", "nested taps multiply to %d, above the cap of %d" % [total, TAP_PRODUCT_CAP]))
+	return found
+
+
+## {ok: false, reason} for the first violation in `after` whose key is not in
+## `before`, else {ok: true}.
+static func _first_new_violation(before: Array[Dictionary], after: Array[Dictionary]) -> Dictionary:
+	var known: Dictionary = {}
+	for violation: Dictionary in before:
+		known[violation["key"]] = true
+	for violation: Dictionary in after:
+		if not known.has(violation["key"]):
+			return {"ok": false, "reason": violation["reason"]}
 	return {"ok": true, "reason": ""}
+
+
+static func _tap_product(stack: GSTStack, layer_id: StringName, library: GSTLibrary, memo: Dictionary) -> int:
+	if memo.has(layer_id):
+		return memo[layer_id]
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	var entry: GSTManifestEntry = _filter_entry(layer, library)
+	memo[layer_id] = entry.taps
+	var widest: int = 1
+	if is_tapping_filter(stack, layer_id, library):
+		for member_id: StringName in tap_closure(stack, layer_id, library):
+			var member: GSTLayer = find_layer(stack, member_id)
+			if _filter_entry(member, library) != null:
+				widest = maxi(widest, _tap_product(stack, member_id, library, memo))
+	memo[layer_id] = entry.taps * widest
+	return memo[layer_id]
+
+
+static func _tap_violation_entry(tapping: GSTLayer, offending: GSTLayer, library: GSTLibrary, rule: String, rule_text: String) -> Dictionary:
+	return {
+		"key": "%s|%s|%s" % [String(tapping.id), "" if rule == "product_cap" else String(offending.id), rule],
+		"reason": "%s (l%s) cannot read %s (l%s): %s" % [_tap_name(tapping, library), String(tapping.id), _tap_name(offending, library), String(offending.id), rule_text],
+	}
+
+
+## The name tap reasons use: the function name, or the part after `source/`
+## for a source entry, falling back to the entry id.
+static func _tap_name(layer: GSTLayer, library: GSTLibrary) -> String:
+	if layer.entry.begins_with("source/"):
+		return layer.entry.trim_prefix("source/")
+	var entry: GSTManifestEntry = library.get_entry(layer.entry)
+	if entry == null:
+		return layer.entry
+	return entry.function
+
+
+## The entry of `layer` when it resolves through `library` and is a filter
+## (samples_source), else null.
+static func _filter_entry(layer: GSTLayer, library: GSTLibrary) -> GSTManifestEntry:
+	var entry: GSTManifestEntry = library.get_entry(layer.entry)
+	if entry == null or not entry.samples_source:
+		return null
+	return entry
+
+
+static func _input_name(entry: GSTManifestEntry) -> String:
+	if entry.inputs.is_empty():
+		return ""
+	return String(entry.inputs[0]["name"])
+
+
+static func _slot_target(layer: GSTLayer, slot_name: String) -> StringName:
+	for key: Variant in layer.slots.keys():
+		if String(key) == slot_name:
+			return StringName(layer.slots[key])
+	return &""
 
 
 ## Links `param_name` on `layer_id` to `target_id` with `amount` clamped to

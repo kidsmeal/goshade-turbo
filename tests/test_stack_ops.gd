@@ -194,6 +194,74 @@ func _build_link_stack() -> Dictionary:
 	return {"stack": stack, "field": field, "linker": linker}
 
 
+## A filter whose input is a generator, a texture-reaching operator below it,
+## and a victim layer the filter's slot points at (remove_layer clear cases).
+func _build_reset_stack() -> Dictionary:
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var op: GSTLayer = GSTStackOps.add_layer(stack, "test/linker", GSTLayer.Kind.COLOR, false)
+	op.slots["a"] = tex.id
+	var victim: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)
+	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/test_blur", GSTLayer.Kind.COLOR, false)
+	filter.slots["source"] = victim.id
+	return {"stack": stack, "tex": tex, "op": op, "victim": victim, "filter": filter}
+
+
+func test_remove_layer_clears_a_filter_slot_whose_below_default_reaches_a_texture() -> void:
+	var lib: GSTLibrary = _link_library()
+	var ctx: Dictionary = _build_reset_stack()
+	var stack: GSTStack = ctx["stack"]
+	var victim: GSTLayer = ctx["victim"]
+	var filter: GSTLayer = ctx["filter"]
+	var report: Array[Dictionary] = []
+
+	var changed: Array[StringName] = GSTStackOps.remove_layer(stack, victim.id, lib, report)
+
+	assert_eq(changed, [filter.id] as Array[StringName], "the filter is reported as changed")
+	assert_eq(filter.slots["source"], &"", "the slot clears: the below default is an operator whose closure holds source/texture")
+	assert_eq(report.size(), 1, "the cleared slot is reported")
+	assert_eq(report[0]["kind"], "slot", "the report entry is a slot")
+	assert_eq(report[0]["name"], "source", "the report entry names the slot")
+	assert_eq(report[0]["layer"], filter.id, "the report entry names the holder")
+
+
+func test_remove_layer_clears_a_warp_whose_below_default_reaches_a_texture() -> void:
+	var lib: GSTLibrary = _link_library()
+	var ctx: Dictionary = _build_reset_stack()
+	var stack: GSTStack = ctx["stack"]
+	var victim: GSTLayer = ctx["victim"]
+	var filter: GSTLayer = ctx["filter"]
+	stack.layers.erase(filter)
+	var warped: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	warped.coord.warp_y = victim.id
+	filter.slots["source"] = warped.id
+	stack.layers.append(filter)
+	var report: Array[Dictionary] = []
+
+	GSTStackOps.remove_layer(stack, victim.id, lib, report)
+
+	assert_eq(warped.coord.warp_y, &"", "the warp clears: the below default is an operator whose closure holds source/texture")
+	assert_eq(report.size(), 1, "the cleared warp is reported")
+	assert_eq(report[0]["kind"], "warp_y", "the report entry is a warp")
+	assert_eq(report[0]["layer"], warped.id, "the report entry names the holder")
+
+
+func test_remove_layer_still_resets_an_operator_slot_to_a_texture_reaching_layer_with_no_tap_above() -> void:
+	var lib: GSTLibrary = _link_library()
+	var ctx: Dictionary = _build_reset_stack()
+	var stack: GSTStack = ctx["stack"]
+	var op: GSTLayer = ctx["op"]
+	var victim: GSTLayer = ctx["victim"]
+	var filter: GSTLayer = ctx["filter"]
+	stack.layers.erase(filter)
+	var follower: GSTLayer = GSTStackOps.add_layer(stack, "test/linker", GSTLayer.Kind.COLOR, false)
+	follower.slots["a"] = victim.id
+
+	GSTStackOps.remove_layer(stack, victim.id, lib)
+
+	assert_eq(follower.slots["a"], op.id, "an operator slot with no tapping filter above it resets to the below default")
+
+
 func test_duplicate_copies_every_field_and_inserts_directly_above() -> void:
 	var stack: GSTStack = GSTStack.new()
 	var below: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)

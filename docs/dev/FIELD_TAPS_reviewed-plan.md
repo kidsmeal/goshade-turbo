@@ -183,7 +183,9 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 4: Validate taps in GSTStackOps
 
-**Status:** pending
+**Status:** committed (2026-12-09)
+
+**Amendment (owner decision 2026-12-09, delta check):** the reference validators, `initialize_inputs_from_immediate_below` and `remove_layer` refuse only a violation the edit adds. A violation is a (tapping filter, offending layer, rule) triple; an edit is refused when the post-edit set holds a triple the pre-edit set does not. `remove_layer` baseline is the stack with the reference cleared. `tap_violation` keeps its first-violation contract for codegen and reason text; codegen (phase 5) stays whole-stack. Reason: the whole-stack check deadlocks a stack with two violations, names unrelated layers, and clears unrelated references on remove; a manifest `taps`/`fragment_only` change or a `TAP_PRODUCT_CAP` change can make saved stacks violate on open.
 
 **Goal:** Add the closure walk, `TAP_PRODUCT_CAP` and `tap_violation`, and route every `GSTStackOps` reference edit through it.
 

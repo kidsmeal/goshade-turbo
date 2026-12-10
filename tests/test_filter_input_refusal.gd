@@ -1,7 +1,8 @@
 extends GSTTestBase
 
-## GSTStackOps.assign_slot refusing a non-source layer on a samples_source
-## slot, and codegen's neighbor-sampling emission for a filter fed a source.
+## GSTStackOps.assign_slot on a samples_source slot (a non-source target is
+## allowed when tap_violation passes), and codegen's neighbor-sampling
+## emission for a filter fed a source.
 
 
 func _scanned_library() -> GSTLibrary:
@@ -10,7 +11,7 @@ func _scanned_library() -> GSTLibrary:
 	return lib
 
 
-func test_assigning_a_non_source_layer_to_a_samples_source_slot_is_refused() -> void:
+func test_assigning_a_non_source_layer_to_a_samples_source_slot_is_accepted_when_taps_pass() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()
 	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)
@@ -18,9 +19,22 @@ func test_assigning_a_non_source_layer_to_a_samples_source_slot_is_refused() -> 
 
 	var result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", base.id, lib)
 
-	assert_false(result["ok"], "a non-source layer is refused on a samples_source slot")
-	assert_false(String(result["reason"]).is_empty(), "the refusal names the slot and the offending layer")
-	assert_true(String(result["reason"]).contains("source"), "the refusal reason mentions the slot")
+	assert_true(result["ok"], "a field generator is accepted on a samples_source slot: %s" % result["reason"])
+	assert_eq(filter.slots["source"], base.id, "the slot stores the generator id")
+
+
+func test_assigning_a_layer_whose_closure_reaches_a_texture_to_a_samples_source_slot_is_refused() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var op: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)
+	op.slots["x"] = tex.id
+	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
+
+	var result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", op.id, lib)
+
+	assert_false(result["ok"], "a closure reaching source/texture is refused on a samples_source slot")
+	assert_true(String(result["reason"]).contains("cannot read texture"), "the refusal names the texture, got: %s" % result["reason"])
 	assert_false(filter.slots.has("source"), "a refused assignment does not write the slot")
 
 
@@ -93,7 +107,7 @@ func test_source_image_is_accepted_under_every_filter() -> void:
 		assert_true(GSTShaderCompile.compiles(codegen_result.code), "%s over source/image compiles" % id)
 
 
-func test_filter_default_initializes_only_from_an_immediate_source() -> void:
+func test_filter_default_initializes_from_an_immediate_layer_that_passes_tap_violation() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var legal_stack: GSTStack = GSTStack.new()
 	var texture: GSTLayer = GSTStackOps.add_layer(legal_stack, "source/texture", GSTLayer.Kind.COLOR, false)
@@ -102,13 +116,22 @@ func test_filter_default_initializes_only_from_an_immediate_source() -> void:
 	assert_true(legal_result["ok"], "filter initialization succeeds with a legal immediate source")
 	assert_eq(legal_filter.slots.get("source", &""), texture.id, "filter source initializes from the immediate texture")
 
+	var generator_stack: GSTStack = GSTStack.new()
+	GSTStackOps.add_layer(generator_stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var generator: GSTLayer = GSTStackOps.add_layer(generator_stack, "generative/hash", GSTLayer.Kind.FIELD, true)
+	var generator_filter: GSTLayer = GSTStackOps.add_layer(generator_stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
+	var generator_result: Dictionary = GSTStackOps.initialize_inputs_from_immediate_below(generator_stack, generator_filter.id, lib)
+	assert_true(generator_result["ok"], "filter initialization succeeds over a generator")
+	assert_eq(generator_filter.slots.get("source", &""), generator.id, "a filter wires an immediate generator and does not search past it")
+
 	var illegal_stack: GSTStack = GSTStack.new()
-	GSTStackOps.add_layer(illegal_stack, "source/texture", GSTLayer.Kind.COLOR, false)
-	GSTStackOps.add_layer(illegal_stack, "generative/hash", GSTLayer.Kind.FIELD, true)
+	var illegal_texture: GSTLayer = GSTStackOps.add_layer(illegal_stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var operator: GSTLayer = GSTStackOps.add_layer(illegal_stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)
+	operator.slots["x"] = illegal_texture.id
 	var illegal_filter: GSTLayer = GSTStackOps.add_layer(illegal_stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
 	var illegal_result: Dictionary = GSTStackOps.initialize_inputs_from_immediate_below(illegal_stack, illegal_filter.id, lib)
-	assert_true(illegal_result["ok"], "filter initialization remains valid when the immediate layer is not a source")
-	assert_false(illegal_filter.slots.has("source"), "a filter does not search past its illegal immediate layer for an older source")
+	assert_true(illegal_result["ok"], "filter initialization remains valid when the wiring would violate")
+	assert_false(illegal_filter.slots.has("source"), "a filter above an operator over a texture stays unwired")
 
 
 func test_assigning_a_slot_whose_own_entry_is_unresolved_in_the_library_is_refused() -> void:
@@ -126,7 +149,9 @@ func test_assigning_a_slot_whose_own_entry_is_unresolved_in_the_library_is_refus
 	assert_false(filter.slots.has("source"), "a refused assignment does not write the slot")
 
 
-func test_assigning_a_slot_whose_target_entry_is_unresolved_in_the_library_is_refused() -> void:
+func test_assigning_a_slot_whose_target_entry_is_unresolved_in_the_library_is_accepted() -> void:
+	# tap_violation skips entries that do not resolve, the same way operator
+	# slots never inspect their target's entry; codegen refuses the stack.
 	var lib: GSTLibrary = GSTLibrary.new()
 	lib.scan()
 	var stack: GSTStack = GSTStack.new()
@@ -135,11 +160,11 @@ func test_assigning_a_slot_whose_target_entry_is_unresolved_in_the_library_is_re
 
 	var result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", unresolved_base.id, lib)
 
-	assert_false(result["ok"], "a target layer whose entry is not a source is refused even when its own entry is unresolved")
-	assert_false(filter.slots.has("source"), "a refused assignment does not write the slot")
+	assert_true(result["ok"], "an unresolved target entry cannot be proven to hold a texture: %s" % result["reason"])
+	assert_eq(filter.slots["source"], unresolved_base.id, "the slot stores the unresolved target id")
 
 
-func test_filter_of_filter_is_refused() -> void:
+func test_filter_over_a_source_fed_filter_is_refused_because_its_closure_reaches_the_texture() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()
 	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
@@ -149,7 +174,8 @@ func test_filter_of_filter_is_refused() -> void:
 
 	var result: Dictionary = GSTStackOps.assign_slot(stack, second_filter.id, "source", first_filter.id, lib)
 
-	assert_false(result["ok"], "filter-of-filter is refused (B6)")
+	assert_false(result["ok"], "a filter over a texture-fed filter is refused")
+	assert_eq(result["reason"], "box_blur (l%s) cannot read texture (l%s): texture sources cannot be sampled at offsets" % [second_filter.id, tex.id], "the refusal names the texture the closure reaches")
 
 
 func test_filter_fed_a_texture_source_emits_texture_and_uv() -> void:
@@ -237,27 +263,44 @@ func test_clearing_a_filters_source_slot_through_assign_slot_is_refused_and_unch
 	assert_eq(filter.slots["source"], tex.id, "the slot is unchanged by the refused clear")
 
 
-func test_removing_a_filters_source_with_a_non_source_layer_below_leaves_the_slot_empty() -> void:
-	# The delete reset must not point a filter at a non-source: it leaves the
-	# samples_source slot empty instead.
+func test_removing_a_filters_source_with_a_texture_reaching_layer_below_leaves_the_slot_empty() -> void:
+	# The delete reset must not point a filter at a layer whose closure reaches
+	# a texture: it leaves the slot empty instead.
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()
-	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)  # index 0, not a source
-	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)   # index 1
-	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)  # index 2
+	var base_tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)  # index 0
+	var operator: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)  # index 1
+	operator.slots["x"] = base_tex.id
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)   # index 2
+	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)  # index 3
 	GSTStackOps.assign_slot(stack, filter.id, "source", tex.id, lib)
 
 	var changed: Array[StringName] = GSTStackOps.remove_layer(stack, tex.id, lib)
 
 	assert_eq(changed.size(), 1, "exactly one layer's references changed")
 	assert_eq(changed[0], filter.id, "the filter layer is reported as changed")
-	assert_eq(filter.slots["source"], &"", "the samples_source slot is left empty rather than pointed at the non-source layer below")
+	assert_eq(filter.slots["source"], &"", "the slot is left empty rather than pointed at the operator over a texture")
+
+
+func test_removing_a_filters_source_with_a_passing_non_source_below_repoints_the_slot() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)  # index 0
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)   # index 1
+	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)  # index 2
+	GSTStackOps.assign_slot(stack, filter.id, "source", tex.id, lib)
+
+	GSTStackOps.remove_layer(stack, tex.id, lib)
+
+	assert_eq(filter.slots["source"], base.id, "the slot repoints at the generator below because it passes tap_violation")
 
 
 func test_generating_a_stack_with_an_emptied_filter_slot_is_a_codegen_error() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()
-	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/hash", GSTLayer.Kind.FIELD, true)
+	var base_tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var operator: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)
+	operator.slots["x"] = base_tex.id
 	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
 	var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
 	GSTStackOps.assign_slot(stack, filter.id, "source", tex.id, lib)
