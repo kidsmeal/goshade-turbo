@@ -312,6 +312,8 @@ func test_generating_a_stack_with_an_emptied_filter_slot_is_a_codegen_error() ->
 	assert_false(result.ok(), "a filter left with an emptied samples_source slot is a codegen error")
 	assert_eq(result.code, "", "the codegen error leaves the result code empty")
 	assert_true(result.error.contains(String(filter.id)), "the error names the filter layer, got: %s" % result.error)
+	assert_true(result.error.contains("has no resolved input layer wired to its source slot"), "the error states an unresolved input, got: %s" % result.error)
+	assert_false(result.error.contains("texture, screen or image source"), "the error no longer limits the input to a source, got: %s" % result.error)
 
 
 func test_removing_a_source_with_another_source_directly_below_repoints_the_filter() -> void:

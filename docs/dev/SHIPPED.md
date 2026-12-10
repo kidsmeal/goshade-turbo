@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-09
+- stack ops: refuse reference edits that add a tap violation `45eb3e9`
 - library: add taps and fragment_only to filter manifests `d047da9`
 - tests: freeze untapped codegen output as golden fixtures `b0c60bb`
 - tests: add tap function compile and render probes `1413200`

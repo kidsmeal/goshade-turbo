@@ -232,7 +232,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 5: Emit tap functions in GSTCodegen
 
-**Status:** pending
+**Status:** committed (2026-12-09)
 
 **Goal:** Generate one `gst_tap_l<id>` function per enabled tapping filter, expand tap templates against it, and honor filter `kind_out`, with untapped output unchanged.
 

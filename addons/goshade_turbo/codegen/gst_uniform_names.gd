@@ -17,6 +17,12 @@ static func local_var(layer_id: StringName) -> String:
 	return "l%s" % String(layer_id)
 
 
+## The file-scope function a tapping filter samples its input through:
+## gst_tap_l<id>, with <id> the tapping filter's own id.
+static func tap_function(layer_id: StringName) -> String:
+	return "gst_tap_l%s" % String(layer_id)
+
+
 ## The generator coord local for a layer: coord<id>.
 static func coord_var(layer_id: StringName) -> String:
 	return "coord%s" % String(layer_id)

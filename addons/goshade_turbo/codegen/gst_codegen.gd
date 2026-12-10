@@ -43,11 +43,16 @@ static func generate(stack: GSTStack, library: GSTLibrary, solo_layer_id: String
 	return generate_result(stack, library, solo_layer_id).code
 
 
-## Same as generate(), but the error (an unknown GST_ token left in a filter
-## template after expansion) travels on the returned GSTCodegenResult, so a
-## caller can report the reason. Invocation-local: safe for nested calls.
+## Same as generate(), but the error (a tap violation, an unresolved filter
+## input, or an unknown GST_ token left in a filter template after expansion)
+## travels on the returned GSTCodegenResult, so a caller can report the
+## reason. Invocation-local: safe for nested calls.
 static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id: StringName = &"") -> GSTCodegenResult:
 	var result: GSTCodegenResult = GSTCodegenResult.new()
+	var tap_check: Dictionary = GSTStackOps.tap_violation(stack, library)
+	if not tap_check["ok"]:
+		result.error = String(tap_check["reason"])
+		return result
 	var lines: Array[String] = []
 
 	for header_line: String in _header_lines(stack, library):
@@ -83,7 +88,7 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 
 	for entry: GSTManifestEntry in _include_order(stack, library):
 		# A filter's code is an inline body template expanded per layer inside
-		# fragment() by _filter_body_lines. A source entry's code is empty;
+		# fragment() or a gst_tap_l<id> function by _filter_body_lines. A source entry's code is empty;
 		# _source_body_lines reads the built-in directly. Neither is emitted
 		# at file scope. Their dependencies (e.g. dither's hash) are separate
 		# entries in the walk and still emit normally.
@@ -97,6 +102,9 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 		for vertex_line: String in _vertex_function():
 			lines.append(vertex_line)
 		lines.append("")
+
+	for tap_line: String in _tap_function_lines(stack, library, result):
+		lines.append(tap_line)
 
 	for fragment_line: String in _fragment_function(stack, library, solo_layer_id, result):
 		lines.append(fragment_line)
@@ -178,7 +186,14 @@ static func _stack_needs_luma(stack: GSTStack, library: GSTLibrary) -> bool:
 				if target_layer != null and target_layer.kind_out == GSTLayer.Kind.COLOR:
 					return true
 			continue
-		if entry == null or entry.samples_source:
+		if entry == null:
+			continue
+		if entry.samples_source:
+			if _is_bypassed(layer, entry) and entry.kind_out == GSTLayer.Kind.FIELD:
+				var filter_target_id: StringName = layer.slots.get(entry.inputs[0]["name"], &"")
+				var filter_target: GSTLayer = GSTStackOps.find_layer(stack, filter_target_id)
+				if filter_target != null and (GSTStackOps.is_source_layer(stack, filter_target_id) or filter_target.kind_out == GSTLayer.Kind.COLOR):
+					return true
 			continue
 		if _is_bypassed(layer, entry) and entry.kind_out == GSTLayer.Kind.FIELD:
 			var passthrough_target: GSTLayer = GSTStackOps.find_layer(stack, layer.slots.get(_bypass_input(entry)["name"], &""))
@@ -404,6 +419,41 @@ static func _glsl_vec3(value: Variant) -> String:
 	return "vec3(%s, %s, %s)" % [_glsl_float(v.x), _glsl_float(v.y), _glsl_float(v.z)]
 
 
+## One `vec4 gst_tap_l<id>(vec2 space_coord)` per enabled tapping filter, in
+## stack order (FIELD_TAPS section 1, plan P4). The body is the filter's
+## closure through _layer_body_lines, walked through bypassed nested filters
+## (plan B1), then the input local as a vec4: as is for a color input,
+## vec4(vec3(f), f) for a field input so a template reading `.a` sees the
+## field. A nested tapping filter sits below every filter whose closure holds
+## it, so its function is declared first. A bypassed tapping filter gets no
+## function.
+static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_result: GSTCodegenResult) -> Array[String]:
+	var lines: Array[String] = []
+	for layer: GSTLayer in stack.layers:
+		if not GSTStackOps.is_tapping_filter(stack, layer.id, library):
+			continue
+		var entry: GSTManifestEntry = library.get_entry(layer.entry)
+		if _is_bypassed(layer, entry):
+			continue
+		var closure: Array[StringName] = GSTStackOps.tap_closure(stack, layer.id, library, true)
+		lines.append("vec4 %s(vec2 space_coord) {" % GSTUniformNames.tap_function(layer.id))
+		for member: GSTLayer in stack.layers:
+			if not closure.has(member.id):
+				continue
+			for body_line: String in _layer_body_lines(member, library, stack, codegen_result):
+				lines.append(body_line)
+		var input_id: StringName = layer.slots.get(entry.inputs[0]["name"], &"")
+		var input_local: String = GSTUniformNames.local_var(input_id)
+		var input_layer: GSTLayer = GSTStackOps.find_layer(stack, input_id)
+		if input_layer.kind_out == GSTLayer.Kind.COLOR:
+			lines.append("\treturn %s;" % input_local)
+		else:
+			lines.append("\treturn vec4(vec3(%s), %s);" % [input_local, input_local])
+		lines.append("}")
+		lines.append("")
+	return lines
+
+
 static func _fragment_function(stack: GSTStack, library: GSTLibrary, solo_layer_id: StringName, codegen_result: GSTCodegenResult) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("void fragment() {")
@@ -478,18 +528,27 @@ static func _bypassed_operator_body_lines(layer: GSTLayer, entry: GSTManifestEnt
 	return ["\t%s %s = %s;" % ["vec4" if is_color else "float", GSTUniformNames.local_var(layer.id), value]]
 
 
-## A bypassed filter emits its source sampled unchanged at the filter's
-## GST_UV mapping (decision 26): UV, SCREEN_UV, or coord<src> for a
-## source/image source (decision 28). An unresolved source sets the same
-## error as _filter_body_lines.
+## A bypassed filter emits its input unchanged (decision 26), typed by the
+## entry's kind_out. A source input is sampled at the filter's GST_UV mapping
+## (UV, SCREEN_UV, or coord<src> for a source/image source, decision 28), and
+## read through luma for a field-out filter. A generated-layer input emits
+## its local converted to kind_out (decision 2); no tap function exists for a
+## bypassed filter. An unresolved input sets the same error as
+## _filter_body_lines.
 static func _bypassed_filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult) -> Array[String]:
 	var target_layer: GSTLayer = _filter_source_layer(layer, entry, stack, codegen_result)
 	if target_layer == null:
 		return []
-	var mapping: Dictionary = _filter_sample_mapping(target_layer, library)
-	return ["\tvec4 %s = texture(%s, %s);" % [
-		GSTUniformNames.local_var(layer.id), mapping["sampler"], mapping["uv"],
-	]]
+	var is_color: bool = entry.kind_out == GSTLayer.Kind.COLOR
+	var value: String
+	if GSTStackOps.is_source_layer(stack, target_layer.id):
+		var mapping: Dictionary = _filter_sample_mapping(target_layer, library)
+		value = "texture(%s, %s)" % [mapping["sampler"], mapping["uv"]]
+		if not is_color:
+			value = "luma(%s)" % value
+	else:
+		value = _converted_local(stack, target_layer.id, entry.kind_out)
+	return ["\t%s %s = %s;" % ["vec4" if is_color else "float", GSTUniformNames.local_var(layer.id), value]]
 
 
 static func _generator_body_lines(layer: GSTLayer, entry: GSTManifestEntry, stack: GSTStack) -> Array[String]:
@@ -553,30 +612,43 @@ static func _source_body_lines(entry: GSTManifestEntry, layer: GSTLayer, stack: 
 
 ## Filter calling convention: filters cannot be GLSL functions (TEXTURE
 ## cannot cross a function-call boundary). A filter's `code` is an inline
-## body template, expanded here into a `{ }` block inside fragment(), one
-## block per filter layer so two filter layers never collide on the
+## body template, expanded here into a `{ }` block inside fragment() or the
+## enclosing gst_tap_l<id> function, one block per filter layer so two filter layers never collide on the
 ## template's locals (token list in gst_manifest_entry.gd's samples_source
 ## comment).
 ##
-## An unwired slot, or one whose target is not a source layer
-## (GSTStackOps.is_source_layer), is not silently sampled as TEXTURE:
-## assign_slot refuses most such assignments, but remove_layer's reset can
-## still leave a samples_source slot empty when no source remains below. That
-## case sets an invocation-local error naming the filter layer and its entry
-## on `codegen_result` and emits no lines for this layer.
+## A source input (GSTStackOps.is_source_layer) maps GST_SAMPLE and GST_UV to
+## the source's sampler and coordinates. Any other input makes the filter a
+## tapping filter (FIELD_TAPS section 1): GST_SAMPLE(p) calls
+## gst_tap_l<id>(p), and GST_UV is `space_coord`, which is the fragment()
+## local in fragment() and the function parameter inside a tap function. The
+## local is `float` for a field-out entry and `vec4` for a color-out entry.
+##
+## An unwired slot, or one whose target does not exist, sets an
+## invocation-local error naming the filter layer and its entry on
+## `codegen_result` and emits no lines for this layer: remove_layer's reset
+## can leave a samples_source slot empty when no valid layer remains below.
 static func _filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult) -> Array[String]:
 	var target_layer: GSTLayer = _filter_source_layer(layer, entry, stack, codegen_result)
 	if target_layer == null:
 		return []
-	var mapping: Dictionary = _filter_sample_mapping(target_layer, library)
+	var sample_prefix: String
+	var uv_source: String
+	if GSTStackOps.is_source_layer(stack, target_layer.id):
+		var mapping: Dictionary = _filter_sample_mapping(target_layer, library)
+		sample_prefix = "texture(%s, " % mapping["sampler"]
+		uv_source = mapping["uv"]
+	else:
+		sample_prefix = "%s(" % GSTUniformNames.tap_function(layer.id)
+		uv_source = "space_coord"
 	var out_var: String = GSTUniformNames.local_var(layer.id)
 
-	var expanded: String = _expand_filter_template(entry, layer, stack, mapping["sampler"], mapping["uv"], out_var, codegen_result)
+	var expanded: String = _expand_filter_template(entry, layer, stack, sample_prefix, uv_source, out_var, codegen_result)
 	if not codegen_result.error.is_empty():
 		return []
 
 	var lines: Array[String] = []
-	lines.append("\tvec4 %s;" % out_var)
+	lines.append("\t%s %s;" % ["vec4" if entry.kind_out == GSTLayer.Kind.COLOR else "float", out_var])
 	lines.append("\t{")
 	for template_line: String in expanded.strip_edges(false, true).split("\n"):
 		lines.append("\t\t%s" % template_line if not template_line.is_empty() else "")
@@ -584,17 +656,17 @@ static func _filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library
 	return lines
 
 
-## The source layer (GSTStackOps.is_source_layer: source/texture,
-## source/screen or source/image, decision 28) wired to a filter's
-## samples_source slot, or null after setting the unresolved-source error on
+## The layer wired to a filter's samples_source slot, a source layer or any
+## generated layer, or null after setting the unresolved-input error on
 ## `codegen_result`. Shared by the normal and the bypassed filter body.
 static func _filter_source_layer(layer: GSTLayer, entry: GSTManifestEntry, stack: GSTStack, codegen_result: GSTCodegenResult) -> GSTLayer:
 	var input: Dictionary = entry.inputs[0]
 	var target_id: StringName = layer.slots.get(input["name"], &"")
-	if not GSTStackOps.is_source_layer(stack, target_id):
-		codegen_result.error = "filter layer %s (entry %s) has no resolved texture, screen or image source wired to its %s slot" % [String(layer.id), entry.id, input["name"]]
+	var target_layer: GSTLayer = GSTStackOps.find_layer(stack, target_id)
+	if target_layer == null:
+		codegen_result.error = "filter layer %s (entry %s) has no resolved input layer wired to its %s slot" % [String(layer.id), entry.id, input["name"]]
 		return null
-	return GSTStackOps.find_layer(stack, target_id)
+	return target_layer
 
 
 ## The `{sampler, uv}` a filter's GST_SAMPLE and GST_UV map to for its
@@ -617,10 +689,10 @@ static func _filter_sample_mapping(source_layer: GSTLayer, library: GSTLibrary) 
 ## GST_SAMPLE(uv + vec2(x, y))) does not break the match. GST_PARAM maps
 ## through _param_arg, so a linked filter param reads the link expression
 ## (decision 29). An unknown param name keeps the plain uniform form.
-static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, stack: GSTStack, sample_tex: String, uv_source: String, out_var: String, codegen_result: GSTCodegenResult) -> String:
+static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, stack: GSTStack, sample_prefix: String, uv_source: String, out_var: String, codegen_result: GSTCodegenResult) -> String:
 	var body: String = entry.code
 	var sample_mapper: Callable = func(arg: String) -> String:
-		return "texture(%s, %s)" % [sample_tex, arg]
+		return "%s%s)" % [sample_prefix, arg]
 	body = _expand_balanced_calls(body, "GST_SAMPLE(", sample_mapper, codegen_result)
 	if not codegen_result.error.is_empty():
 		return ""

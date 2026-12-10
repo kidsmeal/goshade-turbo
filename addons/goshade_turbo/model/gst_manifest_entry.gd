@@ -29,9 +29,11 @@ extends Resource
 @export var params: Array[Dictionary] = []
 ## True for generators: the layer carries a coord block.
 @export var coord: bool = false
-## True for filters. GSTStackOps.assign_slot refuses any input for this slot
-## that is not a GSTStackOps.SOURCE_ENTRIES layer; filter-of-filter is
-## refused.
+## True for filters. The input slot accepts a source layer or any generated
+## layer that passes GSTStackOps.tap_violation (FIELD_TAPS sections 1, 2). A
+## filter whose input is a generated layer is a tapping filter: GSTCodegen
+## compiles that layer's closure into a `vec4 gst_tap_l<id>(vec2 space_coord)`
+## function, and the template samples through it.
 ##
 ## Filter calling convention: filters cannot be GLSL functions. `TEXTURE`
 ## inside a user function fails with `Unknown identifier`, and `TEXTURE`
@@ -41,15 +43,23 @@ extends Resource
 ## the node texture by hand on every exported shader.
 ##
 ## So a filter's `code` is an inline body template, expanded by GSTCodegen
-## into a `{ }` block inside `fragment()` per filter layer, so two filter
-## layers never collide on the template's locals. The template is plain
+## into a `{ }` block per filter layer, inside `fragment()` or inside the
+## enclosing `gst_tap_l<id>` function when the filter sits in a tap
+## closure, so two filter layers never collide on the template's locals. The template is plain
 ## statements (no function signature or braces) using four tokens:
 ## - `GST_SAMPLE(p)` -> `texture(TEXTURE, p)` for a "source/texture" source,
-##   `texture(gst_screen_texture, p)` for a "source/screen" source.
-## - `GST_UV` -> `UV` or `SCREEN_UV`, matching the wired source, not the
-##   stack's coord space: neighbor-offset math is defined in raw UV space.
-## - `GST_OUT` -> the layer's own fragment() local (`l<id>`); the template
-##   assigns to it instead of returning.
+##   `texture(gst_screen_texture, p)` for a "source/screen" source,
+##   `texture(<image uniform>, p)` for a "source/image" source, and
+##   `gst_tap_l<id>(p)` for a generated-layer input. A field input reads as
+##   `vec4(vec3(f), f)`; a color input reads as its vec4.
+## - `GST_UV` -> `UV`, `SCREEN_UV` or `coord<src>` for a source input,
+##   matching the wired source, not the stack's coord space: neighbor-offset
+##   math is defined in raw UV space. For a generated-layer input it is
+##   `space_coord`, the stack's coordinate space (UV, SCREEN_UV or the local
+##   varying).
+## - `GST_OUT` -> the layer's own local (`l<id>`); the template assigns to it
+##   instead of returning. The local is `float` for `kind_out: 0` and `vec4`
+##   for `kind_out: 1`.
 ## - `GST_PARAM(name)` -> the param's uniform name.
 ## No `gst_self_texture` uniform exists; `source/texture` reads TEXTURE
 ## directly.
@@ -69,7 +79,8 @@ extends Resource
 ##   reads the built-in directly and never emits it at file scope.
 ## - Filter entry (samples_source == true): an inline body template, never
 ##   emitted at file scope, expanded per layer into a `{ }` block inside
-##   `fragment()` using the four GST_ tokens above.
+##   `fragment()` or the enclosing `gst_tap_l<id>` function, using the four
+##   GST_ tokens above.
 @export var code: String = ""
 
 
