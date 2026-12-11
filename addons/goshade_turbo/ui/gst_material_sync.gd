@@ -133,8 +133,8 @@ static func _write_coord_uniforms(layer: GSTLayer, material: ShaderMaterial, dec
 ## Mirrors GSTCodegen._param_uniform_line's type switch, including its
 ## fallback: any type other than "color"/"vec3"/"int" is declared as a GLSL
 ## float uniform there, so it is written as float here. A `type: "texture"`
-## param carries no "default" key (decision 27), same as
-## _param_uniform_line's early branch, so it is written before the
+## param may carry a `default` key that GSTUndo writes into layer.params at
+## add time; this sync binds what params holds and returns before the
 ## `param["default"]` lookup below ever runs. A null texture (absent param,
 ## missing file on reopen) goes through set_shader_parameter as null, which
 ## clears any earlier value and leaves the sampler unset.

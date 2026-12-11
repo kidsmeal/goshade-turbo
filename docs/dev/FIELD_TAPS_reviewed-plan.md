@@ -489,7 +489,9 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 12: Update user docs and canon
 
-**Status:** pending
+**Status:** ready to commit
+
+**Amendment (owner decision 2026-12-11):** five files join the file list. `docs/TESTING.md` and `docs/canon/testing.md` (audit doc flags, phase 1). `docs/canon/conventions.md` (audit doc flag, phase 9). `addons/goshade_turbo/ui/gst_material_sync.gd` (comment only, audit item, phase 9; behavior unchanged, consistent with the Cross-cutting line that `GSTMaterialSync` does not change). `docs/dev/CURRENTNESS_AUDIT.md` (ticks).
 
 **Goal:** Record the tap contracts in user docs, design history and canon.
 

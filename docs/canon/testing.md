@@ -20,6 +20,7 @@ Commands: `docs/TESTING.md`.
 - Pass criteria per stack: no NaN or inf pixel, alpha within `[0, 1]`, output not uniformly one value. (`DESIGN.md` release checklist, `tests/gst_render_assert.gd`)
 - Covers every reference stack and every recipe. (`DESIGN.md` release checklist)
 - `-- --write-screenshots` writes `sandbox/screenshots/<stack>.png`, gitignored. (`docs/TESTING.md`)
+- GPU probe runner: `tests/run_tap_probe_render.gd`, renders the tap probe shaders and checks ramp edge texels. Needs a GPU and display session. (`docs/TESTING.md`, `FIELD_TAPS s10`)
 - Recipe motion checks run at `1`, `30` and `120` seconds: `tests/run_recipe_motion_checks.gd`. (`docs/TESTING.md`)
 
 ## Coverage rules

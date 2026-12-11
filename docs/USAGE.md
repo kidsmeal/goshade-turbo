@@ -46,11 +46,20 @@ Bypass a layer:
 1. Select the layer in Layers.
 2. Layer menu > Bypass. An operator emits its first same-kind input
    unchanged, converting it when no same-kind input exists; a filter
-   emits its source unchanged.
+   emits its input unchanged, converted to its output kind.
 3. A generator, a source, or any layer with no input refuses bypass; the
    stack list's refusal line gives the reason and the toggle stays
    unchecked.
 4. Layer menu > Bypass again restores the layer.
+
+## Filters
+
+A filter re-runs every layer it reads once per tap, so a filter over a deep
+chain costs the chain's length times the filter's `taps`.
+
+Taps per filter: `box_blur` 9, `outline` 5, `chromatic_split` 4,
+`slope_light` 4, `pixelate` 1, `dither` 1.
+Nested filters multiply their taps. A product above 16 is refused.
 
 ## Param links
 
@@ -76,6 +85,15 @@ settings. `color`, `vec3` and `texture` params do not link.
    entry's own Position and movement group.
 4. Reopening a stack whose image file is missing still opens the stack
    and reports the missing path in the document's message label.
+
+## Ramp presets
+
+`color/ramp_texture` reads a `GradientTexture1D`. Its presets live in
+`addons/goshade_turbo/ramps/`. A plugin update overwrites that folder.
+
+1. Select the layer and open its `Ramp` field.
+2. Choose Save As on the texture and write a copy under your project.
+3. Edit the copy.
 
 ## Recipes
 

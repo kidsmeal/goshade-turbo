@@ -15,6 +15,9 @@
 - Every `inputs` and `params` item defines `label` and `description`. (`GSTManifestEntry.inputs`, `.params`, `EDITOR_UI d30`)
 - Labels are function-specific, never one generic rename of `a`, `b` or `t`. (`EDITOR_UI d30`)
 - `editor: "color_rgb"` presents a `vec3` param as a native RGB picker without alpha. (`EDITOR_UI d31`)
+- `taps: int`, default `1`: samples a filter takes per pixel; read only for filters, used for the nested product cap. (`FIELD_TAPS s5`, `GSTManifestEntry.taps`)
+- `fragment_only: bool`, default `false`: set on a filter whose template reads `FRAGCOORD`; the filter is refused inside any tap closure. (`FIELD_TAPS s5`, `GSTManifestEntry.fragment_only`)
+- A `type: "texture"` param may carry an optional `default` `res://` path; `GSTManifestEntry.param_default` loads it, and no key keeps `null`. The `gst_undo.gd` add paths write the loaded default into `layer.params`. (`FIELD_TAPS s10`)
 - `depends` lists every manifest id the body calls. (`GSTManifestEntry.depends`, `docs/TUTORIAL_CELL_BORDERS.md` step 9)
 
 ## Licensing
@@ -24,7 +27,7 @@
 ## Code
 - Normal entry: one top-level function named `function`. (`PLAN.md cross-cutting`, manifest `code` contracts)
 - Source entry: empty `code`. (`PLAN.md cross-cutting`)
-- Filter entry: inline body template using the `GST_` tokens. See `codegen.md`. (`PLAN.md B10`)
+- Filter entry: inline body template using the `GST_` tokens. A filter's `kind_out` sets its local's type. See `codegen.md`. (`PLAN.md B10`, `FIELD_TAPS s4`)
 - Generators are called as `fn(coord, params...)`, params in manifest order. Signature and `params` agree in order. (`docs/TUTORIAL_CELL_BORDERS.md` steps 7, 8a)
 - Guard every divisor where it is made so it never reaches zero. (`docs/TUTORIAL_CELL_BORDERS.md` step 8b)
 
@@ -47,4 +50,5 @@
 ## Recipes
 - Each recipe is a `.tres` stack under `addons/goshade_turbo/recipes/`. (`DESIGN.md` Recipes)
 - A recipe uses roster entries only and passes the rendered checks. (`DESIGN.md` release checklist)
+- Ramp presets for `color/ramp_texture` live in `addons/goshade_turbo/ramps/`, outside the recipes folder, as saved `GradientTexture1D` files. (`FIELD_TAPS s10`)
 - Opening a recipe creates an independent editable copy. (`SHADER_TABS d2`)

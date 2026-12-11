@@ -11,7 +11,7 @@
 - `##` doc comments state contracts, not change history. (`docs/dev/NOW.md` quick fix on `gst_document_recovery.gd`)
 
 ## Layout
-- Addon code under `addons/goshade_turbo/`: `model/`, `codegen/`, `io/`, `library/`, `ui/`, `recipes/`, `assets/`. (`PLAN.md` phases 1 to 6, verified by glob)
+- Addon code under `addons/goshade_turbo/`: `model/`, `codegen/`, `io/`, `library/`, `ui/`, `recipes/`, `ramps/`, `assets/`. (`PLAN.md` phases 1 to 6, `FIELD_TAPS s10`, verified by glob)
 - Project root is the sandbox: reference stacks in `sandbox/stacks/`, tests in `tests/`. (`DESIGN.md d18`)
 
 ## Files

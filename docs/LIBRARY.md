@@ -4,8 +4,9 @@
 The kind signature reads `(input kinds) -> output kind`. `field` is a
 scalar, `color` is a `vec4`. `(generator)` entries take a coord block
 instead of input slots. `(source)` entries read `TEXTURE`, the screen
-texture, or a chosen image (`source/image`). `(filter)` entries take a
-`texture` or `screen` source layer and sample it at neighbor offsets.
+texture, or a chosen image (`source/image`). `(filter)` entries read a
+source layer or, through a tap, a generated layer, and sample it at
+neighbor offsets.
 
 Regenerate this table after a library change and paste the output over it:
 

@@ -38,6 +38,13 @@ Recipe motion checks at fixed times (1, 30 and 120 seconds):
 godot --path . --rendering-driver opengl3 -s res://tests/run_recipe_motion_checks.gd
 ```
 
+Tap probe render (GPU probe runner; ramp edge texels and tap functions in
+three coord spaces):
+
+```bash
+godot --path . --rendering-driver opengl3 -s res://tests/run_tap_probe_render.gd
+```
+
 `godot` is whatever resolves to a Godot 4.4+ binary on your system.
 
 Render and motion checks on the Mobile and Forward+ renderers (Vulkan):

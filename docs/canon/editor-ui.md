@@ -30,7 +30,7 @@
 - Click or Enter applies and closes. No Apply step. Escape cancels and restores focus. (`EDITOR_UI d4`, `d25`)
 - A picker captures an immutable destination and revalidates it before mutating. A stale destination mutates nothing and registers no undo. (`EDITOR_UI d11`)
 - While a picker is open, mutating toolbar commands are disabled. (`EDITOR_UI d11`)
-- Input pickers offer only legal choices: earlier layers, source-only rules, exact or convertible kinds. (`EDITOR_UI d24`)
+- Input pickers offer only legal choices: earlier layers, exact or convertible kinds, and for a filter input only passing choices. Existing-layer rows pass `GSTStackOps.validate_slot_assignment` (`gst_main_panel.gd:2547`). Library rows pass `validate_add_below` (`gst_main_panel.gd:2520`). Refused rows are hidden. (`EDITOR_UI d24`, `FIELD_TAPS s11`)
 
 ## Adding layers
 - First layer: only entries with no inputs. Adding it assigns `output_color` in the same undo action. (`EDITOR_UI d17`, `d18`)

@@ -48,7 +48,7 @@ Numbered in the order they were grilled. Each carries the alternative it beat. R
 18. Repo: a plain Godot project with the plugin in `addons/<name>/`, project root as the sandbox holding reference stacks and screenshots, a headless test runner for codegen.
 19. Picker: grouped by taxonomy folder, each entry shows function name, kind signature, and description. Search box. Opened from a slot, pre-filtered to entries whose output kind fits. Function names only, no display names, no thumbnails (user constraint).
 20. Undo (revised by user approval, 2026-09-09): each shader document owns a Godot `UndoRedo` instance. Every stack edit, including native property edits, registers with that document's history. Ctrl+Z/Ctrl+Shift+Z in GoShade affects the active shader; Godot scene history remains separate. Native sliders and color pickers remain the property-editing surface. Beat: shared `EditorUndoRedoManager` history that can undo edits in a hidden shader. Implementation and minimum-version verification are tracked in `docs/dev/SHADER_TABS_reviewed-plan.md`.
-21. Filters that sample neighbors (blur, pixelate, chromatic split, outline, dither) operate on sources only in v0.1: they take a `texture` or `screen` layer and sample it at offset coordinates. A filter cannot take an arbitrary layer, because a layer is one value at this pixel. The general fix, compiling every layer as a function of coord so any layer can be re-evaluated at neighbors, is an expansion (new, from review).
+21. Filters that sample neighbors (blur, pixelate, chromatic split, outline, dither) operate on sources only in v0.1: they take a `texture` or `screen` layer and sample it at offset coordinates. A filter cannot take an arbitrary layer, because a layer is one value at this pixel. The general fix, compiling every layer as a function of coord so any layer can be re-evaluated at neighbors, is an expansion (new, from review). (superseded for non-source inputs by `docs/dev/FIELD_TAPS_reviewed.md`, 2026-12-11)
 22. Layer identity. Each layer has a stable id assigned at creation. References, uniform names, and undo records use the id. Reordering a layer above any layer it references is refused with the reason shown. Deleting a referenced layer resets every slot that pointed at it to the below default and reports which layers changed (new, from review).
 
 ## Data model
@@ -92,7 +92,7 @@ params:
   - {name: octaves, type: int, min: 1, max: 8, default: 4}
   - {name: gain, type: float, min: 0.2, max: 0.8, default: 0.5}
 coord: true                       # generator
-samples_source: false             # true for filters (decision 21), input must be a source layer
+samples_source: false             # true for filters (decision 21), input must be a source layer (superseded for non-source inputs by FIELD_TAPS_reviewed.md)
 depends: [generative/snoise, math/hash]
 code: |
   float fbm(vec2 p, int octaves, float gain) { ... }
@@ -105,7 +105,7 @@ Format: `.tres` or `.json`, decided at planning. Codegen requires `function` to 
 - Each layer becomes one local in `fragment()`, in stack order: `float l3 = fbm(coord3, l3_fbm_octaves, l3_fbm_gain);` where `3` is the layer id.
 - Generator coord: `vec2 coord3 = transform(space_coord, l3_scale, l3_rotation, l3_offset);` then `coord3 += l3_scroll * TIME;` when scroll is nonzero at export, then `coord3 += vec2(l<wx>, l<wy>) * l3_warp_strength;` with a missing warp axis contributing `0.0`. When scroll is zero at export, neither the scroll uniform nor the `TIME` term is emitted, so a static stack has no `TIME`. When scroll is nonzero, both are emitted, so the exported uniform can animate.
 - Slot conversion: field into color slot wraps as `vec4(vec3(lN), 1.0)`; color into field slot wraps as `luma(lN)`. Alpha is reached only through the `alpha` entry or the output block.
-- Filters (`samples_source: true`): the input must be a source layer; codegen emits `texture(TEXTURE, uv + offset)` or the screen equivalent inside an inline block in `fragment()`, expanded from the manifest's body template (revised at phase 3, B10: Godot functions cannot read `TEXTURE`, and passing it as an argument prints an engine error on every compile). Any other input is refused at slot assignment.
+- Filters (`samples_source: true`): the input must be a source layer; codegen emits `texture(TEXTURE, uv + offset)` or the screen equivalent inside an inline block in `fragment()`, expanded from the manifest's body template (revised at phase 3, B10: Godot functions cannot read `TEXTURE`, and passing it as an argument prints an engine error on every compile). Any other input is refused at slot assignment. (superseded for non-source inputs by `docs/dev/FIELD_TAPS_reviewed.md`, 2026-12-11)
 - Uniforms: one per param, `hint_range(min, max)`, default from the layer, grouped per layer by stack position and function name.
 - Include walk: depth first over `depends`, dedupe by id, emit function bodies before `fragment()`.
 - Header: license notice, then `// stack: <json>` on one line.
@@ -162,7 +162,7 @@ Randomize (v0.1): a button on an open recipe that sets every slider to a random 
 
 ## Expansions (out of v0.1, named so they are not relitigated)
 
-- Layers compiled as functions of coord so filters can take any layer, not only sources (decision 21).
+- Layers compiled as functions of coord so filters can take any layer, not only sources (decision 21). (superseded by `docs/dev/FIELD_TAPS_reviewed.md`, 2026-12-11: tap functions re-evaluate a layer's closure at neighbor offsets)
 - `custom` layer type, raw snippet with declared kinds (decision 9, v0.2).
 - Structural randomize, random layers and wiring, gated on the rendered checks (decision 16).
 - `vec2` kind and coord layers, so transforms can be driven by layers (decision 4).
@@ -180,7 +180,7 @@ Randomize (v0.1): a button on an open recipe that sets every slider to a random 
 
 External review returned 12 findings. Disposition:
 
-- Filters cannot sample neighbors from one value: applied as decision 21, source-only filters, general fix listed as expansion.
+- Filters cannot sample neighbors from one value: applied as decision 21, source-only filters, general fix listed as expansion (superseded for non-source inputs by `docs/dev/FIELD_TAPS_reviewed.md`, 2026-12-11).
 - Alpha unreachable through luminance conversion: applied, `alpha` entry plus color-alpha output option (decision 12).
 - Scalar warp shifts both axes identically: applied, `warp_x` and `warp_y` slots (decision 4).
 - Layer identity across reorder and delete: applied as decision 22 and the data model.

@@ -5323,6 +5323,13 @@ HEAD `7a43182`. Adds `addons/goshade_turbo/recipes/clouds.tres` (20 layers, ever
 - `project.godot` unchanged after `4.7`; `.recovery_mode_lock` only under the isolated `appdata`.
 - `tests/test_randomize_range.gd` change applied (plan amendment 2026-12-11): an entry whose params are all texture params (`source/image`, `color/ramp_texture`) gets no randomize entry; condition `params.all(GSTManifestEntry.is_texture_param)`. Unit `4.4`, `4.6.2`, `4.7`: each `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, exit `0`. `project.godot` unchanged after `4.7`.
 - Phase 11 review (native opus, PASS-WITH-NOTES, 2026-12-11): fix-now notes 2 to 6 applied (queue preview steps: V-Sync off, Dictionary-held Callable for the self-disconnect, `window=` is the editor window size; this evidence line; plan amendment). Fix-now 1 (`sandbox/field_taps/clouds.gdshader` header JSON stale against the recipe: `1` vs `1.0`, body identical by `GSTExport.reopen`) waits for the recipe look decision. Reviewer frame times within 5% of the queue values.
+
+### Field taps phase 12: user docs and canon (2026-12-11)
+
+- Docs-only phase plus a comment edit in `addons/goshade_turbo/ui/gst_material_sync.gd`.
+- `4.4` unit wrapper after the comment edit: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
+- `git grep -n "source only\|source-only\|texture or screen source\|Filter-of-filter is refused" docs/ addons/goshade_turbo/*.md README.md`: remaining hits are design history, plan text quoting the old rule, `DESIGN.md` lines marked superseded, the `INDEX.md` supersede record, audit lines quoting the stale text, and logged smoke output.
+- Phase 12 review (native opus, PASS-WITH-NOTES, 2026-12-11): fix-now 1 to 10 and the three S4 observations applied. `4.4` unit wrapper after the fixes: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
 - `clouds` recipe retune (owner decisions 2026-12-11): owner rejected a 10-layer redesign as too cartoony and chose a minor revision of the 21-layer tuned recipe.
   - Scroll speeds divided by 3 to 4: snoise `(0.03, 0)` -> `(0.008, 0)`, fbm `(0.02, -0.01)` -> `(0.006, -0.002)`, voronoi `(-0.04, 0)` -> `(-0.01, 0)`, background fbm `(0.01, 0)` -> `(0.003, 0)`.
   - Layer 4 worley remap `out_min` `1.6` -> `1.9` (puffier edge).

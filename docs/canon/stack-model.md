@@ -13,10 +13,13 @@
 ## Layer roles
 - Generator: has a coord block, no input slots. (`DESIGN.md d4`, `d14`)
 - Operator: typed input slots plus sliders, no coord block. (`DESIGN.md d4`, `d14`)
-- Source: `source/texture` reads `TEXTURE`; `source/screen` reads the screen texture. Kind `color`. (`DESIGN.md d10`)
-- Filter (`samples_source: true`): samples a source layer at neighbor offsets. (`DESIGN.md d21`)
-- A filter input accepts only a `source/texture` or `source/screen` layer. Filter-of-filter is refused. (`DESIGN.md d21`, `PLAN.md B6`)
-- A filter refusal names the slot and the offending layer. (`PLAN.md B6`)
+- Source: `source/texture` reads `TEXTURE`; `source/screen` reads the screen texture; `source/image` reads a chosen image. Kind `color`. (`DESIGN.md d10`, `V0_2 d28`, `GSTStackOps.SOURCE_ENTRIES`)
+- Filter (`samples_source: true`): samples its input at neighbor offsets. (`DESIGN.md d21`, `FIELD_TAPS s1`)
+- A filter input accepts a source layer, or any layer whose closure holds no `source/texture`, `source/screen` or `fragment_only` filter. A filter input over a non-source layer is a tap. (`FIELD_TAPS s1`, `s2`)
+- Filter-of-filter is allowed. The product of `taps` along any nested path stays at or below `GSTStackOps.TAP_PRODUCT_CAP` (`16`). (`FIELD_TAPS s5`)
+- `taps` is a manifest integer, default `1`: the samples a filter takes per pixel. `fragment_only: true` bars a filter from any tap closure. (`FIELD_TAPS s5`)
+- A filter's output kind is its manifest `kind_out`. (`FIELD_TAPS s4`)
+- A refused tap edit names the tapping filter and the offending layer as `<function> (l<id>)`. (`FIELD_TAPS s6`)
 - A filter input left unwired produces a codegen error naming the filter layer. (`PLAN.md cross-cutting`, unwired filter rule)
 
 ## Coord block
