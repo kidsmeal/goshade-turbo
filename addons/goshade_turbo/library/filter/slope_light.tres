@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "filter/slope_light"
+function = "slope_light"
+description = "directional light and shadow from the slope of the input layer"
+source_math = "Central-difference gradient of the input luminance, lit by a dot product with a light direction, standard construction. Luminance weights 0.299, 0.587, 0.114 (ITU-R BT.601)."
+source_code_url = ""
+source_code_license = ""
+kind_out = 0
+inputs = Array[Dictionary]([{
+"kind": 1,
+"name": "source",
+"label": "Layer to light",
+"description": "Brightness is read as height; flat areas stay at 0.5."
+}])
+params = Array[Dictionary]([{
+"default": 0.01,
+"max": 0.1,
+"min": 0.001,
+"name": "radius",
+"type": "float",
+"label": "Slope distance",
+"description": "Distance between the four height samples, UV units; larger is a smoother slope."
+}, {
+"default": -2.356,
+"max": 3.1416,
+"min": -3.1416,
+"name": "angle",
+"type": "float",
+"label": "Light direction",
+"description": "Direction the light comes from, in radians; the default is the top left."
+}, {
+"default": 0.03,
+"max": 0.3,
+"min": 0.0,
+"name": "strength",
+"type": "float",
+"label": "Light contrast",
+"description": "How far slopes push the result away from 0.5; 0 is flat 0.5."
+}])
+coord = false
+samples_source = true
+taps = 4
+depends = Array[String]([])
+code = "float h_px = dot(GST_SAMPLE(GST_UV + vec2(GST_PARAM(radius), 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+float h_nx = dot(GST_SAMPLE(GST_UV - vec2(GST_PARAM(radius), 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+float h_py = dot(GST_SAMPLE(GST_UV + vec2(0.0, GST_PARAM(radius))).rgb, vec3(0.299, 0.587, 0.114));
+float h_ny = dot(GST_SAMPLE(GST_UV - vec2(0.0, GST_PARAM(radius))).rgb, vec3(0.299, 0.587, 0.114));
+vec2 slope = vec2(h_px - h_nx, h_py - h_ny) / (2.0 * max(GST_PARAM(radius), 0.00001));
+GST_OUT = clamp(0.5 - dot(slope, vec2(cos(GST_PARAM(angle)), sin(GST_PARAM(angle)))) * GST_PARAM(strength), 0.0, 1.0);
+"

@@ -413,7 +413,11 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 10: Add filter/slope_light
 
-**Status:** pending
+**Status:** ready to commit
+
+**Amendment (owner decisions 2026-12-11):** `tests/test_combinations.gd`, `tests/test_codegen_color.gd` and `tests/test_filter_input_refusal.gd` join the file list: the filter roster grows from `5` to `6` and `slope_light` is the first `kind_out: 0` filter, so filter test layers take their kind from the manifest. `source_math` says "standard construction" in place of the own-construction clause.
+
+**Amendment (owner decision 2026-12-11, tuning gate):** `strength` default `0.03`, max `0.3` (was `0.1`, `1.0`). `radius` and `angle` as planned.
 
 **Goal:** Ship `filter/slope_light` as the first field-out filter, with defaults tuned against the preview.
 

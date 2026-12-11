@@ -83,12 +83,12 @@ func test_source_image_is_accepted_under_every_filter() -> void:
 	for id: String in lib.entries.keys():
 		if lib.get_entry(id).samples_source:
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 5, "the full filter roster is present (5 entries)")
+	assert_eq(filter_ids.size(), 6, "the full filter roster is present (6 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()
 		var image: GSTLayer = GSTStackOps.add_layer(stack, "source/image", GSTLayer.Kind.COLOR, true)
-		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, GSTLayer.Kind.COLOR, false)
+		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, lib.get_entry(id).kind_out, false)
 		var result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", image.id, lib)
 		assert_true(result["ok"], "%s accepts a source/image layer: %s" % [id, result["reason"]])
 		assert_eq(filter.slots.get("source", &""), image.id, "%s slot stores the image layer id" % id)

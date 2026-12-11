@@ -62,14 +62,15 @@ const EXPECTED_COLOR_OP_IDS: Array[String] = [
 	"color/screen", "color/soft_light",
 ]
 
-## Every color-kind entry: the color/* roster, the source/* roster, and every
-## filter/* entry (its kind_out is color). New entries must be
-## added here on purpose.
+## Every color-kind input candidate: the color/* roster, the source/* roster,
+## and every filter/* entry. `filter/slope_light` is field-out and enters a
+## color input through the decision 2 conversion. New entries must be added
+## here on purpose.
 const EXPECTED_COLOR_ENTRY_IDS: Array[String] = [
 	"color/add", "color/brightness_contrast", "color/fill", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
 	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
-	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate",
+	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
 	"source/image", "source/screen", "source/texture",
 ]
 
@@ -136,8 +137,8 @@ func _build_color_entry_layer(stack: GSTStack, color_entry_id: String, lib: GSTL
 	if not _is_filter(color_entry_id):
 		return GSTStackOps.add_layer(stack, color_entry_id, GSTLayer.Kind.COLOR, lib.get_entry(color_entry_id).coord)
 	var texture_layer: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
-	var filter_layer: GSTLayer = GSTStackOps.add_layer(stack, color_entry_id, GSTLayer.Kind.COLOR, false)
 	var filter_entry: GSTManifestEntry = lib.get_entry(color_entry_id)
+	var filter_layer: GSTLayer = GSTStackOps.add_layer(stack, color_entry_id, filter_entry.kind_out, false)
 	for input: Dictionary in filter_entry.inputs:
 		var assign_result: Dictionary = GSTStackOps.assign_slot(stack, filter_layer.id, input["name"], texture_layer.id, lib)
 		assert_true(assign_result["ok"], "%s slot %s accepts source/texture: %s" % [color_entry_id, input["name"], assign_result["reason"]])
@@ -164,7 +165,7 @@ func test_source_image_under_every_filter_compiles() -> void:
 		for enabled: bool in [true, false]:
 			var stack: GSTStack = GSTStack.new()
 			var image_layer: GSTLayer = GSTStackOps.add_layer(stack, "source/image", GSTLayer.Kind.COLOR, true)
-			var filter_layer: GSTLayer = GSTStackOps.add_layer(stack, filter_id, GSTLayer.Kind.COLOR, false)
+			var filter_layer: GSTLayer = GSTStackOps.add_layer(stack, filter_id, lib.get_entry(filter_id).kind_out, false)
 			var assign_result: Dictionary = GSTStackOps.assign_slot(stack, filter_layer.id, "source", image_layer.id, lib)
 			assert_true(assign_result["ok"], "%s accepts source/image: %s" % [filter_id, assign_result["reason"]])
 			filter_layer.enabled = enabled
@@ -271,7 +272,13 @@ func test_every_field_entry_links_into_every_linkable_param_and_compiles() -> vo
 		for linker_id: String in linker_ids:
 			var linker_entry: GSTManifestEntry = lib.get_entry(linker_id)
 			var stack: GSTStack = GSTStack.new()
+			var target_source: GSTLayer = null
+			if field_entry.samples_source:
+				target_source = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
 			var target: GSTLayer = GSTStackOps.add_layer(stack, field_id, field_entry.kind_out, field_entry.coord)
+			if target_source != null:
+				var target_assign: Dictionary = GSTStackOps.assign_slot(stack, target.id, field_entry.inputs[0]["name"], target_source.id, lib)
+				assert_true(target_assign["ok"], "%s accepts source/texture: %s" % [field_id, target_assign["reason"]])
 			var source: GSTLayer = null
 			if linker_entry.samples_source:
 				source = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)

@@ -124,12 +124,12 @@ func test_every_filter_manifest_compiles_fed_a_texture_source() -> void:
 	for id: String in lib.entries.keys():
 		if id.begins_with("filter/"):
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 5, "the full v0.1 filter roster is present (5 entries)")
+	assert_eq(filter_ids.size(), 6, "the full filter roster is present (6 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()
 		var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
-		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, GSTLayer.Kind.COLOR, false)
+		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, lib.get_entry(id).kind_out, false)
 		var assign_result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", tex.id, lib)
 		assert_true(assign_result["ok"], "%s accepts a texture source on its samples_source slot" % id)
 		stack.output_color = filter.id
@@ -144,12 +144,12 @@ func test_every_filter_manifest_compiles_fed_a_screen_source() -> void:
 	for id: String in lib.entries.keys():
 		if id.begins_with("filter/"):
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 5, "the full v0.1 filter roster is present (5 entries)")
+	assert_eq(filter_ids.size(), 6, "the full filter roster is present (6 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()
 		var screen: GSTLayer = GSTStackOps.add_layer(stack, "source/screen", GSTLayer.Kind.COLOR, false)
-		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, GSTLayer.Kind.COLOR, false)
+		var filter: GSTLayer = GSTStackOps.add_layer(stack, id, lib.get_entry(id).kind_out, false)
 		var assign_result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", screen.id, lib)
 		assert_true(assign_result["ok"], "%s accepts a screen source on its samples_source slot" % id)
 		stack.output_color = filter.id

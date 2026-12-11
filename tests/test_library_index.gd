@@ -14,7 +14,7 @@ const EXPECTED_LIBRARY_IDS: Array[String] = [
 	"fieldops/abs", "fieldops/add", "fieldops/alpha", "fieldops/ease", "fieldops/fract",
 	"fieldops/invert", "fieldops/max", "fieldops/min", "fieldops/mix", "fieldops/multiply",
 	"fieldops/pow", "fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep",
-	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate",
+	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
 	"generative/cell_borders", "generative/cell_borders_edge_warp", "generative/cell_borders_round",
 	"generative/cell_borders_round_varied", "generative/cellular_edges", "generative/checker", "generative/clock",
 	"generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
@@ -36,7 +36,7 @@ func test_scan_indexes_the_full_library_roster() -> void:
 	actual_sorted.sort()
 	var expected_sorted: Array[String] = EXPECTED_LIBRARY_IDS.duplicate()
 	expected_sorted.sort()
-	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 64-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
+	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 65-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
 	assert_not_null(lib.get_entry("generative/hash"), "hash manifest is indexed")
 	assert_not_null(lib.get_entry("generative/snoise"), "snoise manifest is indexed")
 	assert_not_null(lib.get_entry("generative/fbm"), "fbm manifest is indexed")
@@ -143,10 +143,11 @@ const EXPECTED_FILTER_TAPS: Dictionary = {
 	"filter/chromatic_split": 4,
 	"filter/pixelate": 1,
 	"filter/dither": 1,
+	"filter/slope_light": 4,
 }
 
 
-## FIELD_TAPS phase 3: `taps` on the 5 shipped filters, `fragment_only` only
+## FIELD_TAPS phase 3: `taps` on the shipped filters, `fragment_only` only
 ## on dither, defaults (1, false) on every other entry.
 func test_shipped_filters_carry_tap_counts_and_fragment_only() -> void:
 	var lib: GSTLibrary = GSTLibrary.new()
@@ -180,7 +181,7 @@ func test_shipped_filter_text_does_not_claim_a_texture_or_screen_source() -> voi
 			assert_false(text.contains("texture or screen"), "%s text has no 'texture or screen': %s" % [id, text])
 			assert_false(text.contains("texture space"), "%s text has no 'texture space': %s" % [id, text])
 			assert_false(text.begins_with("Image"), "%s text does not start with 'Image': %s" % [id, text])
-	assert_eq(checked, 5, "all 5 shipped filters were checked")
+	assert_eq(checked, 6, "all 6 shipped filters were checked")
 
 
 ## FIELD_TAPS phase 8: fieldops/step at softness 0 compiles.
