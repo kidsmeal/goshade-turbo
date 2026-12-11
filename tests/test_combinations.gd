@@ -50,7 +50,7 @@ const EXPECTED_GENERATOR_IDS: Array[String] = [
 const EXPECTED_FIELD_OP_IDS: Array[String] = [
 	"fieldops/abs", "fieldops/add", "fieldops/ease", "fieldops/fract", "fieldops/invert",
 	"fieldops/max", "fieldops/min", "fieldops/mix", "fieldops/multiply", "fieldops/pow",
-	"fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep",
+	"fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep", "fieldops/step",
 ]
 
 ## Every color/* entry with at least one color-kind input (fill has no

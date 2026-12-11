@@ -1,6 +1,6 @@
 # Library
 
-62 functions, one row per manifest under `addons/goshade_turbo/library/`.
+63 functions, one row per manifest under `addons/goshade_turbo/library/`.
 The kind signature reads `(input kinds) -> output kind`. `field` is a
 scalar, `color` is a `vec4`. `(generator)` entries take a coord block
 instead of input slots. `(source)` entries read `TEXTURE`, the screen
@@ -42,6 +42,7 @@ godot --headless --path . -s res://tests/print_roster.gd
 | `fieldops/ratchet` | `ratchet` | (field) -> field | Own construction, handwritten by kidsmeal. mod(x + 1, x * x) descending sawtooth over a pow(1 - x, x + steep) ease-in floor, blended by x. The reset at 0.99 finishes the last tooth, which mod would only wrap at exactly 1. |
 | `fieldops/remap` | `remap` | (field) -> field | standard linear range remap, no external source. |
 | `fieldops/smoothstep` | `gst_smoothstep` | (field) -> field | Hermite smoothstep interpolation, standard GLSL builtin construction. Khronos GLSL ES 3.0 spec, section 8.3. |
+| `fieldops/step` | `gst_step` | (field, field) -> field | Edge-centered soft step over the GLSL smoothstep builtin, standard construction. Khronos GLSL ES 3.0 spec, section 8.3. |
 | `filter/box_blur` | `box_blur` | (color) -> color (filter) | 3x3 box filter, unweighted mean, standard convolution kernel. |
 | `filter/chromatic_split` | `chromatic_split` | (color) -> color (filter) | RGB channel split by opposing horizontal offsets, standard chromatic aberration construction. |
 | `filter/dither` | `dither` | (color) -> color (filter) | ordered dithering via a per-pixel hash threshold before quantization, standard shader dither construction (threshold from this library's hash() of the integer pixel coordinate FRAGCOORD.xy, so the pattern is per pixel and independent of UV scale). |

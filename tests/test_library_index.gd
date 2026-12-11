@@ -14,7 +14,7 @@ const EXPECTED_LIBRARY_IDS: Array[String] = [
 	"fieldops/abs", "fieldops/add", "fieldops/alpha", "fieldops/ease", "fieldops/fract",
 	"fieldops/invert", "fieldops/max", "fieldops/min", "fieldops/mix", "fieldops/multiply",
 	"fieldops/pow", "fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep",
-	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate",
+	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate",
 	"generative/cell_borders", "generative/cell_borders_edge_warp", "generative/cell_borders_round",
 	"generative/cell_borders_round_varied", "generative/cellular_edges", "generative/checker", "generative/clock",
 	"generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
@@ -36,7 +36,7 @@ func test_scan_indexes_the_full_library_roster() -> void:
 	actual_sorted.sort()
 	var expected_sorted: Array[String] = EXPECTED_LIBRARY_IDS.duplicate()
 	expected_sorted.sort()
-	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 59-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
+	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 63-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
 	assert_not_null(lib.get_entry("generative/hash"), "hash manifest is indexed")
 	assert_not_null(lib.get_entry("generative/snoise"), "snoise manifest is indexed")
 	assert_not_null(lib.get_entry("generative/fbm"), "fbm manifest is indexed")
@@ -181,6 +181,26 @@ func test_shipped_filter_text_does_not_claim_a_texture_or_screen_source() -> voi
 			assert_false(text.contains("texture space"), "%s text has no 'texture space': %s" % [id, text])
 			assert_false(text.begins_with("Image"), "%s text does not start with 'Image': %s" % [id, text])
 	assert_eq(checked, 5, "all 5 shipped filters were checked")
+
+
+## FIELD_TAPS phase 8: fieldops/step at softness 0 compiles.
+func test_step_at_zero_softness_compiles() -> void:
+	var lib: GSTLibrary = GSTLibrary.new()
+	lib.scan()
+	var entry: GSTManifestEntry = lib.get_entry("fieldops/step")
+	assert_not_null(entry, "fieldops/step manifest is indexed")
+	if entry == null:
+		return
+	assert_eq(entry.function, "gst_step", "fieldops/step declares function gst_step")
+	var stack: GSTStack = GSTStack.new()
+	var value: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	var edge: GSTLayer = GSTStackOps.add_layer(stack, "generative/linear_gradient", GSTLayer.Kind.FIELD, true)
+	var op: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/step", GSTLayer.Kind.FIELD, false)
+	assert_true(GSTStackOps.assign_slot(stack, op.id, "x", value.id, lib)["ok"], "x accepts a field generator")
+	assert_true(GSTStackOps.assign_slot(stack, op.id, "edge", edge.id, lib)["ok"], "edge accepts a field generator")
+	op.params["softness"] = 0.0
+	stack.output_color = op.id
+	assert_true(GSTShaderCompile.compiles(GSTCodegen.generate(stack, lib)), "step at softness 0 compiles")
 
 
 func test_add_entry_flags_a_duplicate_function_name() -> void:

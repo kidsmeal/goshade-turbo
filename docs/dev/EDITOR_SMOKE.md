@@ -5264,3 +5264,13 @@ Phase 7 amendment rerun (owner decision 2026-12-10, hide dropped-input filters):
 - Unit, `4.4`, `4.6.2`, `4.7`: each `GST tests: 28 file(s), 300 test method(s), 0 failure(s)`, `golden fixtures checked: 77`, exit `0`, no `ERROR:` line. `project.godot` unchanged after the `4.7` run.
 - `ui_picker`, `4.4`: `UI_PICKER SUMMARY pass=48 fail=0`. `4.6.2`: `UI_PICKER SUMMARY pass=48 fail=0`. Fresh isolated project copies.
 - `.recovery_mode_lock` removed under the isolated `appdata` only; none in the real `%APPDATA%`.
+
+### Field taps phase 8: fieldops/step (2026-12-10)
+
+HEAD `9a0dfcb`. Adds `addons/goshade_turbo/library/fieldops/step.tres` (`gst_step(x, edge, softness)`, `softness` `0.0` to `0.5`), `sandbox/stacks/ref_fieldops_step.tres` (`fbm` as `x`, `linear_gradient` as `edge`, default sliders: softness `0.0`) and its golden fixture. `fieldops/step` added to `EXPECTED_LIBRARY_IDS` (`tests/test_library_index.gd`) and `EXPECTED_FIELD_OP_IDS` (`tests/test_combinations.gd`, added to the phase file list by owner decision). `docs/LIBRARY.md` table regenerated with `tests/print_roster.gd`. Isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`.
+
+- Red, `4.4`, before the manifest existed: `GST tests: 28 file(s), 301 test method(s), 2 failure(s)`, both in `test_library_index.gd` (roster missing `fieldops/step`; manifest not indexed).
+- Capture, `4.4`: `CAPTURE written=78 failures=0`; `git status tests/fixtures` shows only `stacks__ref_fieldops_step.txt`.
+- Unit, `4.4`, `4.6.2`, `4.7`: each `GST tests: 28 file(s), 301 test method(s), 0 failure(s)`, `golden fixtures checked: 78`, exit `0`. `project.godot` unchanged after `4.7`; no library churn beyond `step.tres`.
+- GPU, `4.4` Compatibility and Forward+: `RENDER res://sandbox/stacks/ref_fieldops_step.tres PASS [] has_TIME=false`, `run_render_checks: PASS, 82 stack(s) checked`.
+- Review fix (2026-12-10): `ref_fieldops_step.tres` had stored `softness` `0.1`; canon `library.md:39` requires default sliders. Params block removed; fixture re-captured (`CAPTURE written=78 failures=0`, only `stacks__ref_fieldops_step.txt` changed, uniform default `0.0`). Rerun: unit `4.4`, `4.6.2`, `4.7` each `GST tests: 28 file(s), 301 test method(s), 0 failure(s)`, `golden fixtures checked: 78`; GPU `4.4` Compatibility and Forward+ `ref_fieldops_step.tres PASS`, `run_render_checks: PASS, 82 stack(s) checked`.

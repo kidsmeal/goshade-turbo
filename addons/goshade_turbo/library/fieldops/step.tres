@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fieldops/step"
+function = "gst_step"
+description = "hard or soft cut of one field against another field"
+source_math = "Edge-centered soft step over the GLSL smoothstep builtin, standard construction. Khronos GLSL ES 3.0 spec, section 8.3."
+source_code_url = ""
+source_code_license = ""
+kind_out = 0
+inputs = Array[Dictionary]([{
+"kind": 0,
+"name": "x",
+"label": "Value to cut",
+"description": "Compared per pixel against the edge field."
+}, {
+"kind": 0,
+"name": "edge",
+"label": "Cut level",
+"description": "Where x flips from 0 to 1, per pixel."
+}])
+params = Array[Dictionary]([{
+"default": 0.0,
+"max": 0.5,
+"min": 0.0,
+"name": "softness",
+"type": "float",
+"label": "Edge softness",
+"description": "0 is a hard cut; higher widens the 0 to 1 transition on both sides of the cut level."
+}])
+coord = false
+samples_source = false
+depends = Array[String]([])
+code = "float gst_step(float x, float edge, float softness) {
+	// softness 0 gives equal edges, undefined for GLSL smoothstep; hold the
+	// upper edge just above the lower so it resolves to a step at edge.
+	float e0 = edge - softness;
+	return smoothstep(e0, max(edge + softness, e0 + 0.00001), x);
+}
+"

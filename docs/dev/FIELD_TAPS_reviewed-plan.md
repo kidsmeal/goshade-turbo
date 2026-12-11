@@ -344,7 +344,9 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 8: Add fieldops/step
 
-**Status:** pending
+**Status:** committed (2026-12-10)
+
+**Amendment (owner decision 2026-12-10):** `source_math` reads "standard construction" in place of "own construction": the edge-centered `smoothstep` soft step is a common pattern, matching `fieldops/smoothstep` and `fieldops/remap` wording.
 
 **Goal:** Ship `fieldops/step` with its reference stack and roster entry.
 

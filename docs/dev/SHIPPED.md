@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-10
+- route add-below, warp and filter picker through tap checks `9a0dfcb`
 - write header schema 3 for stacks with a tapping filter `a3e1baf`
 
 ### 2026-12-09
