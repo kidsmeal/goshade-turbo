@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://sandbox/field_taps/frame_time_probe.gd" id="1_probe"]
+[ext_resource type="Shader" path="res://sandbox/field_taps/clouds.gdshader" id="2_shader"]
+[ext_resource type="GradientTexture1D" path="res://addons/goshade_turbo/ramps/clouds_day.tres" id="3_ramp"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_clouds"]
+shader = ExtResource("2_shader")
+shader_parameter/l19_ramp_texture_ramp = ExtResource("3_ramp")
+
+[node name="CloudsScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_probe")
+scene_label = "clouds"
+
+[node name="Canvas" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_clouds")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0

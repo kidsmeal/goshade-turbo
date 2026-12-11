@@ -5,10 +5,10 @@ extends GSTTestBase
 ## intact (GSTStackIO, gst_test_base.gd's _compare_stacks), exports and
 ## reopens from its own header with a byte-equal re-codegen body (GSTExport,
 ## through the real file write/reopen path), and its generated shader
-## compiles alone, with TIME emitted only by sprite_holographic (the one
-## recipe with a nonzero coord scroll).
+## compiles alone, with TIME emitted only by sprite_holographic and clouds
+## (the recipes with a nonzero coord scroll).
 
-const RECIPE_NAMES: Array[String] = ["dissolve", "sprite_holographic", "outline"]
+const RECIPE_NAMES: Array[String] = ["dissolve", "sprite_holographic", "outline", "clouds"]
 const RECIPE_DIR: String = "res://addons/goshade_turbo/recipes"
 const STACKS_DIR: String = "res://sandbox/stacks"
 
@@ -103,14 +103,16 @@ func test_recipes_export_reopen_and_recodegen_are_byte_equal() -> void:
 
 
 ## Every recipe's generated shader compiles alone; TIME is emitted only by
-## sprite_holographic, whose stripes layer carries a nonzero coord.scroll
-## (TIME and the scroll uniform are both emitted or both absent).
+## sprite_holographic (stripes layer) and clouds (noise layers), which carry a
+## nonzero coord.scroll (TIME and the scroll uniform are both emitted or both
+## absent).
 func test_every_recipe_compiles_and_time_emission_matches_scroll() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var expect_time: Dictionary = {
 		"dissolve": false,
 		"sprite_holographic": true,
 		"outline": false,
+		"clouds": true,
 	}
 	for name: String in RECIPE_NAMES:
 		var stack: GSTStack = _load_recipe(name, lib)

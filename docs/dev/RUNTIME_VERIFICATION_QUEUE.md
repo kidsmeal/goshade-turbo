@@ -1,6 +1,6 @@
 # Runtime Verification Queue
 
-Last updated: 2026-09-15
+Last updated: 2026-12-11
 
 The live list of systems that are code-complete or mostly shipped but still need real-run
 confidence. Keep code/test facts separate from the manual check still owed, so stale TODOs
@@ -69,6 +69,64 @@ are easy to retire. Curate with `/claudhd:audit`.
 - Run the README import step, then the unit wrapper, on 4.4. Then open the project from the Project Manager. Pass: no Recovery Mode prompt.
 
 **Close when:** the user confirms no prompt on their next session.
+
+---
+
+### 5. Clouds recipe frame time, GoShade preview and exported scene (field taps phase 11)
+
+**Why:** `FIELD_TAPS_reviewed.md` section 9 build exit check. `addons/goshade_turbo/recipes/clouds.tres` has one tapping filter (`slope_light`, `taps` `4`, nested product `4`) over a 6-layer closure; the cost of its 4 re-runs is unmeasured in the preview.
+
+**Code checks already done:**
+- Exported scene `sandbox/field_taps/clouds_scene.tscn` (shader `sandbox/field_taps/clouds.gdshader` from `GSTExport.write`, ramp bound to `clouds_day.tres` by hand), measured with `sandbox/field_taps/frame_time_probe.gd` (vsync off, 120 warmup frames, 600 measured), GPU `NVIDIA GeForce RTX 5070 Ti Laptop GPU`, Godot `4.4`, windowed, window and rect `1280x720`:
+  - Compatibility (`opengl3`): `0.980 ms`, `1020.4 fps` (re-measured 2026-12-11 after the `clouds` retune; second run `0.983 ms`).
+  - Forward+ (`vulkan`): `0.953 ms`, `1049.4 fps` (second run `0.960 ms`).
+- Pass threshold `>= 60 fps` (`<= 16.7 ms`): both exported-scene results pass.
+
+**Manual check (pending owner run, GoShade preview):**
+- The panel has no frame readout (`grep -i fps addons/goshade_turbo` finds none), so measure with an `EditorScript` run from the Script editor (`File > Run`, `Ctrl+Shift+X`) while the stack is open and the preview is on screen. Before measuring, set `Editor Settings > Interface > Editor > Update Continuously` on, so the editor redraws every frame, and `Editor Settings > Interface > Editor > V-Sync Mode` to `Disabled`, so the measurement is not capped at the display refresh. Restore both afterwards. The script below disconnects itself through a shared Dictionary (a GDScript lambda captures locals by value; verified on `4.4` by the phase 11 review probe); the full editor run is unverified:
+
+```gdscript
+@tool
+extends EditorScript
+
+func _run() -> void:
+	var state: Dictionary = {"frames": 0, "start": 0}
+	state["cb"] = func() -> void:
+		state["frames"] += 1
+		if state["frames"] == 60:
+			state["start"] = Time.get_ticks_usec()
+		elif state["frames"] == 660:
+			var ms: float = float(Time.get_ticks_usec() - state["start"]) / 1000.0 / 600.0
+			print("PREVIEW FRAMETIME gpu=\"%s\" window=%s ms=%.3f fps=%.1f" % [RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size(), ms, 1000.0 / ms])
+			RenderingServer.frame_post_draw.disconnect(state["cb"])
+			state.erase("cb")
+	RenderingServer.frame_post_draw.connect(state["cb"])
+```
+
+- Open `addons/goshade_turbo/recipes/clouds.tres` from Recipes in the GoShade Turbo panel, then run the script and wait for the `PREVIEW FRAMETIME` line in Output.
+- Record: GPU model, the editor window size the script prints as `window=` (the panel exposes no preview size readout), and `ms` / `fps`. Pass: `>= 60` fps (`<= 16.7 ms`). Below that: the section 9 revisit trigger opens a cost-readout design round.
+- The editor frame time includes every editor control that redraws, so it bounds the preview cost from above.
+
+**Close when:** the preview result sits next to the exported-scene numbers above in `docs/dev/EDITOR_SMOKE.md` or this entry.
+
+---
+
+### 6. Product-16 fixture frame time, GoShade preview and exported scene (field taps phase 11)
+
+**Why:** `FIELD_TAPS_reviewed.md` section 9 second fixture: the cap allows `slope_light` over `chromatic_split` (taps product `16`) over a 10-layer `fbm` chain; the `clouds` recipe at product `4` does not bound it.
+
+**Code checks already done:**
+- `sandbox/stacks/tap_product_16.tres`: 10 `generative/fbm` layers, each warped (`warp_x`, strength `0.3`) by the one below, then `filter/chromatic_split` over layer `9`, then `filter/slope_light` over the split. `GSTStackOps.tap_violation` returns `{ "ok": true, "reason": "" }`.
+- Exported scene `sandbox/field_taps/tap_product_16_scene.tscn`, same probe, GPU `NVIDIA GeForce RTX 5070 Ti Laptop GPU`, Godot `4.4`, windowed, window and rect `1280x720`:
+  - Compatibility (`opengl3`): `9.301 ms`, `107.5 fps`.
+  - Forward+ (`vulkan`): `13.081 ms`, `76.4 fps`.
+- Pass threshold `>= 60` fps (`<= 16.7 ms`): both exported-scene results pass.
+
+**Manual check (pending owner run, GoShade preview):**
+- Same `EditorScript` and `Update Continuously` setting as check 5. Open `sandbox/stacks/tap_product_16.tres` from the panel (Open), run the script, and wait for the `PREVIEW FRAMETIME` line.
+- Record GPU model, preview viewport size, `ms` and `fps`. Pass: `>= 60` fps. Below that: section 9 revisit trigger.
+
+**Close when:** the preview result sits next to the exported-scene numbers above and checks 5 and 6 are both recorded.
 
 ---
 

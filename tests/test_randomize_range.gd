@@ -53,8 +53,8 @@ func test_every_recipe_randomize_stays_inside_manifest_range() -> void:
 			var changes: Dictionary = GSTRandomize.randomize(stack, lib, rng)
 			for layer: GSTLayer in stack.layers:
 				var entry: GSTManifestEntry = lib.get_entry(layer.entry)
-				if entry == null or entry.params.is_empty():
-					assert_false(changes.has(layer.id), "%s layer %s (%s, no params) has no randomize entry" % [path, String(layer.id), layer.entry])
+				if entry == null or entry.params.all(func(p: Dictionary) -> bool: return GSTManifestEntry.is_texture_param(p)):
+					assert_false(changes.has(layer.id), "%s layer %s (%s, no randomizable params) has no randomize entry" % [path, String(layer.id), layer.entry])
 					continue
 				assert_true(changes.has(layer.id), "%s layer %s (%s) has a randomize entry" % [path, String(layer.id), layer.entry])
 				var layer_changes: Dictionary = changes.get(layer.id, {})

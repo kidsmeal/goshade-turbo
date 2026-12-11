@@ -376,6 +376,8 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 **Amendment (owner decision 2026-12-10):** `clouds_day` colors are sampled from the final palette tile of the reference image by yolwoocle: `#50cfef`, `#50bfdf`, `#9fefef`, `#dfffef`. Phase 12 adds yolwoocle to README Attribution. `tests/test_combinations.gd` joins the file list (`EXPECTED_COLOR_ENTRY_IDS`).
 
+**Amendment (owner decision 2026-12-11):** `clouds_day` colors replaced by `#6EA8E0`, `#A3C8EE`, `#CBD5E8`, `#FFFAF0` at offsets `0`, `0.4`, `0.55`, `0.75`. No sampled color ships. README Attribution credits yolwoocle for the `clouds` layer structure instead of the palette.
+
 **Amendment (phase 9 review fix, 2026-12-11):** `addons/goshade_turbo/model/gst_layer.gd` joins the file list: `_get` returns `params.get(name)` for a texture param, so an absent key (a missing user ramp on reopen) reads as null in the inspector, matching the preview and the header (B2 option a: the default is written at add time).
 
 **Goal:** Ship `color/ramp_texture`, 5 `GradientTexture1D` presets, and texture param `default` support so a new layer renders bands with no setup.
@@ -447,7 +449,9 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 11: Add the clouds recipe and the cap fixture
 
-**Status:** pending
+**Status:** ready to commit (owner approved the `clouds` look 2026-12-11)
+
+**Amendment (owner decision 2026-12-11):** `tests/test_randomize_range.gd` joins the file list: an entry whose params are all texture params gets no randomize entry (condition `params.all(GSTManifestEntry.is_texture_param)`), since `GSTRandomize` skips texture params.
 
 **Goal:** Ship `addons/goshade_turbo/recipes/clouds.tres`, the product-16 fixture, and the two frame-time checks as manual exit items.
 

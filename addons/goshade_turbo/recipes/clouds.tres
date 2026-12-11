@@ -1,0 +1,285 @@
+[gd_resource type="Resource" script_class="GSTStack" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_layer.gd" id="1_layer"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_coord_block.gd" id="2_coord"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_stack.gd" id="3_stack"]
+[ext_resource type="GradientTexture1D" path="res://addons/goshade_turbo/ramps/clouds_day.tres" id="4_ramp"]
+
+[sub_resource type="Resource" id="Resource_coord0"]
+script = ExtResource("2_coord")
+scale = Vector2(1.2, 0)
+offset = Vector2(2.2, 0)
+scroll = Vector2(0.008, 0)
+
+[sub_resource type="Resource" id="Resource_layer0"]
+script = ExtResource("1_layer")
+id = &"0"
+entry = "generative/snoise"
+coord = SubResource("Resource_coord0")
+label = "1D noise: horizon wobble"
+
+[sub_resource type="Resource" id="Resource_coord1"]
+script = ExtResource("2_coord")
+scale = Vector2(1.4, 1.4)
+offset = Vector2(-0.5, 0)
+rotation = -1.5708
+
+[sub_resource type="Resource" id="Resource_layer1"]
+script = ExtResource("1_layer")
+id = &"1"
+entry = "generative/linear_gradient"
+coord = SubResource("Resource_coord1")
+label = "Horizon: rises from the bottom"
+
+[sub_resource type="Resource" id="Resource_coord2"]
+script = ExtResource("2_coord")
+scroll = Vector2(0.006, -0.002)
+
+[sub_resource type="Resource" id="Resource_layer2"]
+script = ExtResource("1_layer")
+id = &"2"
+entry = "generative/fbm"
+params = {
+"octaves": 4,
+"gain": 0.6
+}
+coord = SubResource("Resource_coord2")
+label = "2D noise: detailed edge"
+
+[sub_resource type="Resource" id="Resource_coord3"]
+script = ExtResource("2_coord")
+scale = Vector2(8, 8)
+offset = Vector2(3.1, 1.7)
+scroll = Vector2(-0.01, 0)
+
+[sub_resource type="Resource" id="Resource_layer3"]
+script = ExtResource("1_layer")
+id = &"3"
+entry = "generative/voronoi"
+coord = SubResource("Resource_coord3")
+label = "Worley noise: bubbly edge"
+
+[sub_resource type="Resource" id="Resource_layer4"]
+script = ExtResource("1_layer")
+id = &"4"
+entry = "fieldops/remap"
+slots = {
+"x": &"3"
+}
+params = {
+"in_min": 0.0,
+"in_max": 1.0,
+"out_min": 1.9,
+"out_max": 1.0
+}
+label = "Worley bubbles on a base of 1"
+
+[sub_resource type="Resource" id="Resource_layer5"]
+script = ExtResource("1_layer")
+id = &"5"
+entry = "fieldops/add"
+slots = {
+"a": &"2",
+"b": &"4"
+}
+label = "Detail: 2D noise plus bubbles"
+
+[sub_resource type="Resource" id="Resource_layer6"]
+script = ExtResource("1_layer")
+id = &"6"
+entry = "fieldops/multiply"
+slots = {
+"a": &"5",
+"b": &"1"
+}
+label = "Cloud field: detail times horizon"
+
+[sub_resource type="Resource" id="Resource_layer7"]
+script = ExtResource("1_layer")
+id = &"7"
+entry = "fieldops/remap"
+slots = {
+"x": &"0"
+}
+params = {
+"in_min": 0.0,
+"in_max": 1.0,
+"out_min": 0.15,
+"out_max": 1.5
+}
+label = "Cut level: horizon wobble"
+
+[sub_resource type="Resource" id="Resource_layer8"]
+script = ExtResource("1_layer")
+id = &"8"
+entry = "fieldops/step"
+slots = {
+"x": &"6",
+"edge": &"7"
+}
+params = {
+"softness": 0.012
+}
+label = "Threshold: foreground silhouette"
+
+[sub_resource type="Resource" id="Resource_layer20"]
+script = ExtResource("1_layer")
+id = &"20"
+entry = "fieldops/multiply"
+slots = {
+"a": &"8",
+"b": &"6"
+}
+label = "Height: cloud field inside the silhouette"
+
+[sub_resource type="Resource" id="Resource_layer9"]
+script = ExtResource("1_layer")
+id = &"9"
+entry = "filter/slope_light"
+slots = {
+"source": &"20"
+}
+params = {
+"radius": 0.06,
+"angle": -2.3,
+"strength": 0.03
+}
+label = "Shading: slope toward the sun"
+
+[sub_resource type="Resource" id="Resource_layer10"]
+script = ExtResource("1_layer")
+id = &"10"
+entry = "fieldops/smoothstep"
+slots = {
+"x": &"9"
+}
+params = {
+"edge0": 0.58,
+"edge1": 0.61
+}
+label = "Threshold: lit side"
+
+[sub_resource type="Resource" id="Resource_layer11"]
+script = ExtResource("1_layer")
+id = &"11"
+entry = "fieldops/remap"
+slots = {
+"x": &"10"
+}
+params = {
+"in_min": 0.0,
+"in_max": 1.0,
+"out_min": 0.65,
+"out_max": 0.92
+}
+label = "Shade and lit bands"
+
+[sub_resource type="Resource" id="Resource_layer12"]
+script = ExtResource("1_layer")
+id = &"12"
+entry = "fieldops/multiply"
+slots = {
+"a": &"8",
+"b": &"11"
+}
+label = "Combine: silhouette with shading"
+
+[sub_resource type="Resource" id="Resource_coord13"]
+script = ExtResource("2_coord")
+scale = Vector2(0.8, 0.8)
+offset = Vector2(2, 5)
+scroll = Vector2(0.003, 0)
+
+[sub_resource type="Resource" id="Resource_layer13"]
+script = ExtResource("1_layer")
+id = &"13"
+entry = "generative/fbm"
+params = {
+"octaves": 3,
+"gain": 0.6
+}
+coord = SubResource("Resource_coord13")
+label = "Background: 2D noise"
+
+[sub_resource type="Resource" id="Resource_layer14"]
+script = ExtResource("1_layer")
+id = &"14"
+entry = "fieldops/add"
+slots = {
+"a": &"13",
+"b": &"1"
+}
+label = "Background: cloud field"
+
+[sub_resource type="Resource" id="Resource_layer15"]
+script = ExtResource("1_layer")
+id = &"15"
+entry = "fieldops/remap"
+slots = {
+"x": &"0"
+}
+params = {
+"in_min": 0.0,
+"in_max": 1.0,
+"out_min": 0.9,
+"out_max": 1.0
+}
+label = "Background: cut level"
+
+[sub_resource type="Resource" id="Resource_layer16"]
+script = ExtResource("1_layer")
+id = &"16"
+entry = "fieldops/step"
+slots = {
+"x": &"14",
+"edge": &"15"
+}
+params = {
+"softness": 0.012
+}
+label = "Background: threshold"
+
+[sub_resource type="Resource" id="Resource_layer17"]
+script = ExtResource("1_layer")
+id = &"17"
+entry = "fieldops/remap"
+slots = {
+"x": &"16"
+}
+params = {
+"in_min": 0.0,
+"in_max": 1.0,
+"out_min": 0.0,
+"out_max": 0.47
+}
+label = "Background: cloud band"
+
+[sub_resource type="Resource" id="Resource_layer18"]
+script = ExtResource("1_layer")
+id = &"18"
+entry = "fieldops/max"
+slots = {
+"a": &"12",
+"b": &"17"
+}
+label = "Combine: background behind foreground"
+
+[sub_resource type="Resource" id="Resource_layer19"]
+script = ExtResource("1_layer")
+id = &"19"
+entry = "color/ramp_texture"
+kind_out = 1
+slots = {
+"t": &"18"
+}
+params = {
+"ramp": ExtResource("4_ramp")
+}
+label = "Color palette: clouds_day ramp"
+
+[resource]
+script = ExtResource("3_stack")
+layers = Array[ExtResource("1_layer")]([SubResource("Resource_layer0"), SubResource("Resource_layer1"), SubResource("Resource_layer2"), SubResource("Resource_layer3"), SubResource("Resource_layer4"), SubResource("Resource_layer5"), SubResource("Resource_layer6"), SubResource("Resource_layer7"), SubResource("Resource_layer8"), SubResource("Resource_layer20"), SubResource("Resource_layer9"), SubResource("Resource_layer10"), SubResource("Resource_layer11"), SubResource("Resource_layer12"), SubResource("Resource_layer13"), SubResource("Resource_layer14"), SubResource("Resource_layer15"), SubResource("Resource_layer16"), SubResource("Resource_layer17"), SubResource("Resource_layer18"), SubResource("Resource_layer19")])
+output_color = &"19"
+output_alpha = &"none"
+next_id = 21
