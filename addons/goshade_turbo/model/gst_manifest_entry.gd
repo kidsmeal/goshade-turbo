@@ -24,8 +24,9 @@ extends Resource
 ## label and description are required editor metadata; serialization and
 ## uniform names use name. Optional editor: "color_rgb" presents a vec3 as a
 ## native RGB color picker. A `type: "texture"` param (decision 27) carries
-## no min, max or default: its value is a Texture2D or null, and an absent
-## value reads as null (param_default()).
+## no min or max: its value is a Texture2D or null. It may carry a `default`
+## `res://` path string that param_default() loads; with no `default` key an
+## absent value reads as null.
 @export var params: Array[Dictionary] = []
 ## True for generators: the layer carries a coord block.
 @export var coord: bool = false
@@ -96,9 +97,14 @@ static func is_texture_param(param: Dictionary) -> bool:
 	return String(param.get("type", "")) == "texture"
 
 
-## The value an absent param reads as: the manifest `default`, or null for a
-## texture param, which has no default key (decision 27).
+## The value an absent param reads as: the manifest `default`. A texture param
+## loads its optional `res://` `default` path as a Texture2D; no key, or a path
+## that loads nothing, reads as null (decision 27). ResourceLoader.exists
+## first: load() on a missing path prints an `ERROR:` line.
 static func param_default(param: Dictionary) -> Variant:
 	if is_texture_param(param):
-		return null
+		var path: String = String(param.get("default", ""))
+		if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
+			return null
+		return ResourceLoader.load(path, "Texture2D") as Texture2D
 	return param["default"]

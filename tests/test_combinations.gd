@@ -68,7 +68,7 @@ const EXPECTED_COLOR_OP_IDS: Array[String] = [
 const EXPECTED_COLOR_ENTRY_IDS: Array[String] = [
 	"color/add", "color/brightness_contrast", "color/fill", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
-	"color/posterize", "color/saturation", "color/screen", "color/soft_light",
+	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
 	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate",
 	"source/image", "source/screen", "source/texture",
 ]

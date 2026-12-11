@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "color/ramp_texture"
+function = "ramp_texture"
+description = "maps a field to the colors of a ramp texture, one color per band"
+source_math = "Texture lookup along a 1D gradient, standard gradient-map construction over the Godot shading language texture() and textureSize() built-ins. The half-texel clamp of the lookup coordinate keeps the first and last band from reading across the repeat seam."
+source_code_url = ""
+source_code_license = ""
+kind_out = 1
+inputs = Array[Dictionary]([{
+"kind": 0,
+"name": "t",
+"label": "Ramp position",
+"description": "0 reads the first color of the ramp, 1 reads the last, outside that clamps to the nearest."
+}])
+params = Array[Dictionary]([{
+"default": "res://addons/goshade_turbo/ramps/clouds_day.tres",
+"name": "ramp",
+"type": "texture",
+"label": "Ramp",
+"description": "The gradient texture that supplies the colors. Constant interpolation gives hard bands."
+}])
+coord = false
+samples_source = false
+depends = Array[String]([])
+code = "vec4 ramp_texture(float t, sampler2D ramp) {
+	float h = 0.5 / float(textureSize(ramp, 0).x);
+	float u = clamp(t, h, 1.0 - h);
+	return texture(ramp, vec2(u, 0.5));
+}
+"

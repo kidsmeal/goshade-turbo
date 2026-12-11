@@ -79,6 +79,7 @@ func add_layer_for_ui(entry_id: String) -> Dictionary:
 	var old_output_color: StringName = _stack.output_color
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
+	_write_texture_defaults(layer, entry)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	_stack.output_color = layer.id
 	_create_action("GST: add %s" % entry_id)
@@ -89,6 +90,19 @@ func add_layer_for_ui(entry_id: String) -> Dictionary:
 	_undo_redo.commit_action(false)
 	_notify()
 	return {"ok": true, "reason": "", "layer": layer}
+
+
+## Writes each texture param's manifest default into a new layer's params, so
+## the preview binds it and the header stores its path. A texture param with no
+## default stays absent (decision 27). The layer instance carries the value
+## through every undo and redo of its add.
+static func _write_texture_defaults(layer: GSTLayer, entry: GSTManifestEntry) -> void:
+	for param: Dictionary in entry.params:
+		if not GSTManifestEntry.is_texture_param(param):
+			continue
+		var value: Variant = GSTManifestEntry.param_default(param)
+		if value != null:
+			layer.params[String(param["name"])] = value
 
 
 func _redo_add_for_ui(layer: GSTLayer) -> void:
@@ -598,6 +612,7 @@ func add_layer_below_and_wire(anchor_id: StringName, entry_id: String, slot_name
 
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
+	_write_texture_defaults(layer, entry)
 	_raw_reorder(layer.id, anchor_index)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	var old_slot_present: bool = anchor.slots.has(slot_name)
@@ -652,6 +667,7 @@ func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis
 	var old_target: StringName = anchor.coord.warp_x if axis == "x" else anchor.coord.warp_y
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
+	_write_texture_defaults(layer, entry)
 	_raw_reorder(layer.id, index)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	_raw_set_warp(anchor_id, axis, layer.id)

@@ -115,12 +115,15 @@ static func float_step(minimum: float, maximum: float) -> float:
 	return pow(10.0, floor(log(span / 100.0) / log(10.0) + 0.000000001))
 
 
-## An absent texture param reads as null: texture params carry no manifest
-## default (decision 27).
+## An absent texture param reads as null, matching the preview and the header.
+## A texture `default` is written into `params` when the layer is added
+## (`GSTUndo._write_texture_defaults`); an absent key means unset.
 func _get(property: StringName) -> Variant:
 	var param: Variant = _find_param(property)
 	if param == null:
 		return null
+	if GSTManifestEntry.is_texture_param(param):
+		return params.get(String(property))
 	var value: Variant = params.get(String(property), GSTManifestEntry.param_default(param))
 	if _uses_rgb_editor(param):
 		var rgb: Vector3 = value

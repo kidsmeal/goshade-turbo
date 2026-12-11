@@ -75,6 +75,9 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [ ] docs/canon/glossary.md:29 and docs/canon/codegen.md:42: say the header carries `GSTHeader.SCHEMA_VERSION`; untapped stacks write `UNTAPPED_SCHEMA_VERSION` (`2`). Added to phase 12 Implementation (phase 6, Field taps)
 - [ ] docs/canon/editor-ui.md:33: input pickers still described with "source-only rules"; `_choice_rows` uses `validate_slot_assignment` and `validate_add_below`. Cleared by phase 12 (phase 7, Field taps)
 - [ ] README.md:49,100 and addons/goshade_turbo/README.md:44: say `62 functions`, library has 63 after `fieldops/step`. Phase 12 (plan B4) sets the final `65` (phase 8, Field taps)
+- [ ] README.md Attribution: credit yolwoocle for the `clouds_day` preset colors, sampled from their cloud shader breakdown image (phase 9, Field taps)
+- [ ] addons/goshade_turbo/ui/gst_material_sync.gd:136-138: comment says a texture param carries no default key; `color/ramp_texture` has one. Behavior correct (early return before the default lookup). Cleared by phase 12 with the `docs/canon/library.md` texture `default` edit (phase 9, Field taps)
+- [ ] docs/canon/conventions.md:14: addon layout list has no `ramps/` (phase 9, Field taps)
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
 

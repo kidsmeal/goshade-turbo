@@ -372,7 +372,11 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 9: Add color/ramp_texture, ramp presets and texture defaults
 
-**Status:** pending
+**Status:** ready to commit
+
+**Amendment (owner decision 2026-12-10):** `clouds_day` colors are sampled from the final palette tile of the reference image by yolwoocle: `#50cfef`, `#50bfdf`, `#9fefef`, `#dfffef`. Phase 12 adds yolwoocle to README Attribution. `tests/test_combinations.gd` joins the file list (`EXPECTED_COLOR_ENTRY_IDS`).
+
+**Amendment (phase 9 review fix, 2026-12-11):** `addons/goshade_turbo/model/gst_layer.gd` joins the file list: `_get` returns `params.get(name)` for a texture param, so an absent key (a missing user ramp on reopen) reads as null in the inspector, matching the preview and the header (B2 option a: the default is written at add time).
 
 **Goal:** Ship `color/ramp_texture`, 5 `GradientTexture1D` presets, and texture param `default` support so a new layer renders bands with no setup.
 

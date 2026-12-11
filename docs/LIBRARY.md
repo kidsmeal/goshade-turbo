@@ -1,6 +1,6 @@
 # Library
 
-63 functions, one row per manifest under `addons/goshade_turbo/library/`.
+64 functions, one row per manifest under `addons/goshade_turbo/library/`.
 The kind signature reads `(input kinds) -> output kind`. `field` is a
 scalar, `color` is a `vec4`. `(generator)` entries take a coord block
 instead of input slots. `(source)` entries read `TEXTURE`, the screen
@@ -25,6 +25,7 @@ godot --headless --path . -s res://tests/print_roster.gd
 | `color/overlay` | `blend_overlay` | (color, color) -> color | overlay blend mode, W3C Compositing and Blending Level 1. |
 | `color/palette` | `palette` | (field) -> color | Inigo Quilez, "Palettes" (https://iquilezles.org/articles/palettes/), cosine-based palette generator. |
 | `color/posterize` | `posterize` | (color) -> color | uniform color quantization into N levels, standard posterize construction. |
+| `color/ramp_texture` | `ramp_texture` | (field) -> color | Texture lookup along a 1D gradient, standard gradient-map construction over the Godot shading language texture() and textureSize() built-ins. The half-texel clamp of the lookup coordinate keeps the first and last band from reading across the repeat seam. |
 | `color/saturation` | `saturation` | (color) -> color | luminance-preserving saturation adjustment via linear interpolation to grayscale, standard technique (Poynton luma coefficients). |
 | `color/screen` | `blend_screen` | (color, color) -> color | screen blend mode, W3C Compositing and Blending Level 1. |
 | `color/soft_light` | `blend_soft_light` | (color, color) -> color | soft-light blend mode, W3C Compositing and Blending Level 1, section "Soft Light". |

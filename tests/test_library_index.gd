@@ -10,7 +10,7 @@ extends GSTTestBase
 const EXPECTED_LIBRARY_IDS: Array[String] = [
 	"color/add", "color/brightness_contrast", "color/fill", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
-	"color/posterize", "color/saturation", "color/screen", "color/soft_light",
+	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
 	"fieldops/abs", "fieldops/add", "fieldops/alpha", "fieldops/ease", "fieldops/fract",
 	"fieldops/invert", "fieldops/max", "fieldops/min", "fieldops/mix", "fieldops/multiply",
 	"fieldops/pow", "fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep",
@@ -36,7 +36,7 @@ func test_scan_indexes_the_full_library_roster() -> void:
 	actual_sorted.sort()
 	var expected_sorted: Array[String] = EXPECTED_LIBRARY_IDS.duplicate()
 	expected_sorted.sort()
-	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 63-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
+	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 64-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
 	assert_not_null(lib.get_entry("generative/hash"), "hash manifest is indexed")
 	assert_not_null(lib.get_entry("generative/snoise"), "snoise manifest is indexed")
 	assert_not_null(lib.get_entry("generative/fbm"), "fbm manifest is indexed")
