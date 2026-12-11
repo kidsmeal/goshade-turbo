@@ -4,6 +4,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-10
+- write header schema 3 for stacks with a tapping filter `a3e1baf`
+
 ### 2026-12-09
 - emit gst_tap_l<id> functions for filters over generated layers `645f847`
 - stack ops: refuse reference edits that add a tap violation `45eb3e9`

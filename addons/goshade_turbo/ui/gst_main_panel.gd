@@ -2503,10 +2503,10 @@ func _choice_rows(tab: int) -> Array[Dictionary]:
 	var purpose: String = _picker_context["purpose"]
 	var dest: GSTLayer = GSTStackOps.find_layer(_stack, _picker_context["layer_id"])
 	var wanted_kind: int = GSTLayer.Kind.FIELD if purpose == "warp" else -1
-	var source_only: bool = false
+	var filter_input: bool = false
 	if purpose == "input":
 		var manifest: GSTManifestEntry = _library.get_entry(dest.entry)
-		source_only = manifest.samples_source
+		filter_input = manifest.samples_source
 		for input: Dictionary in manifest.inputs:
 			if String(input["name"]) == _picker_context["slot_name"]:
 				wanted_kind = int(input["kind"])
@@ -2517,7 +2517,7 @@ func _choice_rows(tab: int) -> Array[Dictionary]:
 			var entry: GSTManifestEntry = _library.get_entry(id)
 			if _stack.layers.is_empty() and not entry.inputs.is_empty():
 				continue
-			if source_only and id not in ["source/texture", "source/screen"]:
+			if filter_input and not GSTStackOps.validate_add_below(_stack, dest.id, id, _picker_context["slot_name"], false, _library)["ok"]:
 				continue
 			var input_kinds: Array[String] = []
 			for input: Dictionary in entry.inputs:
@@ -2544,7 +2544,7 @@ func _choice_rows(tab: int) -> Array[Dictionary]:
 	var limit: int = GSTStackOps.find_index(_stack, dest.id) if dest != null else _stack.layers.size()
 	for i: int in range(limit - 1, -1, -1):
 		var layer: GSTLayer = _stack.layers[i]
-		if source_only and layer.entry not in ["source/texture", "source/screen"]:
+		if filter_input and not GSTStackOps.validate_slot_assignment(_stack, dest.id, _picker_context["slot_name"], layer.id, _library)["ok"]:
 			continue
 		if purpose == "output_alpha" and layer.kind_out != GSTLayer.Kind.FIELD:
 			continue
@@ -2592,6 +2592,25 @@ func _conversion(kind: int, wanted: int) -> String:
 	return "field -> color: grayscale" if kind == GSTLayer.Kind.FIELD else "color -> field: luminance"
 
 
+## Why `value` is not a row of the open chooser: for a filter input, the
+## refusal reason of the validator that rejected it, else the generic
+## unavailable text.
+func _ineligible_reason(value: String) -> String:
+	var generic: String = "This choice is no longer available for this input."
+	if _picker_context["purpose"] != "input":
+		return generic
+	var dest: GSTLayer = GSTStackOps.find_layer(_stack, _picker_context["layer_id"])
+	var manifest: GSTManifestEntry = _library.get_entry(dest.entry)
+	if manifest == null or not manifest.samples_source:
+		return generic
+	var check: Dictionary
+	if _picker.get_tab_index() == 1:
+		check = GSTStackOps.validate_add_below(_stack, dest.id, value, _picker_context["slot_name"], false, _library)
+	else:
+		check = GSTStackOps.validate_slot_assignment(_stack, dest.id, _picker_context["slot_name"], StringName(value), _library)
+	return generic if check["ok"] else String(check["reason"])
+
+
 func _on_picker_choice(choice: Dictionary) -> void:
 	if not is_picker_open():
 		return
@@ -2609,7 +2628,7 @@ func _on_picker_choice(choice: Dictionary) -> void:
 			eligible = true
 			break
 	if not eligible:
-		_picker_refusal("This choice is no longer available for this input.")
+		_picker_refusal(_ineligible_reason(value))
 		return
 	var purpose: String = _picker_context["purpose"]
 	var layer_id: StringName = _picker_context["layer_id"]

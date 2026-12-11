@@ -149,19 +149,27 @@ func run(plugin: EditorPlugin) -> void:
 	var invalid: Dictionary = panel.get_undo().add_layer_below_and_wire_warp(generator.id, "color/fill", "z")
 	_check("warp_refusal_atomic", not invalid["ok"] and history.get_history_count() == invalid_count and stack.next_id == invalid_id, "invalid destination allocates nothing")
 
+	var image_source: GSTLayer = list.add_layer_by_entry_id("source/image")
 	var texture: GSTLayer = list.add_layer_by_entry_id("source/texture")
+	var texture_operator: GSTLayer = list.add_layer_by_entry_id("fieldops/invert")
 	var filter: GSTLayer = list.add_layer_by_entry_id("filter/pixelate")
+	_check("filter_init_empty", texture_operator.slots.get("x") == texture.id and not filter.slots.has("source"), "a filter over an operator that reads a texture starts with an empty slot")
 	list.select_layer(filter.id)
 	await _frames(3)
 	inspector.get_input_button("source").pressed.emit()
-	var existing_source_only: bool = true
-	for value: String in picker.get_all_entry_ids():
-		if not value.is_empty():
-			existing_source_only = existing_source_only and GSTStackOps.find_layer(stack, StringName(value)).entry in ["source/texture", "source/screen"]
+	var existing_ids: Array = picker.get_all_entry_ids()
+	_check("filter_existing", existing_ids.has(String(texture.id)) and existing_ids.has(String(image_source.id)) and existing_ids.has(String(generator.id)) and existing_ids.has(String(field.id)) and not existing_ids.has(String(texture_operator.id)), str(existing_ids))
 	picker.switch_tab(1)
-	_check("source_only", existing_source_only and picker.get_all_entry_ids().size() == 2 and picker.get_all_entry_ids().has("source/texture") and picker.get_all_entry_ids().has("source/screen"), str(picker.get_all_entry_ids()))
-	panel._on_picker_choice({"value": "color/fill"})
-	_check("refusal_open", panel.is_picker_open() and not (picker.get_node("%Refusal") as Label).text.is_empty(), "illegal candidate refuses and stays open")
+	var library_ids: Array = picker.get_all_entry_ids()
+	_check("filter_library", library_ids.has("source/texture") and library_ids.has("source/screen") and library_ids.has("source/image") and library_ids.has("generative/fbm") and not library_ids.has("fieldops/invert") and not library_ids.has("filter/box_blur") and not library_ids.has("filter/pixelate") and not library_ids.has("filter/outline"), str(library_ids))
+	panel._on_picker_choice({"value": "fieldops/invert"})
+	var library_refusal: String = (picker.get_node("%Refusal") as Label).text
+	_check("refusal_open", panel.is_picker_open() and library_refusal.contains("texture") and not filter.slots.has("source"), "library operator reading a texture refuses with its reason and stays open: %s" % library_refusal)
+	picker.switch_tab(0)
+	panel._on_picker_choice({"value": String(texture_operator.id)})
+	var existing_refusal: String = (picker.get_node("%Refusal") as Label).text
+	_check("refusal_existing", panel.is_picker_open() and existing_refusal.contains("texture") and not filter.slots.has("source"), "existing operator reading a texture refuses with its reason and stays open: %s" % existing_refusal)
+	picker.switch_tab(1)
 	panel._resync_material()
 	_check("refusal_lifetime", not (picker.get_node("%Refusal") as Label).text.is_empty(), "successful codegen does not clear refusal")
 	picker.activate_value("source/screen")

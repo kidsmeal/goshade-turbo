@@ -5221,3 +5221,46 @@ GPU command: `"$GODOT" --path . --rendering-driver opengl3 -s res://tests/run_re
 
 - No `ERROR` line in either render run's output.
 - `project.godot` `config/features` stays `"4.4"` (verified after the `4.7` run, no diff); no churn under `addons/goshade_turbo/library/`.
+
+### Field taps phase 7: undo and picker edits through tap validation (2026-12-10)
+
+HEAD `a3e1baf`, uncommitted phase 7 files. Isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`, repo as `--path` for the unit wrapper.
+
+Unit command: `"$GODOT" --headless --path . -s res://tests/run_codegen_tests.gd`, exit `0` on each engine.
+
+| Engine | Unit | Golden |
+|---|---|---|
+| `4.4` | `28 file(s), 298 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.6.2` | `28 file(s), 298 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.7` | `28 file(s), 298 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+
+- Baseline at phase start: `27 file(s), 286 test method(s), 0 failure(s)` (phase 6 record, includes another session's uncommitted `tests/test_document_fingerprint.gd`). Phase 7 adds `tests/test_tap_edit_paths.gd` (12 methods).
+- Red run, `4.4`, test file and `GSTStackOps.validate_add_below` present, `gst_undo.gd` unchanged: `28 file(s), 298 test method(s), 13 failure(s)`, all in `test_tap_edit_paths.gd`; first failure `a generator has no inputs and adds no violation: slot source on layer 2 requires a texture or screen source layer; entry generative/fbm is not a source`.
+- `validate_add_below` applies the phase 4 delta rule: refused only for a triple `tap_violations` holds after the add and not before.
+- No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any wrapper run. `project.godot` `config/features` stays `"4.4"` after the `4.7` run.
+
+Editor smoke command: `GST_EDITOR_SMOKE=<selector> "$GODOT" --editor --path <isolated project copy> --rendering-method gl_compatibility`, exit `0` each. Isolated project copies without `.godot/`, imported per engine; `.recovery_mode_lock` removed under the isolated `appdata` only after each `--import`; none in the real `%APPDATA%`.
+
+| Selector | `4.4` | `4.6.2` |
+|---|---|---|
+| `ui_picker` | `UI_PICKER SUMMARY pass=48 fail=0` | `UI_PICKER SUMMARY pass=48 fail=0` |
+| `ui_param_links` | not run | `SMOKE SUMMARY pass=19 fail=0` |
+| `ui_layer_ops` | not run | `SMOKE SUMMARY pass=18 fail=0` |
+| `ui_complete` | not run | `UI_COMPLETE SUMMARY pass=29 fail=0` |
+
+- `ui_picker` was `45` checks; phase 7 replaces `source_only` and the `color/fill` refusal with `filter_init_empty`, `filter_existing`, `filter_library`, `refusal_open` (library operator) and `refusal_existing` (existing operator): `45 - 2 + 5 = 48`.
+- Both refusals read `pixelate (l7) cannot read texture (l5): texture sources cannot be sampled at offsets` and leave the picker open.
+
+Phase 7 review fix-now rerun (2026-12-10): `tests/gst_editor_ui_picker_smoke.gd` adds a `source/image` layer below the filter and `filter_existing` asserts it is listed on the existing-layer tab; `_ineligible_reason` doc comment corrected in `gst_main_panel.gd` (no code change). Fresh isolated project copies, imported per engine.
+
+- Unit, `4.4`: `GST tests: 28 file(s), 298 test method(s), 0 failure(s)`, `golden fixtures checked: 77`.
+- `ui_picker`, `4.4`: `UI_PICKER SUMMARY pass=48 fail=0`.
+- `ui_picker`, `4.6.2`: `UI_PICKER SUMMARY pass=48 fail=0`.
+- `.recovery_mode_lock` removed under the isolated `appdata` only; none in the real `%APPDATA%`.
+
+Phase 7 amendment rerun (owner decision 2026-12-10, hide dropped-input filters): `GSTStackOps.validate_add_below` refuses a new filter whose inherited input `initialize_inputs_from_immediate_below` dropped for a violation, with that inherited wiring's first new violation. Adds `test_add_below_refuses_a_filter_whose_inherited_input_would_be_dropped` and `test_dropped_input_rule_leaves_other_entries_and_clean_filters_alone`; `filter_library` in `tests/gst_editor_ui_picker_smoke.gd` also asserts `filter/box_blur`, `filter/pixelate` and `filter/outline` are hidden.
+
+- Red, `4.4`, rule block removed from `validate_add_below`: `GST tests: 28 file(s), 300 test method(s), 5 failure(s)`, all in `test_tap_edit_paths.gd`; first `box_blur over the texture-reading operator would be added with an empty input`.
+- Unit, `4.4`, `4.6.2`, `4.7`: each `GST tests: 28 file(s), 300 test method(s), 0 failure(s)`, `golden fixtures checked: 77`, exit `0`, no `ERROR:` line. `project.godot` unchanged after the `4.7` run.
+- `ui_picker`, `4.4`: `UI_PICKER SUMMARY pass=48 fail=0`. `4.6.2`: `UI_PICKER SUMMARY pass=48 fail=0`. Fresh isolated project copies.
+- `.recovery_mode_lock` removed under the isolated `appdata` only; none in the real `%APPDATA%`.

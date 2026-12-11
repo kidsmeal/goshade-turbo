@@ -308,7 +308,9 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 7: Route undo and picker edits through tap validation
 
-**Status:** pending
+**Status:** committed (2026-12-10)
+
+**Amendment (owner decision 2026-12-10, hide dropped-input filters):** `validate_add_below` refuses when the new layer is a filter and `initialize_inputs_from_immediate_below` left its input empty because inheriting the immediate-below layer would add a violation; the reason is that inherited wiring's first new violation. The library tab therefore hides such filters (design section 11: "an operator or filter is hidden"). Reason: the plan's predictor accepted them, and the add left a filter with an empty input that fails codegen. The plain Add button path (`filter_init_empty`) is unchanged.
 
 **Goal:** Make `gst_undo.gd` warp and add-below paths and the `_choice_rows` filter picker use `tap_violation` instead of hardcoded source ids.
 

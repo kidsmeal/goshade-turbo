@@ -355,29 +355,14 @@ func _raw_set_slot(layer_id: StringName, slot_name: String, target_id: StringNam
 
 ## Assigns target_id to a generator's coord.warp_x or coord.warp_y. Warp
 ## slots expect fields; color targets are legal through automatic luminance
-## conversion. No GSTStackOps entry point exists for coord warp slots (not
-## GSTLayer.slots entries), so the no-forward-reference check runs here.
+## conversion. Refused, with a reason and no mutation, per
+## GSTStackOps.validate_warp_assignment.
 func assign_warp(layer_id: StringName, axis: String, target_id: StringName) -> Dictionary:
+	var check: Dictionary = GSTStackOps.validate_warp_assignment(_stack, layer_id, axis, target_id, _library)
+	if not check["ok"]:
+		return check
 	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
-	if layer == null:
-		return {"ok": false, "reason": "layer %s not found" % String(layer_id)}
-	if layer.coord == null:
-		return {"ok": false, "reason": "layer %s has no coord block" % String(layer_id)}
-	if axis != "x" and axis != "y":
-		return {"ok": false, "reason": "unknown warp axis %s" % axis}
-
 	var old_target: StringName = layer.coord.warp_x if axis == "x" else layer.coord.warp_y
-
-	if target_id != &"":
-		var layer_idx: int = GSTStackOps.find_index(_stack, layer_id)
-		var target_idx: int = GSTStackOps.find_index(_stack, target_id)
-		if target_idx == -1:
-			return {"ok": false, "reason": "layer %s not found" % String(target_id)}
-		if target_idx >= layer_idx:
-			return {
-				"ok": false,
-				"reason": "layer %s cannot warp from layer %s: not earlier in the stack" % [String(layer_id), String(target_id)],
-			}
 
 	_raw_set_warp(layer_id, axis, target_id)
 	_create_action("GST: warp_%s %s" % [axis, String(layer_id)])
@@ -607,8 +592,9 @@ func add_layer_below_and_wire(anchor_id: StringName, entry_id: String, slot_name
 			break
 	if not slot_declared:
 		return {"ok": false, "reason": "slot %s is not declared by layer %s entry %s" % [slot_name, String(anchor_id), anchor.entry]}
-	if anchor_entry.samples_source and entry.id != "source/texture" and entry.id != "source/screen":
-		return {"ok": false, "reason": "slot %s on layer %s requires a texture or screen source layer; entry %s is not a source" % [slot_name, String(anchor_id), entry_id]}
+	var predicted: Dictionary = GSTStackOps.validate_add_below(_stack, anchor_id, entry_id, slot_name, false, _library)
+	if not predicted["ok"]:
+		return predicted
 
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
@@ -659,6 +645,9 @@ func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis
 	var entry: GSTManifestEntry = _library.get_entry(entry_id)
 	if entry == null:
 		return {"ok": false, "reason": "entry %s not found in library" % entry_id}
+	var predicted: Dictionary = GSTStackOps.validate_add_below(_stack, anchor_id, entry_id, axis, true, _library)
+	if not predicted["ok"]:
+		return predicted
 	var index: int = GSTStackOps.find_index(_stack, anchor_id)
 	var old_target: StringName = anchor.coord.warp_x if axis == "x" else anchor.coord.warp_y
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)

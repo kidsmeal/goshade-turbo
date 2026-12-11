@@ -491,6 +491,79 @@ static func validate_warp_assignment(stack: GSTStack, layer_id: StringName, axis
 	return violation
 
 
+## Read-only eligibility for adding a new `entry_id` layer directly below
+## `anchor_id` and wiring it to the anchor's `slot_or_axis` (an input slot
+## name, or "x" / "y" when `is_warp`). Runs the add on a detached copy of the
+## stack: the new layer takes id `stack.next_id`, sits at the anchor's index,
+## initializes its inputs from the layer below it, then the anchor reference is
+## set. Refused with the first tap violation the add introduces (delta check:
+## a triple the post-add copy holds and `stack` does not). Anchor slot and warp
+## validity stay with the caller. A new filter whose inherited input the
+## initialization dropped for a violation is refused with that violation (it
+## would be added with an empty input). `stack` is never mutated.
+##
+## Wired-by: gst_undo.gd add_layer_below_and_wire, add_layer_below_and_wire_warp
+## and gst_main_panel.gd _choice_rows.
+static func validate_add_below(stack: GSTStack, anchor_id: StringName, entry_id: String, slot_or_axis: String, is_warp: bool, library: GSTLibrary) -> Dictionary:
+	if library == null:
+		return {"ok": false, "reason": "validate_add_below requires a library (caller bug)"}
+	var anchor_index: int = find_index(stack, anchor_id)
+	if anchor_index == -1:
+		return {"ok": false, "reason": "layer %s not found" % String(anchor_id)}
+	var entry: GSTManifestEntry = library.get_entry(entry_id)
+	if entry == null:
+		return {"ok": false, "reason": "entry %s not found in library" % entry_id}
+	var before: Array[Dictionary] = tap_violations(stack, library)
+	var copy: GSTStack = _detached_copy(stack)
+	var added: GSTLayer = GSTLayer.new()
+	added.id = StringName(str(stack.next_id))
+	added.entry = entry_id
+	added.kind_out = entry.kind_out
+	if entry.coord:
+		added.coord = GSTCoordBlock.new()
+	copy.layers.insert(anchor_index, added)
+	initialize_inputs_from_immediate_below(copy, added.id, library)
+	if entry.samples_source and anchor_index > 0 and _slot_target(added, _input_name(entry)) == &"":
+		var inherited_previous: Dictionary = added.slots.duplicate()
+		for input: Dictionary in entry.inputs:
+			added.slots[String(input["name"])] = copy.layers[anchor_index - 1].id
+		var dropped: Dictionary = _first_new_violation(before, tap_violations(copy, library))
+		if not dropped["ok"]:
+			return dropped
+		added.slots = inherited_previous
+	var copy_anchor: GSTLayer = find_layer(copy, anchor_id)
+	if is_warp:
+		if copy_anchor.coord != null:
+			if slot_or_axis == "x":
+				copy_anchor.coord.warp_x = added.id
+			elif slot_or_axis == "y":
+				copy_anchor.coord.warp_y = added.id
+	else:
+		copy_anchor.slots[_slot_key(copy_anchor, slot_or_axis)] = added.id
+	return _first_new_violation(before, tap_violations(copy, library))
+
+
+## A copy of `stack` holding what tap validation reads: layer ids, entries,
+## kinds, enabled flags, slots, coord warps and param links.
+static func _detached_copy(stack: GSTStack) -> GSTStack:
+	var copy: GSTStack = GSTStack.new()
+	copy.next_id = stack.next_id
+	for layer: GSTLayer in stack.layers:
+		var layer_copy: GSTLayer = GSTLayer.new()
+		layer_copy.id = layer.id
+		layer_copy.entry = layer.entry
+		layer_copy.kind_out = layer.kind_out
+		layer_copy.enabled = layer.enabled
+		layer_copy.slots = layer.slots.duplicate()
+		layer_copy.param_links = layer.param_links.duplicate(true)
+		if layer.coord != null:
+			layer_copy.coord = GSTCoordBlock.new()
+			layer_copy.coord.warp_x = layer.coord.warp_x
+			layer_copy.coord.warp_y = layer.coord.warp_y
+		copy.layers.append(layer_copy)
+	return copy
+
+
 ## True when `layer_id` is a filter (its entry resolves through `library` with
 ## `samples_source`) whose input slot targets an existing non-source layer.
 ## Such a filter reads its input through a tap function (FIELD_TAPS section 1).
