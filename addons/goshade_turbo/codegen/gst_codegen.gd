@@ -135,7 +135,7 @@ static func _header_lines(stack: GSTStack, library: GSTLibrary) -> Array[String]
 	if has_mit:
 		for notice_line: String in MIT_PERMISSION_NOTICE:
 			lines.append("//" if notice_line.is_empty() else "// " + notice_line)
-	lines.append(GSTHeader.header_line(stack))
+	lines.append(GSTHeader.header_line(stack, library))
 	return lines
 
 

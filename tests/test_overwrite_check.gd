@@ -382,3 +382,31 @@ func test_reopen_reports_body_differs_and_rebuilds_the_original_body() -> void:
 	assert_eq(rebuilt.code, original.code, "the rebuilt stack generates the original, unmutated body")
 
 	DirAccess.remove_absolute(path)
+
+
+## A tapped stack's schema 3 export reopens with no hand-edit verdict.
+func test_tapped_export_reports_no_difference_and_reopens_clean() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	GSTStackOps.assign_slot(stack, blur.id, "source", base.id, lib)
+	stack.output_color = blur.id
+	var path: String = "user://gst_test_overwrite_tapped.gdshader"
+
+	var write_result: Dictionary = GSTExport.write(stack, lib, path, false)
+	assert_true(write_result["ok"], "tapped export succeeds: %s" % write_result["reason"])
+	assert_true(_read_text(path).contains("\"schema\":3"), "the file carries a schema 3 header")
+
+	var check_result: Dictionary = GSTOverwriteCheck.check(path, lib)
+	assert_true(check_result["has_header"], "check finds the schema 3 header")
+	assert_false(check_result["differs"], "an untouched tapped export reports no difference: %s" % check_result["reason"])
+
+	var reopen_result: Dictionary = GSTExport.reopen(path, lib)
+	assert_true(reopen_result["ok"], "tapped export reopens: %s" % reopen_result["reason"])
+	if reopen_result["ok"]:
+		assert_false(reopen_result["body_differs"], "reopen does not flag the tapped body as hand-edited")
+		var regenerated: GSTCodegenResult = GSTCodegen.generate_result(reopen_result["stack"], lib)
+		assert_eq(regenerated.code, _read_text(path), "re-codegen of the reopened stack is byte-equal to the file")
+
+	DirAccess.remove_absolute(path)

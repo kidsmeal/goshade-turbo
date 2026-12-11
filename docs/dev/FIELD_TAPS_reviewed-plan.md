@@ -278,7 +278,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 6: Write header schema 3
 
-**Status:** pending
+**Status:** committed (2026-12-10)
 
 **Goal:** Write `schema: 3` for tapped stacks and accept schemas `1`, `2` and `3`, with untapped headers unchanged.
 
@@ -495,6 +495,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 - USAGE `## Filters`: one line, a filter re-runs every layer it reads once per tap (section 9).
 - USAGE Bypass step 2: a filter emits its input unchanged, converted to its output kind.
 - USAGE ramp note: Save As a copy under the project before editing a preset; a plugin update overwrites `addons/goshade_turbo/ramps/`.
+- Header schema rule in `docs/canon/codegen.md:42` and `docs/canon/glossary.md:29` (`schema`): `3` when a tapping filter exists, else `2`; `SCHEMA_VERSION` is the highest written (phase 6 review).
 
 **Verification:** `git grep -n "source only\|source-only\|texture or screen source\|Filter-of-filter is refused" docs/ addons/goshade_turbo/*.md README.md` returns no line describing current behavior; each file in the list changed. Reviewer reads each changed section against the design section it cites.
 

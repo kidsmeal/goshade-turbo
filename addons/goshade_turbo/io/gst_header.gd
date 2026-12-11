@@ -13,7 +13,9 @@ extends RefCounted
 ## unset one as null (decision 27). coord is null for an operator layer.
 ## label, enabled and param_links are written only when non-default, so a
 ## stack using none of them differs from its v0.1 header only in `schema`
-## (decision 23).
+## (decision 23). `schema` is 3 when any filter's input slot targets a
+## non-source layer (a tap, field taps design section 7), else 2; the layer
+## keys are identical in both.
 ## param_links serializes as {"<param>": {"target": "<layer id>", "amount":
 ## <float>}}. JSON.stringify with an empty indent never inserts a newline, so
 ## the header is always exactly one line.
@@ -22,22 +24,27 @@ extends RefCounted
 ## outside ACCEPTED_SCHEMAS with a reason; no empty stack is offered.
 
 const HEADER_PREFIX: String = "// stack: "
-## Written by serialize(). 2 added label, enabled and param_links (decision 23).
-const SCHEMA_VERSION: int = 2
+## The highest schema serialize() writes. 2 added label, enabled and
+## param_links (decision 23); 3 marks a stack with a tapping filter.
+const SCHEMA_VERSION: int = 3
+## Written when no filter taps a non-source layer.
+const UNTAPPED_SCHEMA_VERSION: int = 2
 ## Every schema parse() opens. Schema 1 opens with label, enabled and
 ## param_links at their defaults (decision 23).
-const ACCEPTED_SCHEMAS: Array[int] = [1, 2]
+const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3]
 
 
 ## The full header line: "// stack: " plus the one-line JSON for `stack`.
-static func header_line(stack: GSTStack) -> String:
-	return "%s%s" % [HEADER_PREFIX, serialize(stack)]
+## `library` decides which layers are filters; null reads `layer.manifest`.
+static func header_line(stack: GSTStack, library: GSTLibrary = null) -> String:
+	return "%s%s" % [HEADER_PREFIX, serialize(stack, library)]
 
 
-## The one-line JSON body only (no "// stack: " prefix).
-static func serialize(stack: GSTStack) -> String:
+## The one-line JSON body only (no "// stack: " prefix). Schema 3 when a
+## filter's input slot targets a non-source layer, else 2.
+static func serialize(stack: GSTStack, library: GSTLibrary = null) -> String:
 	var data: Dictionary = {
-		"schema": SCHEMA_VERSION,
+		"schema": SCHEMA_VERSION if _has_tapping_filter(stack, library) else UNTAPPED_SCHEMA_VERSION,
 		"coord_space": _coord_space_to_string(stack.coord_space),
 		"output_color": String(stack.output_color),
 		"output_alpha": String(stack.output_alpha),
@@ -80,6 +87,28 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	stack.next_id = int(data.get("next_id", 0))
 	stack.layers = _layers_from_json(data.get("layers", []), library, schema, missing_textures)
 	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures}
+
+
+## Decided as GSTStackOps.is_tapping_filter does when `library` is given;
+## otherwise the same test against each layer's attached manifest.
+static func _has_tapping_filter(stack: GSTStack, library: GSTLibrary) -> bool:
+	for layer: GSTLayer in stack.layers:
+		if library != null:
+			if GSTStackOps.is_tapping_filter(stack, layer.id, library):
+				return true
+			continue
+		var entry: GSTManifestEntry = layer.manifest
+		if entry == null or not entry.samples_source or entry.inputs.is_empty():
+			continue
+		var target_id: StringName = &""
+		for slot_name: Variant in layer.slots.keys():
+			if String(slot_name) == String(entry.inputs[0]["name"]):
+				target_id = StringName(layer.slots[slot_name])
+		if target_id == &"" or GSTStackOps.find_layer(stack, target_id) == null:
+			continue
+		if not GSTStackOps.is_source_layer(stack, target_id):
+			return true
+	return false
 
 
 static func _coord_space_to_string(space: GSTStack.CoordSpace) -> String:

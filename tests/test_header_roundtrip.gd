@@ -123,10 +123,18 @@ func test_parse_refuses_unparsable_json() -> void:
 
 func test_parse_refuses_unknown_schema() -> void:
 	var lib: GSTLibrary = _scanned_library()
+	var line: String = "// stack: {\"schema\":4,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
+	var parsed: Dictionary = GSTHeader.parse(line, lib)
+	assert_false(parsed["ok"], "schema 4 is refused (only schemas 1, 2 and 3 are known)")
+	assert_true(parsed["reason"].contains("unknown stack header schema 4"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
+	assert_true(parsed["reason"].contains("(expected 3)"), "refusal reports the highest written schema: %s" % parsed["reason"])
+
+
+func test_parse_accepts_schema_3() -> void:
+	var lib: GSTLibrary = _scanned_library()
 	var line: String = "// stack: {\"schema\":3,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
 	var parsed: Dictionary = GSTHeader.parse(line, lib)
-	assert_false(parsed["ok"], "schema 3 is refused (only schemas 1 and 2 are known)")
-	assert_true(parsed["reason"].contains("unknown stack header schema 3"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
+	assert_true(parsed["ok"], "schema 3 parses: %s" % parsed["reason"])
 
 
 ## The header v0.1 wrote for _build_small_stack, captured from v0.1 code
@@ -340,3 +348,95 @@ func test_labels_leave_every_shipped_function_export_byte_identical() -> void:
 		assert_true(without_labels.ok(), "%s generates without labels: %s" % [id, without_labels.error])
 		assert_eq(with_labels.code, without_labels.code, "%s export is byte-identical with or without presentation metadata" % id)
 		assert_eq(GSTHeader.header_line(stack), header, "%s header retains original keys and values" % id)
+
+
+const TAP_BOX_BLUR_PATH: String = "res://sandbox/stacks/tap_box_blur_fbm.tres"
+const TAP_NESTED_PATH: String = "res://sandbox/stacks/tap_nested.tres"
+
+
+## fbm -> filter/box_blur: the filter's source slot targets a generated layer.
+func _build_tapped_stack(lib: GSTLibrary) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	var base: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	GSTStackOps.assign_slot(stack, blur.id, "source", base.id, lib)
+	stack.output_color = blur.id
+	return stack
+
+
+## texture source -> filter/box_blur: a filter over a source layer is not a tap.
+func _build_source_fed_filter_stack(lib: GSTLibrary) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR)
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	GSTStackOps.assign_slot(stack, blur.id, "source", tex.id, lib)
+	stack.output_color = blur.id
+	return stack
+
+
+func _schema_of(line: String) -> int:
+	var json: JSON = JSON.new()
+	assert_eq(json.parse(line.substr(GSTHeader.HEADER_PREFIX.length())), OK, "header JSON parses")
+	return int((json.get_data() as Dictionary).get("schema", -1))
+
+
+func test_tapped_stack_header_writes_schema_3_and_untapped_writes_schema_2() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var tapped: GSTStack = _build_tapped_stack(lib)
+	var tapped_line: String = GSTHeader.header_line(tapped, lib)
+	assert_true(tapped_line.contains("\"schema\":3"), "tapped header writes schema 3: %s" % tapped_line)
+	assert_false(tapped_line.contains("\n"), "tapped header stays one line")
+
+	assert_eq(_schema_of(GSTHeader.header_line(_build_source_fed_filter_stack(lib), lib)), 2, "a source-fed filter stays schema 2")
+	assert_eq(_schema_of(GSTHeader.header_line(_build_stack(lib)["stack"], lib)), 2, "a stack with no filter stays schema 2")
+
+	var exported: GSTCodegenResult = GSTCodegen.generate_result(tapped, lib)
+	assert_true(exported.ok(), "tapped stack codegen succeeds: %s" % exported.error)
+	assert_true(String(GSTOverwriteCheck.find_header_line(exported.code)["line"]).contains("\"schema\":3"), "exported text carries the schema 3 header")
+
+
+func test_serialize_without_library_reads_layer_manifest() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var tapped: GSTStack = _build_tapped_stack(lib)
+	for layer: GSTLayer in tapped.layers:
+		layer.manifest = null
+	assert_eq(_schema_of(GSTHeader.header_line(tapped)), 2, "no library and no manifest cannot detect a tap: schema 2")
+	for layer: GSTLayer in tapped.layers:
+		layer.manifest = lib.get_entry(layer.entry)
+	assert_eq(_schema_of(GSTHeader.header_line(tapped)), 3, "no library, manifests attached: schema 3")
+	assert_eq(_schema_of(GSTHeader.HEADER_PREFIX + GSTHeader.serialize(tapped)), 3, "serialize() without a library reads layer.manifest")
+	var source_fed: GSTStack = _build_source_fed_filter_stack(lib)
+	for layer: GSTLayer in source_fed.layers:
+		layer.manifest = lib.get_entry(layer.entry)
+	assert_eq(_schema_of(GSTHeader.header_line(source_fed)), 2, "no library, source-fed filter: schema 2")
+
+
+func test_tapped_stack_schema_3_round_trips_through_parse() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var tapped: GSTStack = _build_tapped_stack(lib)
+	var line: String = GSTHeader.header_line(tapped, lib)
+	var parsed: Dictionary = GSTHeader.parse(line, lib)
+	assert_true(parsed["ok"], "schema 3 header parses: %s" % parsed["reason"])
+	if parsed["ok"]:
+		assert_eq(GSTHeader.header_line(parsed["stack"], lib), line, "reparsed tapped stack serializes to the same header")
+
+
+func test_shipped_tap_stacks_export_reopen_and_recodegen_byte_equal() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	for path: String in [TAP_BOX_BLUR_PATH, TAP_NESTED_PATH]:
+		var loaded: Dictionary = GSTStackIO.load(path, lib)
+		assert_true(loaded["ok"], "%s loads: %s" % [path, loaded["reason"]])
+		if not loaded["ok"]:
+			continue
+		var exported: GSTCodegenResult = GSTCodegen.generate_result(loaded["stack"], lib)
+		assert_true(exported.ok(), "%s codegen succeeds: %s" % [path, exported.error])
+		var found: Dictionary = GSTOverwriteCheck.find_header_line(exported.code)
+		assert_true(String(found["line"]).contains("\"schema\":3"), "%s exports a schema 3 header" % path)
+
+		var parsed: Dictionary = GSTHeader.parse(found["line"], lib)
+		assert_true(parsed["ok"], "%s header parses: %s" % [path, parsed["reason"]])
+		if not parsed["ok"]:
+			continue
+		var reparsed: GSTCodegenResult = GSTCodegen.generate_result(parsed["stack"], lib)
+		assert_true(reparsed.ok(), "%s re-codegen succeeds: %s" % [path, reparsed.error])
+		assert_eq(reparsed.code, exported.code, "%s re-codegen is byte-equal to the export" % path)

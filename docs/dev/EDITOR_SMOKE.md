@@ -5193,3 +5193,31 @@ GPU command: `"$GODOT" --path . --rendering-driver opengl3 -s res://tests/run_re
 
 - No `ERROR` line in either render run's output.
 - `project.godot` `config/features` was `"4.7"` at phase start in the working tree (not from this phase's runs); reset to `"4.4"` after the `4.7` run. No churn under `addons/goshade_turbo/library/`.
+
+### Field taps phase 6: header schema 3 (2026-12-10)
+
+HEAD `645f847`, uncommitted phase 6 files. Isolated `APPDATA`/`LOCALAPPDATA` at `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`, repo as `--path`.
+
+Unit command: `"$GODOT" --headless --path . -s res://tests/run_codegen_tests.gd`, exit `0` on each engine.
+
+| Engine | Unit | Golden |
+|---|---|---|
+| `4.4` | `27 file(s), 286 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.6.2` | `27 file(s), 286 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+| `4.7` | `27 file(s), 286 test method(s), 0 failure(s)` | `golden fixtures checked: 77` |
+
+- Baseline at phase start: `27 file(s), 280 test method(s), 0 failure(s)` (phase 5 record, includes another session's uncommitted `tests/test_document_fingerprint.gd`). Phase 6 adds 6 methods: 5 in `tests/test_header_roundtrip.gd` (`test_parse_accepts_schema_3`, `test_tapped_stack_header_writes_schema_3_and_untapped_writes_schema_2`, `test_serialize_without_library_reads_layer_manifest`, `test_tapped_stack_schema_3_round_trips_through_parse`, `test_shipped_tap_stacks_export_reopen_and_recodegen_byte_equal`) and 1 in `tests/test_overwrite_check.gd` (`test_tapped_export_reports_no_difference_and_reopens_clean`); `test_parse_refuses_unknown_schema` now uses schema `4` and asserts `(expected 3)`.
+- Red run, `4.4`, tests written and `gst_header.gd` unchanged: `SCRIPT ERROR: Parse Error: Too many arguments for "header_line()" call. Expected at most 1 but received 2.` (5 sites); runner stopped after `300s` timeout, `run_codegen_tests: FAIL, child process exit code 143, output contains "SCRIPT ERROR", output contains "ERROR:", output contains "Parse error"`.
+- Golden fixtures unchanged: `golden fixtures checked: 77` on all three engines; untapped headers stay `"schema":2`.
+- No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any wrapper run.
+- `tap_box_blur_fbm.tres` and `tap_nested.tres` export a `"schema":3` header, parse, and re-codegen byte-equal (`test_shipped_tap_stacks_export_reopen_and_recodegen_byte_equal`).
+
+GPU command: `"$GODOT" --path . --rendering-driver opengl3 -s res://tests/run_render_checks.gd`; Forward+: `--rendering-method forward_plus` in place of the driver flag. Engine `4.4` console, exit `0` on both.
+
+| Renderer | Summary | tap_box_blur_fbm | tap_nested |
+|---|---|---|---|
+| Compatibility | `run_render_checks: PASS, 81 stack(s) checked` | `PASS [] has_TIME=false` | `PASS [] has_TIME=true` |
+| Forward+ | `run_render_checks: PASS, 81 stack(s) checked` | `PASS [] has_TIME=false` | `PASS [] has_TIME=true` |
+
+- No `ERROR` line in either render run's output.
+- `project.godot` `config/features` stays `"4.4"` (verified after the `4.7` run, no diff); no churn under `addons/goshade_turbo/library/`.
