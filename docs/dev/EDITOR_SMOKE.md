@@ -5339,3 +5339,69 @@ HEAD `7a43182`. Adds `addons/goshade_turbo/recipes/clouds.tres` (20 layers, ever
   - Unit wrapper on `4.4`, `4.6.2`, `4.7`: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
   - `run_render_checks`: `PASS, 86 stack(s) checked` on `opengl3` and `forward_plus`.
   - Frame time `1280x720` windowed, `4.4`: Compatibility `0.980` / `0.983 ms`, Forward+ `0.953` / `0.960 ms`.
+
+### Field taps phase 13: verify across supported versions (2026-12-11)
+
+HEAD `b0ba0c9` plus another session's uncommitted `addons/goshade_turbo/ui/gst_document.gd` and `tests/test_document_fingerprint.gd` in the working tree. Local Windows 11, NVIDIA GeForce RTX 5070 Ti Laptop GPU (OpenGL 3.3 / Vulkan 1.4), isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-field-taps`. Engines `4.4` (`4c311cbee`), `4.6.2` (`71f334935`), `4.7` (`5b4e0cb0f`). Phase 1 baseline: `22 file(s), 210 test method(s), 0 failure(s)` before phase 1, `23 file(s), 215 test method(s)` after it; now `30 file(s), 328 test method(s)` in the working tree (+118 methods over the pre-phase-1 baseline). Committed-tree count on `4.4`: `GST tests: 29 file(s), 320 test method(s), 0 failure(s)` (+110 methods); the difference is `tests/test_document_fingerprint.gd` (1 file, 8 methods, untracked, other session). Source: fresh copy `C:/Users/atk67/AppData/Local/Temp/gst-field-taps/review13` (HEAD `b0ba0c9` plus the phase 13 `tests/gst_editor_ui_actions_smoke.gd`, HEAD `gst_document.gd`, no `test_document_fingerprint.gd`), log `review13_unit.log` line 16.
+
+Commands: unit `--headless --path . -s res://tests/run_codegen_tests.gd`; render `--path . --rendering-driver opengl3 -s res://tests/run_render_checks.gd` and `--rendering-method forward_plus`; motion `--rendering-driver opengl3 -s res://tests/run_recipe_motion_checks.gd`; tap probe `--rendering-driver opengl3` and `--rendering-method forward_plus` with `-s res://tests/run_tap_probe_render.gd`. Real repo root, exit `0` each, no `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any output.
+
+| Engine | Unit | Render Compatibility | Render Forward+ | Motion Compatibility | Probe Compatibility | Probe Forward+ |
+|---|---|---|---|---|---|---|
+| `4.4` | `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79` | `run_render_checks: PASS, 86 stack(s) checked` | `run_render_checks: PASS, 86 stack(s) checked` | `RECIPE_MOTION SUMMARY PASS` | `run_tap_probe_render: PASS`, 8/8 probes | `run_tap_probe_render: PASS`, 8/8 probes |
+| `4.6.2` | `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79` | `run_render_checks: PASS, 86 stack(s) checked` | `run_render_checks: PASS, 86 stack(s) checked` | `RECIPE_MOTION SUMMARY PASS` | `run_tap_probe_render: PASS`, 8/8 probes | `run_tap_probe_render: PASS`, 8/8 probes |
+| `4.7` | `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79` | `run_render_checks: PASS, 86 stack(s) checked` | `run_render_checks: PASS, 86 stack(s) checked` | `RECIPE_MOTION SUMMARY PASS` | `run_tap_probe_render: PASS`, 8/8 probes | `run_tap_probe_render: PASS`, 8/8 probes |
+
+- After the `4.7` runs: `project.godot` reset with `sed` (`config/features` is `PackedStringArray("4.4")`); `git status --short` lists only `M addons/goshade_turbo/ui/gst_document.gd`, `M docs/dev/NOW.md`, `?? docs/dev/VIDEO_01_HOLO_CARD.md`, `?? sandbox/logo/social/`, `?? sandbox/video/`, `?? tests/test_document_fingerprint.gd` and its `.uid`, identical to the status before the matrix. No `project.godot`, `addons/goshade_turbo/library`, ramp, recipe or `.uid` churn.
+
+Editor smoke: `GST_EDITOR_SMOKE=<selector> "$GODOT" --editor --path <isolated project copy> --rendering-method gl_compatibility`. Fresh isolated project copies (tar of the working tree without `.git`, `.godot`, `.now`, `.gantry`, `sandbox/video`, `sandbox/logo`), `--import` once per engine, `.recovery_mode_lock` removed under the isolated `appdata` only. Selector mapping: `4` takes the dispatch fallthrough in `tests/gst_editor_smoke.gd` (any value other than the named ones runs the stack and undo checks, the phase 4 smoke); `5`, `6`, `7`, `8` are named branches in the same file. No `SCRIPT ERROR`, `Parse Error`, `Invalid access` or `Nonexistent function` line in any smoke stderr.
+
+| Selector | `4.6.2` | `4.4` |
+|---|---|---|
+| `4` | `SMOKE SUMMARY pass=50 fail=0` | not required |
+| `5` | `SMOKE SUMMARY pass=18 fail=0` | not required |
+| `6` | `SMOKE SUMMARY pass=16 fail=0` | not required |
+| `7` | `SMOKE SUMMARY pass=25 fail=0` | not required |
+| `8` | `SMOKE SUMMARY pass=16 fail=0` | not required |
+| `ui_picker` | `UI_PICKER SUMMARY pass=48 fail=0` | `UI_PICKER SUMMARY pass=48 fail=0` |
+| `ui_param_links` | `SMOKE SUMMARY pass=19 fail=0` | not required |
+| `ui_layer_ops` | `SMOKE SUMMARY pass=18 fail=0` | not required |
+| `ui_texture_param` | `SMOKE SUMMARY pass=9 fail=0` | not required |
+| `ui_texture_property` | `SMOKE SUMMARY pass=10 fail=0` | not required |
+| `ui_complete` | `UI_COMPLETE SUMMARY pass=29 fail=0` | not required |
+| `ui_actions` | `SMOKE SUMMARY pass=17 fail=3` (exit `1`, same on rerun); after the test migration below `SMOKE SUMMARY pass=20 fail=0` | after the test migration below `SMOKE SUMMARY pass=20 fail=0` |
+| `ui_labels` | `SMOKE SUMMARY pass=43 fail=0` | not required |
+
+Check counts match the earlier records for `4` (`50`), `5` (`18`), `6` (`16`), `7` (`25`), `8` (`16`), `ui_picker` (`48`, phase 7), `ui_param_links` (`19`), `ui_layer_ops` (`18`), `ui_complete` (`29`), `ui_labels` (`43`).
+
+`ui_actions` failures (not an environment failure; recorded, no exception accepted, no production code changed):
+
+```
+SMOKE refusal_atomic FAIL ok=true layers_same=false output='2' next_id=5 history=5
+SMOKE unknown_slot_atomic FAIL ok=false reason='slot missing is not declared by layer 2 entry color/mix' next_id=5 history=5
+SMOKE illegal_filter_default FAIL source_present=true output='6'
+SMOKE SUMMARY pass=17 fail=3
+```
+
+- Working-tree reruns: second run identical, `pass=17 fail=3`.
+- Isolated copies with HEAD `gst_document.gd` and no `tests/test_document_fingerprint.gd` (tree equals HEAD for `addons/` and `tests/`): same three FAIL lines, `pass=17 fail=3`. The uncommitted files are not involved. That `4.6.2` run exited `139` after printing the summary; the working-tree runs exited `1`.
+- Bisect on `4.6.2`, same selector, isolated copies of `addons/` and `tests/` at each commit: `d047da9` (phase 3) `pass=20 fail=0`; `45eb3e9` (phase 4) `pass=19 fail=1`; `645f847` (phase 5) `pass=19 fail=1`; `a3e1baf` (phase 6) `pass=19 fail=1`; `9a0dfcb` (phase 7) `pass=17 fail=3`.
+- `illegal_filter_default` (`tests/gst_editor_ui_actions_smoke.gd:98`) first fails at phase 4. `GSTStackOps.initialize_inputs_from_immediate_below` (`addons/goshade_turbo/model/gst_stack_ops.gd:138`) now wires a filter to a field generator below it (`filter/pixelate` over `generative/hash`), so `slots.has("source")` is true; the test still asserts the pre-phase-4 rule that an illegal filter default stays unwired.
+- `refusal_atomic` (`tests/gst_editor_ui_actions_smoke.gd:78`) first fails at phase 7. `add_layer_below_and_wire(filter.id, "color/fill", "source")` goes through `GSTStackOps.validate_add_below` (`addons/goshade_turbo/model/gst_stack_ops.gd:507`), which no longer refuses a texture-free filter input, so `ok` is true and the layer is added. `unknown_slot_atomic` (`tests/gst_editor_ui_actions_smoke.gd:81`) fails as a consequence: `layers_same=false` because the layer from `refusal_atomic` was added; its `ok=false` and `reason` are correct.
+- Probable cause for all three: the test file was not updated when phases 4 and 7 changed the filter input rule (`ui_actions` was not part of the phase 4 or phase 7 verification runs). Fix target: `tests/gst_editor_ui_actions_smoke.gd` lines `78`, `81`, `98` (outside the phase 13 file list; owner decision on the expected behavior; migrated below).
+
+`ui_actions` migration (owner approved "Yes, migrate", 2026-12-11; only `tests/gst_editor_ui_actions_smoke.gd` changed, no production code):
+
+- `refusal_atomic` (`:77`, `:78`): `add_layer_below_and_wire(filter.id, "filter/dither", "source")` replaces `"color/fill"`. `GSTStackOps.validate_add_below` (`gst_stack_ops.gd:507`) refuses it through `tap_violations` (`gst_stack_ops.gd:654`): the pixelate filter would read the inherited `source/texture` through a tap function. The check now also asserts `reason == "pixelate (l<filter id>) cannot read texture (l<texture id>): texture sources cannot be sampled at offsets"`, the string built by `_tap_violation_entry` (`gst_stack_ops.gd:718`) from the `texture` rule text at `gst_stack_ops.gd:666`. The `fragment_only` rule text (`gst_stack_ops.gd:671`) is not the reason: the texture violation is listed first. Atomicity asserts (`layers`, `output_color`, `next_id`, history count unchanged) are kept.
+- `unknown_slot_atomic` (`:81`): unchanged, passes once `refusal_atomic` refuses.
+- `illegal_filter_default` renamed `field_filter_default` (`:96` to `:98`) and `illegal_filter_undo` renamed `field_filter_undo` (`:101`). The assert is now `field_filter.slots.get("source", &"") == field.id`, the wiring `GSTStackOps.initialize_inputs_from_immediate_below` (`gst_stack_ops.gd:138`) gives `filter/pixelate` over `generative/hash`.
+- Fresh isolated copies under `gst-field-taps/p13c/`, `--import` once per engine, `ui_actions` selector, `--rendering-method gl_compatibility`, no `SCRIPT ERROR`, `Parse Error`, `Invalid access` or `Nonexistent function` line in either output:
+
+```
+4.6.2: SMOKE SUMMARY pass=20 fail=0
+4.4:   SMOKE SUMMARY pass=20 fail=0
+```
+
+- `4.4` unit wrapper in the real repo after the migration: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
+
+Frame-time checks: `docs/dev/RUNTIME_VERIFICATION_QUEUE.md` holds check `5` (clouds recipe, GoShade preview and exported scene) and check `6` (product-16 fixture); both preview halves are pending the owner run.

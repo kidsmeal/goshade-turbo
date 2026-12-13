@@ -372,7 +372,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 9: Add color/ramp_texture, ramp presets and texture defaults
 
-**Status:** ready to commit
+**Status:** committed (2026-12-11, `f5c186a`)
 
 **Amendment (owner decision 2026-12-10):** `clouds_day` colors are sampled from the final palette tile of the reference image by yolwoocle: `#50cfef`, `#50bfdf`, `#9fefef`, `#dfffef`. Phase 12 adds yolwoocle to README Attribution. `tests/test_combinations.gd` joins the file list (`EXPECTED_COLOR_ENTRY_IDS`).
 
@@ -415,7 +415,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 10: Add filter/slope_light
 
-**Status:** ready to commit
+**Status:** committed (2026-12-11, `240e9a6`)
 
 **Amendment (owner decisions 2026-12-11):** `tests/test_combinations.gd`, `tests/test_codegen_color.gd` and `tests/test_filter_input_refusal.gd` join the file list: the filter roster grows from `5` to `6` and `slope_light` is the first `kind_out: 0` filter, so filter test layers take their kind from the manifest. `source_math` says "standard construction" in place of the own-construction clause.
 
@@ -449,7 +449,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 11: Add the clouds recipe and the cap fixture
 
-**Status:** ready to commit (owner approved the `clouds` look 2026-12-11)
+**Status:** committed (2026-12-11, `3f51330`)
 
 **Amendment (owner decision 2026-12-11):** `tests/test_randomize_range.gd` joins the file list: an entry whose params are all texture params gets no randomize entry (condition `params.all(GSTManifestEntry.is_texture_param)`), since `GSTRandomize` skips texture params.
 
@@ -489,7 +489,7 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 12: Update user docs and canon
 
-**Status:** ready to commit
+**Status:** committed (2026-12-11, `b0ba0c9`)
 
 **Amendment (owner decision 2026-12-11):** five files join the file list. `docs/TESTING.md` and `docs/canon/testing.md` (audit doc flags, phase 1). `docs/canon/conventions.md` (audit doc flag, phase 9). `addons/goshade_turbo/ui/gst_material_sync.gd` (comment only, audit item, phase 9; behavior unchanged, consistent with the Cross-cutting line that `GSTMaterialSync` does not change). `docs/dev/CURRENTNESS_AUDIT.md` (ticks).
 
@@ -523,7 +523,9 @@ GPU: `run_render_checks.gd` on `4.4` Compatibility and Forward+ passes for `tap_
 
 ## Phase 13: Verify across supported versions
 
-**Status:** pending
+**Status:** committed (2026-12-12)
+
+**Amendment (owner decision 2026-12-11):** `tests/gst_editor_ui_actions_smoke.gd` joins the file list. Its `illegal_filter_default` and `refusal_atomic` checks asserted the source-only filter rule replaced in phases `4` and `7`; they migrate to the field-taps rule (test-only). `unknown_slot_atomic` failed only through `refusal_atomic` and is unchanged.
 
 **Goal:** Run the full unit, render, motion and editor smoke matrix on `4.4`, `4.6.2` and `4.7`.
 

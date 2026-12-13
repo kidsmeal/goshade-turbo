@@ -74,8 +74,8 @@ func run(plugin: EditorPlugin) -> void:
 	var output_before_refusal: StringName = stack.output_color
 	var next_id_before_refusal: int = stack.next_id
 	var history_before_refusal: int = history.get_history_count()
-	var refusal: Dictionary = undo.add_layer_below_and_wire(filter.id, "color/fill", "source")
-	_check("refusal_atomic", not refusal["ok"] and stack.layers == layers_before_refusal and stack.output_color == output_before_refusal and stack.next_id == next_id_before_refusal and history.get_history_count() == history_before_refusal, "ok=%s layers_same=%s output='%s' next_id=%d history=%d" % [refusal["ok"], stack.layers == layers_before_refusal, String(stack.output_color), stack.next_id, history.get_history_count()])
+	var refusal: Dictionary = undo.add_layer_below_and_wire(filter.id, "filter/dither", "source")
+	_check("refusal_atomic", not refusal["ok"] and refusal["reason"] == "pixelate (l%s) cannot read texture (l%s): texture sources cannot be sampled at offsets" % [String(filter.id), String(texture.id)] and stack.layers == layers_before_refusal and stack.output_color == output_before_refusal and stack.next_id == next_id_before_refusal and history.get_history_count() == history_before_refusal, "ok=%s reason='%s' layers_same=%s output='%s' next_id=%d history=%d" % [refusal["ok"], refusal["reason"], stack.layers == layers_before_refusal, String(stack.output_color), stack.next_id, history.get_history_count()])
 
 	var unknown_refusal: Dictionary = undo.add_layer_below_and_wire(mix.id, "color/fill", "missing")
 	_check("unknown_slot_atomic", not unknown_refusal["ok"] and stack.layers == layers_before_refusal and stack.output_color == output_before_refusal and stack.next_id == next_id_before_refusal and history.get_history_count() == history_before_refusal, "ok=%s reason='%s' next_id=%d history=%d" % [unknown_refusal["ok"], unknown_refusal["reason"], stack.next_id, history.get_history_count()])
@@ -93,12 +93,12 @@ func run(plugin: EditorPlugin) -> void:
 	_check("color_warp_candidate", color_warp_candidate, "warp chooser rows=%s include color layer='%s' with luminance conversion=%s" % [panel.get_picker().get_visible_entry_ids(), String(mix.id), color_warp_candidate])
 	panel._close_picker()
 	await plugin.get_tree().process_frame
-	var illegal_filter: GSTLayer = stack_list.add_layer_by_entry_id("filter/pixelate")
+	var field_filter: GSTLayer = stack_list.add_layer_by_entry_id("filter/pixelate")
 	await plugin.get_tree().process_frame
-	_check("illegal_filter_default", field != null and illegal_filter != null and not illegal_filter.slots.has("source") and stack.output_color == illegal_filter.id, "source_present=%s output='%s'" % [illegal_filter.slots.has("source"), String(stack.output_color)])
+	_check("field_filter_default", field != null and field_filter != null and field_filter.slots.get("source", &"") == field.id and stack.output_color == field_filter.id, "source='%s' field='%s' output='%s'" % [String(field_filter.slots.get("source", &"")) if field_filter != null else "null", String(field.id), String(stack.output_color)])
 	history.undo()
 	await plugin.get_tree().process_frame
-	_check("illegal_filter_undo", GSTStackOps.find_layer(stack, illegal_filter.id) == null and stack.output_color == field.id, "filter_gone=%s output='%s'" % [GSTStackOps.find_layer(stack, illegal_filter.id) == null, String(stack.output_color)])
+	_check("field_filter_undo", GSTStackOps.find_layer(stack, field_filter.id) == null and stack.output_color == field.id, "filter_gone=%s output='%s'" % [GSTStackOps.find_layer(stack, field_filter.id) == null, String(stack.output_color)])
 
 	var warp_result: Dictionary = undo.assign_warp(field.id, "x", mix.id)
 	for i: int in range(3):
