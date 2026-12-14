@@ -136,13 +136,17 @@ func is_dirty() -> bool:
 
 ## Deterministic content fingerprint: every field of the on-disk schema
 ## (coord_space, next_id, output_color, output_alpha, each layer's
-## id/entry/kind_out/slots/params/coord), keys sorted. Excludes paths, layout,
-## selection, history position, and session metadata. Never uses
-## ResourceSaver's text: it assigns each sub_resource id a fresh random suffix
-## on every save. Includes next_id (ids are never reused, so undoing an add
-## can leave a different next_id with identical layers) and raw params-key
-## presence (absent keys read as absent, matching gst_undo.gd
-## commit_property_change).
+## id/entry/kind_out/slots/params/coord/label/enabled/param_links), keys
+## sorted. Excludes paths, layout, selection, history position, and session
+## metadata. Never uses ResourceSaver's text: it assigns each sub_resource id
+## a fresh random suffix on every save. Includes next_id (ids are never
+## reused, so undoing an add can leave a different next_id with identical
+## layers) and raw params-key presence (absent keys read as absent, matching
+## gst_undo.gd commit_property_change).
+##
+## tests/test_document_fingerprint.gd reads the stored fields of GSTStack,
+## GSTLayer and GSTCoordBlock from their property lists and fails for any
+## field whose change leaves this string unchanged.
 static func compute_fingerprint(stack: GSTStack) -> String:
 	if stack == null:
 		return ""
@@ -157,6 +161,9 @@ static func compute_fingerprint(stack: GSTStack) -> String:
 		parts.append("kind_out=%d" % int(layer.kind_out))
 		parts.append("slots=%s" % _sorted_pairs(layer.slots))
 		parts.append("params=%s" % _sorted_pairs(layer.params))
+		parts.append("label=%s" % layer.label.c_escape())
+		parts.append("enabled=%s" % str(layer.enabled))
+		parts.append("param_links=%s" % _sorted_links(layer.param_links))
 		if layer.coord != null:
 			var coord: GSTCoordBlock = layer.coord
 			parts.append("coord=%s|%s|%s|%s|%s|%s|%s" % [var_to_str(coord.scale), var_to_str(coord.offset), var_to_str(coord.rotation), var_to_str(coord.scroll), String(coord.warp_x), String(coord.warp_y), var_to_str(coord.warp_strength)])
@@ -169,4 +176,22 @@ static func _sorted_pairs(values: Dictionary) -> String:
 	var pairs: PackedStringArray = PackedStringArray()
 	for key: Variant in keys:
 		pairs.append("%s:%s" % [str(key), var_to_str(values[key])])
+	return "|".join(pairs)
+
+
+## GSTLayer.param_links as "<param>:<target>,<amount>" pairs, params sorted.
+## target and amount are read by key, so the key order inside a link does not
+## matter, and target goes through str(), so a String and a StringName target
+## (GSTStackIO._normalize_stringnames) produce the same text.
+static func _sorted_links(links: Dictionary) -> String:
+	var keys: Array = links.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+	var pairs: PackedStringArray = PackedStringArray()
+	for key: Variant in keys:
+		var link: Variant = links[key]
+		if not (link is Dictionary):
+			pairs.append("%s:%s" % [str(key), var_to_str(link)])
+			continue
+		var link_data: Dictionary = link
+		pairs.append("%s:%s,%s" % [str(key), str(link_data.get("target", "")), var_to_str(float(link_data.get("amount", 1.0)))])
 	return "|".join(pairs)
