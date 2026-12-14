@@ -4,6 +4,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-13
+- include label, enabled, param_links in document fingerprint `043248d`
+
 ### 2026-12-12
 - migrate ui_actions smoke asserts to the field-taps rule
 
