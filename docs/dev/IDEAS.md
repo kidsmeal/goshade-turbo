@@ -10,6 +10,21 @@ Legend: `[ ]` new, `[~]` promoted (to ROADMAP.md, or to the quick-fixes batch), 
 
 ## Inbox
 
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) header parsers for third-party GLSL libraries, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) Godot 4.7 inline preview integration, S (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) preview pause toggle plus per-layer thumbnails in the stack list, S (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) picker display names and thumbnails, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) shader stage exposure: render_mode, light(), vertex effects, instance uniforms, L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) particle process shader stack type, L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) spatial, sky and fog shader types alongside canvas_item, L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) per-slider bake to constant on export, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) viewport preview preset: bundled GPUParticles2D in a SubViewport, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) live scene node preview preset, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) SDF shape toolkit: ops beyond the four shipped combine ops, M (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) vec2 layer kind: coord fields driven by layers, L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) structural randomize: random layers and wiring, gated on rendered checks, L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) custom layer: GLSL code box layer type with up to 3 typed inputs, moved out of v0.2 (V0_2_DESIGN decisions 31, 32), L (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
+- [ ] 2026-12-13 21:15 (while: (none) - v0.2 and field taps shipped) Godot Asset Library publish: asset prep done (256px icon edc4a60, store preview 384438d), submission unverified (Studio KM export, open questions at fd253c6:docs/dev/STUDIO_KM_EXPORT.md)
 - [ ] 2026-12-11 08:40 (while: Field taps) duplicate with dependencies: copy a layer and its closure in one action, with ids remapped and references rewired
 - [ ] 2026-09-14 22:06 (while: Multiple shader tabs) mouse: coord center follows the mouse via a uniform written by a script on the exported node. Kicked back from the quick-fix batch 2026-09-14: needs a coord-block/codegen contract change plus a new runtime script plus a decision on where that script ships (library, sandbox, or docs snippet); more than two files and a design call
 - [~] 2026-09-10 08:07 (while: Paused: multiple shader tabs) mouse: coord center follows the mouse via a uniform written by a script on the exported node
