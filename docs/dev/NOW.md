@@ -11,17 +11,17 @@ This file is generated (design section 4): the facts below (Mode, Position, from
 Mode: (none - idle)
 Position: idle - pick a mode with /claudhd:start or /claudhd:design
 from: (unplanned work)
-Counts: queue 0 · quick fixes 0 · ideas untriaged 6
+Counts: queue 0 · quick fixes 0 · ideas untriaged 21
 
 Last touched: 2026-12-13
 
 ## Active thread (only one)
 
-**field taps: neighbor-sampling filters on generated layers**
+**(none) - v0.2 and field taps shipped**
 
 Next physical action:
 
-- [ ] /claudhd:build phase 1: compile probes A and B
+- [ ] /claudhd:roadmap <intent> to commit the next item, then /claudhd:start <id>
 
 Rule: when you finish a step, check it off and write the next single tiny step. Do not start another thread until this one ships or you consciously commit the next one to the roadmap (`/claudhd:roadmap <intent>`) and activate it in its turn (`/claudhd:start <id>`).
 

@@ -85,14 +85,16 @@ Layer (Resource)
 
 ## Release checklist (v0.2)
 
-- [ ] Schema 1 headers and `.tres` files from v0.1 reopen with every new field at its default.
-- [ ] Headless codegen tests: bypass per kind, linked float and int, amount 0 emits the same body as unlinked, texture uniform, `source/image` under every filter, custom layer with 0 to 3 inputs, custom function name uniqueness.
-- [ ] Combination test: every field entry linked into every linkable param of every entry compiles.
-- [ ] Rendered checks on the new reference stacks pass the existing `GSTRenderAssert`.
-- [ ] Headless test: dependency marks for slot, warp and param link edges in both directions, suffix names, direct edges only.
-- [ ] Undo covers duplicate, rename, bypass, link, unlink, custom edit, save as library entry.
-- [ ] Every v0.1 recipe still passes the rendered and motion checks.
-- [ ] Runs on 4.4, 4.6, 4.7.
+Closed 2026-12-13. Shipped as v0.2.0 (2026-12-08), patch releases v0.2.1 and v0.2.2 (2026-12-09). Custom-layer items (decisions 31, 32) moved to their own round on 2026-09-29 and are out of this checklist. Evidence per item: `docs/dev/EDITOR_SMOKE.md` "v0.2.0 release rerun (2026-12-08)" and the test names below.
+
+- [x] Schema 1 headers and `.tres` files from v0.1 reopen with every new field at its default. `tests/test_overwrite_check.gd` reopens the v0.1.4 export `sandbox/logo/logo.gdshader`; manual reopen by the owner on 4.4, 2026-12-08.
+- [x] Headless codegen tests: bypass per kind, linked float and int, amount 0 emits the same body as unlinked, texture uniform, `source/image` under every filter. `tests/test_codegen_color.gd`, `tests/test_codegen_fieldop.gd`, `tests/test_combinations.gd`. Custom layer items moved out.
+- [x] Combination test: every field entry linked into every linkable param of every entry compiles. `test_every_field_entry_links_into_every_linkable_param_and_compiles`.
+- [x] Rendered checks on the new reference stacks pass the existing `GSTRenderAssert`. `run_render_checks: PASS, 86` on opengl3 and forward_plus, 2026-12-12.
+- [x] Headless test: dependency marks for slot, warp and param link edges in both directions, suffix names, direct edges only. `test_edges_of_lists_slot_warp_and_link_edges_with_names`.
+- [x] Undo covers duplicate, rename, bypass, link, unlink. `ui_layer_ops` and `ui_param_links` smokes on 4.6.2; manual pass by the owner on 4.4, 2026-12-08. Custom edit and save as library entry moved out.
+- [x] Every v0.1 recipe still passes the rendered and motion checks. `RECIPE_MOTION SUMMARY PASS` on 4.4, 4.6.2, 4.7, 2026-12-12.
+- [x] Runs on 4.4, 4.6, 4.7. Unit `30/328/0` on all three, 2026-12-12. Known: 4 `ui_layer_ops` rename smokes fail on 4.4 only (test-environment focus, manual rename works).
 
 ## Out of v0.2 (named so they are not relitigated here)
 

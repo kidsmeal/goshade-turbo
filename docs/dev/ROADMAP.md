@@ -10,14 +10,12 @@ Every item in Next/Later/Shipped/Non-goals carries a stable, generated `r-MMDD-N
 
 The intent the active thread is currently serving (usually one, sometimes none). NOW.md holds the actual step-by-step; this is just the roadmap's pointer at what is live - it echoes whichever item below is active (same id, no id of its own), or says nothing is in flight.
 
-- GoShade Turbo v0.2 (design mode, grilling `docs/dev/V0_2_DESIGN.md`) `r-0916-1`
+- nothing in flight: v0.2 and field taps shipped; next intent not chosen
 
 ## Next
 
 Committed and ordered, on-deck after Now. Each is a real intent you mean to build, not a someday-maybe. Carry a one-line "done" so it is ready to activate when its turn comes, not re-litigated.
 
-- [x] Fix the 20 pre-existing `tests/run_codegen_tests.gd` unit failures (`generative/clock` shader compile error plus library-index counts); overruled out of shader tabs phase 8 review round 1 as plan-external baseline - done: `GST tests: 21 file(s), 145 test method(s), 0 failure(s)` on 4.4, 4.6.2, 4.7 (2026-09-15); `run_render_checks: PASS, 81 stack(s) checked` on 4.4 Compatibility; see `docs/dev/EDITOR_SMOKE.md` "Unit failures fixed 2026-09-15" `r-0914-1`
-- [ ] GoShade Turbo v0.2 - one schema bump carrying layer ops (duplicate, rename, bypass), texture param plus `source/image`, param links (base plus amount, decisions 29 and 30), user recipes folder (`custom` layer moved to its own round 2026-09-29) - done: `docs/dev/V0_2_DESIGN.md` release checklist all ticked `r-0916-1`
 
 ## Later
 
@@ -27,7 +25,10 @@ Committed but not soon. Things you know you will do, just not next. Promote to N
 
 Delivered, newest first. Move an intent here when its work lands, with a one-line note of what shipped.
 
+- Field taps: neighbor-sampling filters read generated layers (`docs/dev/FIELD_TAPS_reviewed.md`), 13 phases `1413200`..`e609ad8`, 2026-12-12; unreleased, ships in the next release `r-1213-1`
+- GoShade Turbo v0.2 - one schema bump carrying layer ops (duplicate, rename, bypass), texture param plus `source/image`, param links (base plus amount, decisions 29 and 30), user recipes folder (`custom` layer moved to its own round 2026-09-29) - done: `docs/dev/V0_2_DESIGN.md` release checklist all ticked - shipped: decisions 23-30 and 33-35 on 2026-10-11, released v0.2.0 2026-12-08, v0.2.2 2026-12-09 `r-0916-1`
 - GoShade Turbo v0.1 - release checklist in `docs/dev/DESIGN.md` all ticked 2026-09-20; tag v0.1.0 at 85c2762 (draft, never published); first published release v0.1.1 at 3dc4f29 with goshade_turbo-0.1.1.zip, 2026-09-24 `r-0907-1`
+- Fix the 20 pre-existing `tests/run_codegen_tests.gd` unit failures (`generative/clock` shader compile error plus library-index counts); overruled out of shader tabs phase 8 review round 1 as plan-external baseline - done: `GST tests: 21 file(s), 145 test method(s), 0 failure(s)` on 4.4, 4.6.2, 4.7 (2026-09-15); `run_render_checks: PASS, 81 stack(s) checked` on 4.4 Compatibility; see `docs/dev/EDITOR_SMOKE.md` "Unit failures fixed 2026-09-15" `r-0914-1`
 
 ## Non-goals (decided, not "later")
 
