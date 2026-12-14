@@ -45,6 +45,16 @@ three coord spaces):
 godot --path . --rendering-driver opengl3 -s res://tests/run_tap_probe_render.gd
 ```
 
+Export render harness (GPU runner). Renders every recipe and sandbox stack,
+plus the fixed cases `fixed:modulate`, `fixed:non_square` and `fixed:atlas`,
+as an export on a plain `Sprite2D` and compares it to the `GSTPreview` render
+(tolerance `0.02` per channel). Prints one `EXPORT_RENDER <case>
+PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure:
+
+```bash
+godot --path . --rendering-driver opengl3 -s res://tests/run_export_render_checks.gd
+```
+
 `godot` is whatever resolves to a Godot 4.4+ binary on your system.
 
 Render and motion checks on the Mobile and Forward+ renderers (Vulkan):
@@ -56,6 +66,20 @@ godot --path . --rendering-method mobile -s res://tests/run_render_checks.gd
 ```bash
 godot --path . --rendering-method forward_plus -s res://tests/run_render_checks.gd
 ```
+
+The export render harness takes the same renderer flags:
+
+```bash
+godot --path . --rendering-method mobile -s res://tests/run_export_render_checks.gd
+```
+
+```bash
+godot --path . --rendering-method forward_plus -s res://tests/run_export_render_checks.gd
+```
+
+`tests/capture_pre_v0_3_exports.gd` wrote the three files in
+`tests/fixtures/pre_v0_3_exports/` (exports as of tag `v0.2.3`). Do not
+re-run it after a v0.3 codegen change.
 
 ## Device check (Android)
 

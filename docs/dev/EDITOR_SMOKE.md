@@ -5405,3 +5405,21 @@ SMOKE SUMMARY pass=17 fail=3
 - `4.4` unit wrapper in the real repo after the migration: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
 
 Frame-time checks: `docs/dev/RUNTIME_VERIFICATION_QUEUE.md` holds check `5` (clouds recipe, GoShade preview and exported scene) and check `6` (product-16 fixture); both preview halves are pending the owner run.
+
+### v0.3 phase 1: export render harness (2026-12-14)
+
+HEAD `c9673c4` (tag `v0.2.3` on `f9ac72d`, G1 cleared) plus uncommitted `docs/dev/NOW.md`, `docs/dev/SHIPPED.md`. Local Windows 11, NVIDIA GeForce RTX 5070 Ti Laptop GPU. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Unit on `4.4` (`4c311cbee`), harness on `4.7` (`5b4e0cb0f`). Real repo root.
+
+- Unit baseline before any file: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
+- Unit after phase 1 files: `GST tests: 30 file(s), 328 test method(s), 0 failure(s)`, `golden fixtures checked: 79`. Exit `0`, no `ERROR:`, `SCRIPT ERROR` or `Parse error` line.
+- `tests/capture_pre_v0_3_exports.gd` on `4.4` headless: `CAPTURE written=3 failures=0`. Header schemas: `recipes__clouds.txt` `3`, `recipes__outline.txt` `2`, `stacks__ref_source_texture.txt` `2`.
+- Harness `-s res://tests/run_export_render_checks.gd`, flags below, exit `1` on each:
+
+| Renderer | Flag | Summary | FAIL lines | Max delta, passing cases | `fixed:modulate` max delta |
+|---|---|---|---|---|---|
+| Compatibility | `--rendering-driver opengl3` | `run_export_render_checks: FAIL, 89 case(s)` | `1` | `0.0000` | `0.9176`, `16143 pixel(s) over tolerance 0.020` |
+| Mobile | `--rendering-method mobile` | `run_export_render_checks: FAIL, 89 case(s)` | `1` | `0.0000` | `0.9176`, `16143 pixel(s) over tolerance 0.020` |
+| Forward+ | `--rendering-method forward_plus` | `run_export_render_checks: FAIL, 89 case(s)` | `1` | `0.0000` | `0.9176`, `16143 pixel(s) over tolerance 0.020` |
+
+- Cases: `86` stacks (every `.tres` in `addons/goshade_turbo/recipes/` and `sandbox/stacks/`) plus `fixed:modulate`, `fixed:non_square`, `fixed:atlas`. The only `FAIL` line on each renderer is `fixed:modulate`. `fixed:non_square` and `fixed:atlas` read `PASS max_delta=0.0000`. Condition C2 not triggered.
+- No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any harness output. `git status` after the `4.7` runs shows no `project.godot` or `addons/goshade_turbo/library/` churn.

@@ -113,7 +113,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 1: Export render harness
 
-**Status:** pending
+**Status:** committed (2026-12-14)
 
 **Goal:** Render every export on a plain node with no `GSTPreview` and compare it to the preview render, red on the modulate case.
 

@@ -52,6 +52,7 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/dev/SHADER_TABS_reviewed.md:25 (decision 10 rewritten 2026-09-15): decision 10 lists "dirty shader documents" and says shutdown cannot be vetoed; code lists `needs_shutdown_attention()` documents and the engine re-gates the quit (phase 7, Multiple shader tabs)
 - [x] docs/TESTING.md: does not list the GPU probe runner `tests/run_tap_probe_render.gd`; open whether a phase-1 probe runner belongs in user docs (phase 1, Field taps) Cleared by phase 12.
 - [x] docs/canon/testing.md: "Rendered checks" does not list `tests/run_tap_probe_render.gd`; same call as docs/TESTING.md (phase 1, Field taps) Cleared by phase 12.
+- [ ] docs/canon/testing.md:19-23: GPU runner list lacks `tests/run_export_render_checks.gd`; phase 12 line item covers it (phase 1, v0.3)
 
 ## Deferred review notes
 
@@ -78,6 +79,8 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [x] README.md Attribution: credit yolwoocle for the `clouds` recipe layer structure; the sampled `clouds_day` colors were replaced 2026-12-11 (phase 9, Field taps) Cleared by phase 12.
 - [x] addons/goshade_turbo/ui/gst_material_sync.gd:136-138: comment says a texture param carries no default key; `color/ramp_texture` has one. Behavior correct (early return before the default lookup). Edited together with the `docs/canon/library.md` texture `default` entry (phase 9, Field taps) Cleared by phase 12.
 - [x] docs/canon/conventions.md:14: addon layout list has no `ramps/` (phase 9, Field taps) Cleared by phase 12.
+- [ ] tests/run_export_render_checks.gd:221-229: `_tinted` modulate expectation checked only against a render that ignores modulate; phase 4 exit `fixed:modulate` passes clears it; a `1/255`..`0.02` edge miss there points at `_tinted` first (phase 1, v0.3)
+- [ ] docs/canon/testing.md:19-23: new GPU runner missing from canon; phase 12 line item (phase 1, v0.3)
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
 
