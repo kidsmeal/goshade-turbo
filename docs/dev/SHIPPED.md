@@ -5,6 +5,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-13
+- docs/dev: add the v0.3 design draft `4b7b154`
+- docs/dev: move Studio KM export ideas into IDEAS.md `d2d3a17`
+- docs/dev: mark v0.2 and field taps shipped `3e2159b`
 - add 1080px dark and light social profile images `fd253c6`
 - include label, enabled, param_links in document fingerprint `043248d`
 
