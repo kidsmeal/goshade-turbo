@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="GSTStack" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_layer.gd" id="1_layer"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_coord_block.gd" id="2_coord"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_stack.gd" id="3_stack"]
+
+[sub_resource type="Resource" id="Resource_tex"]
+script = ExtResource("1_layer")
+id = &"0"
+entry = "source/texture"
+kind_out = 1
+label = "Card"
+
+[sub_resource type="Resource" id="Resource_c1"]
+script = ExtResource("2_coord")
+scale = Vector2(3, 3)
+rotation = -0.6
+
+[sub_resource type="Resource" id="Resource_bands"]
+script = ExtResource("1_layer")
+id = &"1"
+entry = "generative/stripes"
+coord = SubResource("Resource_c1")
+label = "Rainbow bands"
+
+[sub_resource type="Resource" id="Resource_pal"]
+script = ExtResource("1_layer")
+id = &"2"
+entry = "color/palette"
+kind_out = 1
+slots = {
+"t": &"1"
+}
+label = "Rainbow"
+
+[sub_resource type="Resource" id="Resource_c3"]
+script = ExtResource("2_coord")
+scale = Vector2(0.8, 0.8)
+rotation = -0.6
+
+[sub_resource type="Resource" id="Resource_glare"]
+script = ExtResource("1_layer")
+id = &"3"
+entry = "generative/stripes"
+coord = SubResource("Resource_c3")
+label = "Glare"
+
+[sub_resource type="Resource" id="Resource_band"]
+script = ExtResource("1_layer")
+id = &"4"
+entry = "fieldops/smoothstep"
+slots = {
+"x": &"3"
+}
+params = {
+"edge0": 0.7,
+"edge1": 1.0
+}
+label = "Glare band"
+
+[sub_resource type="Resource" id="Resource_screen"]
+script = ExtResource("1_layer")
+id = &"5"
+entry = "color/screen"
+kind_out = 1
+slots = {
+"a": &"0",
+"b": &"2"
+}
+params = {
+"t": 0.485
+}
+param_links = {
+"t": {
+"amount": 0.73,
+"target": &"4"
+}
+}
+label = "Foil"
+
+[resource]
+script = ExtResource("3_stack")
+layers = Array[ExtResource("1_layer")]([SubResource("Resource_tex"), SubResource("Resource_bands"), SubResource("Resource_pal"), SubResource("Resource_glare"), SubResource("Resource_band"), SubResource("Resource_screen")])
+output_color = &"5"
+output_alpha = &"texture"
+next_id = 6

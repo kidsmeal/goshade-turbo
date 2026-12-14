@@ -24,3 +24,14 @@ sandbox/mobile/shaders/
 sandbox/mobile/shader_list.gd
 sandbox/mobile/shader_list.gd.uid
 export_presets.cfg
+
+# Holo card video sprites: built by sandbox/video/holo_card/make_card.py from
+# finalbossblues Time Elements heroes, which may not be redistributed
+sandbox/video/holo_card/card.png
+sandbox/video/holo_card/card.png.import
+sandbox/video/holo_card/card_left.png
+sandbox/video/holo_card/card_left.png.import
+sandbox/video/holo_card/card_right.png
+sandbox/video/holo_card/card_right.png.import
+sandbox/video/holo_card/card_x5.png
+sandbox/video/holo_card/card_x5.png.import

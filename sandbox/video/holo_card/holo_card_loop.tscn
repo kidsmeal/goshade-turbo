@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sandbox/video/holo_card/holo_card_loop.gd" id="1_loop"]
+[ext_resource type="Shader" path="res://sandbox/video/holo_card/holo_card.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" path="res://sandbox/video/holo_card/card.png" id="3_card"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_holo"]
+shader = ExtResource("2_shader")
+
+[sub_resource type="Environment" id="Environment_bg"]
+background_mode = 1
+background_color = Color(0.07, 0.06, 0.11, 1)
+
+[node name="HoloCardLoop" type="Node3D"]
+script = ExtResource("1_loop")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_bg")
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.2)
+fov = 40.0
+
+[node name="CardViewport" type="SubViewport" parent="."]
+transparent_bg = true
+size = Vector2i(600, 840)
+render_target_update_mode = 4
+
+[node name="Card" type="Sprite2D" parent="CardViewport"]
+texture_filter = 1
+material = SubResource("ShaderMaterial_holo")
+position = Vector2(300, 420)
+scale = Vector2(10, 10)
+texture = ExtResource("3_card")
+
+[node name="Card3D" type="Sprite3D" parent="."]
+pixel_size = 0.00155
+shaded = false
+alpha_cut = 0
+texture_filter = 1
