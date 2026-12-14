@@ -4,6 +4,10 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-14
+- v0.2.3
+- docs/dev: add v0.3 to the roadmap `cec063d`
+
 ### 2026-12-13
 - docs/dev: add the v0.3 design draft `4b7b154`
 - docs/dev: move Studio KM export ideas into IDEAS.md `d2d3a17`

@@ -16,11 +16,14 @@ The intent the active thread is currently serving (usually one, sometimes none).
 
 Committed and ordered, on-deck after Now. Each is a real intent you mean to build, not a someday-maybe. Carry a one-line "done" so it is ready to activate when its turn comes, not re-litigated.
 
+- [ ] Release v0.2.3 with field taps, before any v0.3 code - done: v0.2.3 tag and zip published on GitHub `r-1214-2`
 - [ ] GoShade Turbo v0.3 - export matches preview on a real node, material export plus Apply, display names and thumbnails, exposed param names, source coord blocks, game-effect recipes - done: `docs/dev/V0_3_DESIGN.md` release checklist all ticked `r-1214-1`
 
 ## Later
 
 Committed but not soon. Things you know you will do, just not next. Promote to Next when they get close.
+
+- [ ] Layer groups and duplicate with dependencies (out of v0.3, grill 2026-12-14) - done: needs its own design pass against decision 34 `r-1214-3`
 
 ## Shipped
 
