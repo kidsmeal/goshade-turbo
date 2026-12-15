@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-14
+- add export render harness for v0.3 decision 40 `fc9d82a`
 - docs/dev: add the grilled v0.3 design, review and plan `c9673c4`
 - v0.2.3
 - docs/dev: add v0.3 to the roadmap `cec063d`

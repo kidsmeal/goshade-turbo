@@ -544,3 +544,16 @@ func test_edges_of_lists_slot_warp_and_link_edges_with_names() -> void:
 	assert_eq(edges[2], {"kind": "warp_y", "name": "warp_y", "target": a.id}, "warp_y edge")
 	assert_eq(edges[3], {"kind": "link", "name": "gain", "target": b.id}, "link edge carries the param name")
 	assert_eq(GSTStackOps._references_of(c), [a.id, b.id, a.id, b.id] as Array[StringName], "_references_of projects the edge targets")
+
+
+func test_duplicate_copies_unit_and_drops_exposed() -> void:
+	var stack: GSTStack = GSTStack.new()
+	var original: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	original.unit = &"texel"
+	original.exposed = {"gain": "base_gain"}
+	var copy: GSTLayer = GSTStackOps.duplicate_layer(stack, original.id)
+	assert_eq(copy.unit, &"texel", "the copy keeps unit: its param values are in that unit")
+	assert_true(copy.exposed.is_empty(), "the copy drops exposed entries")
+	assert_eq(original.exposed, {"gain": "base_gain"}, "the original keeps its exposed entries")
+	copy.exposed["gain"] = "x"
+	assert_eq(original.exposed["gain"], "base_gain", "exposed is a separate dictionary")

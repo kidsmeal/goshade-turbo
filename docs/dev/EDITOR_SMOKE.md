@@ -5423,3 +5423,20 @@ HEAD `c9673c4` (tag `v0.2.3` on `f9ac72d`, G1 cleared) plus uncommitted `docs/de
 
 - Cases: `86` stacks (every `.tres` in `addons/goshade_turbo/recipes/` and `sandbox/stacks/`) plus `fixed:modulate`, `fixed:non_square`, `fixed:atlas`. The only `FAIL` line on each renderer is `fixed:modulate`. `fixed:non_square` and `fixed:atlas` read `PASS max_delta=0.0000`. Condition C2 not triggered.
 - No `ERROR:`, `SCRIPT ERROR` or `Parse error` line in any harness output. `git status` after the `4.7` runs shows no `project.godot` or `addons/goshade_turbo/library/` churn.
+
+### v0.3 phase 2: schema 4 and model fields (2026-12-14)
+
+HEAD `fc9d82a` plus the uncommitted phase 2 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Real repo root, headless. Unit on `4.4` (`4c311cbee`) and `4.7` (`5b4e0cb0f`), run after the round 1 comment edits in `gst_layer.gd` and `gst_header.gd`.
+
+- Unit `4.4`: exit `0`, `GST tests: 31 file(s), 349 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS`. No `ERROR:`, `SCRIPT ERROR` or `Parse error` line.
+- Unit `4.7`: exit `0`, `GST tests: 31 file(s), 349 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS`. No `ERROR:`, `SCRIPT ERROR` or `Parse error` line.
+- Harness `-s res://tests/run_export_render_checks.gd` on `4.7`, `--rendering-driver opengl3`, exit `1`: `run_export_render_checks: FAIL, 89 case(s)`. The only `FAIL` line is `fixed:modulate` (`max_delta=0.9176`, `16143 pixel(s) over tolerance 0.020`), same as phase 1. The other 88 cases read `PASS`. No `SCRIPT ERROR` or `Parse error` line. `project.godot` `config/features` reads `"4.4"`; no `addons/goshade_turbo/library/` churn.
+- Plan `:526` check, v0.2.x loading a `.tres` with `unit` and `exposed`:
+  - Setup: `git worktree add --detach C:/Users/atk67/AppData/Local/Temp/gst-v023-compat v0.2.3` (`f9ac72d`), `--import` on `4.4`, worktree removed afterwards with `git worktree remove --force`.
+  - Input: a one-layer stack saved by this phase's `GSTStackIO.save` on `4.4` with `unit = &"texel"` and `exposed = {"amount": "my_amount"}`. The `.tres` carries `unit = &"texel"` and the `exposed` dictionary on the layer sub-resource.
+  - Load on `4.4` at `v0.2.3` with `ResourceLoader.load(..., CACHE_MODE_IGNORE)`: returns a non-null `GSTStack`, `layers.size() == 1`, `id=l0`, `entry=source/texture`. No `ERROR:`, `SCRIPT ERROR` or `Parse error` line printed by the load.
+  - The `v0.2.3` `GSTLayer` has no `unit` or `exposed` property (`"unit" in layer` is `false`, `"exposed" in layer` is `false`); the keys are ignored on load.
+  - Re-save with `ResourceSaver.save` at `v0.2.3`: exit `0`, the output has no `unit` or `exposed` line. Re-saving drops both keys.
+  - Finding: a v0.2.3 install opens the file silently and loses `unit` and `exposed` on re-save. Rollback note at plan `:527` holds.
+  - Engine note: `4.4` writes `label = ""`, `enabled = true` and `param_links = {}` into the `.tres` at default, so the omit-at-default rule holds for the header on every engine and for the `.tres` on `4.6.2` only.
+- `--import` on the worktree on `4.4` printed `ERROR: Condition "!tasks.has(p_task)" is true.` from `editor/progress_dialog.cpp` (engine headless import noise, outside the repo).

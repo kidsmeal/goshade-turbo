@@ -7,15 +7,20 @@ extends RefCounted
 ##
 ## Schema: {schema: int, coord_space: String, output_color: String,
 ## output_alpha: String, next_id: int, layers: [{id, entry, kind_out, slots,
-## params, coord, label?, enabled?, param_links?}]}. coord_space is "uv" |
+## params, coord, label?, enabled?, param_links?, unit?, exposed?}]}. coord_space is "uv" |
 ## "screen_uv" | "local". Vectors serialize as [x, y] / [x, y, z]; colors as
 ## [r, g, b, a]. A texture param serializes as its resource_path string, an
 ## unset one as null (decision 27). coord is null for an operator layer.
 ## label, enabled and param_links are written only when non-default, so a
 ## stack using none of them differs from its v0.1 header only in `schema`
-## (decision 23). `schema` is 3 when any filter's input slot targets a
-## non-source layer (a tap, field taps design section 7), else 2; the layer
-## keys are identical in both.
+## (decision 23). `schema` is 4 when any layer uses a v0.3 model field (V0_3
+## decision 36): `unit == "texel"`, a non-empty `exposed`, or a non-null coord
+## block on `source/texture` or `source/screen`. Otherwise it is 3 when any
+## filter's input slot targets a non-source layer (a tap, field taps design
+## section 7), else 2.
+## unit is "uv" | "texel", written only when "texel". exposed serializes as
+## {"<param>": "<uniform name>"}, written only when non-empty. Both are read
+## only for `schema >= 4`; an unknown unit value refuses the header.
 ## param_links serializes as {"<param>": {"target": "<layer id>", "amount":
 ## <float>}}. JSON.stringify with an empty indent never inserts a newline, so
 ## the header is always exactly one line.
@@ -25,13 +30,21 @@ extends RefCounted
 
 const HEADER_PREFIX: String = "// stack: "
 ## The highest schema serialize() writes. 2 added label, enabled and
-## param_links (decision 23); 3 marks a stack with a tapping filter.
-const SCHEMA_VERSION: int = 3
-## Written when no filter taps a non-source layer.
+## param_links (decision 23); 3 marks a stack with a tapping filter; 4 marks a
+## stack using a v0.3 model field (`unit`, `exposed`, a source coord block).
+const SCHEMA_VERSION: int = 4
+## Written when a filter taps a non-source layer and no v0.3 field is used.
+const TAPPED_SCHEMA_VERSION: int = 3
+## Written when no filter taps a non-source layer and no v0.3 field is used.
 const UNTAPPED_SCHEMA_VERSION: int = 2
 ## Every schema parse() opens. Schema 1 opens with label, enabled and
-## param_links at their defaults (decision 23).
-const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3]
+## param_links at their defaults (decision 23); schemas 1 to 3 open with `unit`
+## and `exposed` at their defaults.
+const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3, 4]
+## The `unit` values a schema 4 header may carry.
+const UNITS: Array[StringName] = [&"uv", &"texel"]
+## Entries whose coord block is a v0.3 model field (V0_3 decision 44).
+const COORD_SOURCE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
 
 
 ## The full header line: "// stack: " plus the one-line JSON for `stack`.
@@ -40,11 +53,12 @@ static func header_line(stack: GSTStack, library: GSTLibrary = null) -> String:
 	return "%s%s" % [HEADER_PREFIX, serialize(stack, library)]
 
 
-## The one-line JSON body only (no "// stack: " prefix). Schema 3 when a
-## filter's input slot targets a non-source layer, else 2.
+## The one-line JSON body only (no "// stack: " prefix). Schema 4 when a v0.3
+## model field is used, else 3 when a filter's input slot targets a non-source
+## layer, else 2.
 static func serialize(stack: GSTStack, library: GSTLibrary = null) -> String:
 	var data: Dictionary = {
-		"schema": SCHEMA_VERSION if _has_tapping_filter(stack, library) else UNTAPPED_SCHEMA_VERSION,
+		"schema": _schema_for(stack, library),
 		"coord_space": _coord_space_to_string(stack.coord_space),
 		"output_color": String(stack.output_color),
 		"output_alpha": String(stack.output_alpha),
@@ -80,6 +94,10 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	if not ACCEPTED_SCHEMAS.has(schema):
 		return {"ok": false, "stack": null, "reason": "unknown stack header schema %d (expected %d)" % [schema, SCHEMA_VERSION], "missing_textures": missing_textures}
 
+	var unit_reason: String = _unknown_unit_reason(data.get("layers", []), schema)
+	if not unit_reason.is_empty():
+		return {"ok": false, "stack": null, "reason": unit_reason, "missing_textures": missing_textures}
+
 	var stack: GSTStack = GSTStack.new()
 	stack.coord_space = _coord_space_from_string(String(data.get("coord_space", "uv")))
 	stack.output_color = StringName(String(data.get("output_color", "")))
@@ -87,6 +105,42 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	stack.next_id = int(data.get("next_id", 0))
 	stack.layers = _layers_from_json(data.get("layers", []), library, schema, missing_textures)
 	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures}
+
+
+static func _schema_for(stack: GSTStack, library: GSTLibrary) -> int:
+	if _uses_v0_3_field(stack):
+		return SCHEMA_VERSION
+	if _has_tapping_filter(stack, library):
+		return TAPPED_SCHEMA_VERSION
+	return UNTAPPED_SCHEMA_VERSION
+
+
+## V0_3 decision 36: `unit == texel`, a non-empty `exposed`, or a non-null
+## coord block on `source/texture` or `source/screen`.
+static func _uses_v0_3_field(stack: GSTStack) -> bool:
+	for layer: GSTLayer in stack.layers:
+		if layer.unit == &"texel" or not layer.exposed.is_empty():
+			return true
+		if layer.coord != null and layer.entry in COORD_SOURCE_ENTRIES:
+			return true
+	return false
+
+
+## Refusal text for the first layer of a schema 4 header whose `unit` is not in
+## UNITS, else "". Schemas 1 to 3 ignore the key, so they never refuse.
+static func _unknown_unit_reason(layers_data: Variant, schema: int) -> String:
+	if schema < 4 or not (layers_data is Array):
+		return ""
+	for layer_data: Variant in (layers_data as Array):
+		if not (layer_data is Dictionary):
+			continue
+		var layer_dict: Dictionary = layer_data
+		if not layer_dict.has("unit"):
+			continue
+		var unit_text: String = str(layer_dict["unit"])
+		if not UNITS.has(StringName(unit_text)):
+			return "layer %s has unknown unit '%s' (expected uv or texel)" % [str(layer_dict.get("id", "")), unit_text]
+	return ""
 
 
 ## Decided as GSTStackOps.is_tapping_filter does when `library` is given;
@@ -138,8 +192,8 @@ static func _layers_to_json(layers: Array[GSTLayer]) -> Array:
 	return out
 
 
-## label, enabled and param_links are omitted at their defaults so a stack
-## using no v0.2 field keeps its v0.1 header keys (decision 23).
+## label, enabled, param_links, unit and exposed are omitted at their defaults
+## so a stack using no v0.2 or v0.3 field keeps its v0.1 header keys (decision 23).
 static func _layer_to_json(layer: GSTLayer) -> Dictionary:
 	var out: Dictionary = {
 		"id": String(layer.id),
@@ -155,6 +209,17 @@ static func _layer_to_json(layer: GSTLayer) -> Dictionary:
 		out["enabled"] = false
 	if not layer.param_links.is_empty():
 		out["param_links"] = _param_links_to_json(layer.param_links)
+	if layer.unit != &"uv":
+		out["unit"] = String(layer.unit)
+	if not layer.exposed.is_empty():
+		out["exposed"] = _exposed_to_json(layer.exposed)
+	return out
+
+
+static func _exposed_to_json(exposed: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for param_name: Variant in exposed.keys():
+		out[String(param_name)] = String(exposed[param_name])
 	return out
 
 
@@ -237,7 +302,8 @@ static func _layers_from_json(layers_data: Variant, library: GSTLibrary, schema:
 
 
 ## Schema 1 predates label, enabled and param_links: those stay at their
-## GSTLayer defaults even if the keys are present (decision 23).
+## GSTLayer defaults even if the keys are present (decision 23). Schemas 1 to 3
+## predate unit and exposed: same rule (V0_3 decision 36).
 static func _layer_from_json(data: Dictionary, library: GSTLibrary, schema: int, missing_textures: Array[String]) -> GSTLayer:
 	var layer: GSTLayer = GSTLayer.new()
 	layer.id = StringName(String(data.get("id", "")))
@@ -252,7 +318,19 @@ static func _layer_from_json(data: Dictionary, library: GSTLibrary, schema: int,
 		layer.label = String(data.get("label", ""))
 		layer.enabled = bool(data.get("enabled", true))
 		layer.param_links = _param_links_from_json(data.get("param_links", {}))
+	if schema >= 4:
+		layer.unit = StringName(String(data.get("unit", "uv")))
+		layer.exposed = _exposed_from_json(data.get("exposed", {}))
 	return layer
+
+
+static func _exposed_from_json(data: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (data is Dictionary):
+		return out
+	for param_name: Variant in (data as Dictionary).keys():
+		out[String(param_name)] = String((data as Dictionary)[param_name])
+	return out
 
 
 ## JSON decodes amount as float already; float() also covers a hand-written

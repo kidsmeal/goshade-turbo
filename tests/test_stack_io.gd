@@ -400,3 +400,28 @@ func test_palette_color_center_reads_do_not_mutate_and_color_writes_round_trip_a
 		assert_eq(header_palette.params.get("a"), expected_raw, "shader header preserves the written palette RGB vector")
 	assert_true(GSTCodegen.generate(stack, lib).contains("uniform vec3 l%s_palette_a" % String(palette.id)), "palette a remains a vec3 shader uniform after a Color editor write")
 	DirAccess.remove_absolute(path)
+
+
+## Schema 4 fields round trip through the stack .tres (test_schema_4.gd covers
+## the default-omission and header sides).
+func test_v0_3_layer_fields_round_trip_through_the_tres() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR)
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	GSTStackOps.assign_slot(stack, blur.id, "source", tex.id, lib)
+	blur.unit = &"texel"
+	blur.exposed = {"radius": "blur_radius"}
+	var path: String = "user://gst_test_stack_io_v0_3.tres"
+	var save_result: Dictionary = GSTStackIO.save(stack, path)
+	assert_true(save_result["ok"], "save succeeds: %s" % save_result["reason"])
+	var load_result: Dictionary = GSTStackIO.load(path, lib)
+	assert_true(load_result["ok"], "load succeeds: %s" % load_result["reason"])
+	if load_result["ok"]:
+		var loaded_blur: GSTLayer = GSTStackOps.find_layer(load_result["stack"], blur.id)
+		assert_eq(loaded_blur.unit, &"texel", "unit survives save/load")
+		assert_eq(loaded_blur.exposed, {"radius": "blur_radius"}, "exposed survives save/load")
+		var loaded_tex: GSTLayer = GSTStackOps.find_layer(load_result["stack"], tex.id)
+		assert_eq(loaded_tex.unit, &"uv", "an untouched layer reads uv")
+		assert_true(loaded_tex.exposed.is_empty(), "an untouched layer reads empty exposed")
+	DirAccess.remove_absolute(path)

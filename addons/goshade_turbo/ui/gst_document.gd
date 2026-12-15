@@ -164,6 +164,8 @@ static func compute_fingerprint(stack: GSTStack) -> String:
 		parts.append("label=%s" % layer.label.c_escape())
 		parts.append("enabled=%s" % str(layer.enabled))
 		parts.append("param_links=%s" % _sorted_links(layer.param_links))
+		parts.append("unit=%s" % String(layer.unit))
+		parts.append("exposed=%s" % _sorted_pairs(layer.exposed))
 		if layer.coord != null:
 			var coord: GSTCoordBlock = layer.coord
 			parts.append("coord=%s|%s|%s|%s|%s|%s|%s" % [var_to_str(coord.scale), var_to_str(coord.offset), var_to_str(coord.rotation), var_to_str(coord.scroll), String(coord.warp_x), String(coord.warp_y), var_to_str(coord.warp_strength)])

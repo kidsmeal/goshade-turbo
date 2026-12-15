@@ -151,7 +151,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 2: Schema 4 and the v0.3 model fields
 
-**Status:** pending
+**Status:** committed (2026-12-14)
 
 **Goal:** Add `GSTLayer.unit` and `GSTLayer.exposed`, persist them in the header and `.tres`, and write schema `4` only when a stack uses a v0.3 model field.
 
@@ -166,7 +166,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - Schema selection: `4` when any layer has `unit == &"texel"`, a non-empty `exposed`, or a non-null `coord` on `source/texture` / `source/screen`; else `3` when tapped; else `2`. Tapped plus a v0.3 field writes `4`.
 - Header writes `unit` only when `texel` and `exposed` only when non-empty. A stack with neither writes the same header as today (byte compare against a golden header line).
 - Parse: schema `4` reads `unit` (absent reads `uv`) and `exposed` (absent reads `{}`); schema `1` to `3` ignore both keys; unknown `unit` value refuses (P12); schema `5` refuses.
-- `.tres` roundtrip: `unit = texel` and a non-empty `exposed` are written; at default neither key appears in the saved text.
+- `.tres` roundtrip: `unit = texel` and a non-empty `exposed` are written and read back. Default omission is not asserted: 4.4 writes default-valued script exports, 4.6.2 omits them (`tests/test_stack_io.gd:163-165`). Amended at phase 2 review.
 - Checklist item "Schema 1, 2 and 3 headers and `.tres` files reopen with every v0.3 field at its default": one fixture per schema plus a v0.2 `.tres` from `sandbox/stacks/`.
 - `test_document_fingerprint.gd` passes; changing `unit` or `exposed` changes the fingerprint.
 - Duplicate copies `unit`, leaves `exposed` empty.

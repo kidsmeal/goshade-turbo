@@ -31,6 +31,16 @@ enum Kind {
 ## param_name (String) -> {"target": layer id (StringName), "amount": float}
 ## (decision 29). Empty means no param is linked; same .tres rule as `label`.
 @export var param_links: Dictionary = {}
+## Unit of the filter offset params: `&"uv"` or `&"texel"` (V0_3 decision 38).
+## Read by the five filters whose template uses `GST_TEXEL`; other layers carry
+## the default. The header omits the default. The stack .tres omission depends
+## on the engine (4.4 writes it, 4.6.2 omits it), so a v0.2 file loads it
+## unchanged either way.
+@export var unit: StringName = &"uv"
+## param_name (String) -> exposed uniform name (String) (V0_3 decision 43).
+## Empty means every param keeps its id-based uniform name; same omit-at-default
+## rule as `unit`.
+@export var exposed: Dictionary = {}
 
 ## The manifest `entry` resolves to, set by the panel on add and on load.
 ## Backs the dynamic inspector properties below. Never serialized: `entry` is
@@ -47,6 +57,8 @@ const EDITOR_HIDDEN_PROPERTIES: Array[StringName] = [
 	&"label",
 	&"enabled",
 	&"param_links",
+	&"unit",
+	&"exposed",
 	&"resource_local_to_scene",
 	&"resource_name",
 	&"resource_path",

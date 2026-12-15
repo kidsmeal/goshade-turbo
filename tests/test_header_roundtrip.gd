@@ -123,11 +123,11 @@ func test_parse_refuses_unparsable_json() -> void:
 
 func test_parse_refuses_unknown_schema() -> void:
 	var lib: GSTLibrary = _scanned_library()
-	var line: String = "// stack: {\"schema\":4,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
+	var line: String = "// stack: {\"schema\":5,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
 	var parsed: Dictionary = GSTHeader.parse(line, lib)
-	assert_false(parsed["ok"], "schema 4 is refused (only schemas 1, 2 and 3 are known)")
-	assert_true(parsed["reason"].contains("unknown stack header schema 4"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
-	assert_true(parsed["reason"].contains("(expected 3)"), "refusal reports the highest written schema: %s" % parsed["reason"])
+	assert_false(parsed["ok"], "schema 5 is refused (only schemas 1 to 4 are known)")
+	assert_true(parsed["reason"].contains("unknown stack header schema 5"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
+	assert_true(parsed["reason"].contains("(expected 4)"), "refusal reports the highest written schema: %s" % parsed["reason"])
 
 
 func test_parse_accepts_schema_3() -> void:

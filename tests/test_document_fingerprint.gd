@@ -150,3 +150,20 @@ func test_document_reads_dirty_after_label_bypass_and_link_edits() -> void:
 	assert_true(document.is_dirty(), "a param link makes the document dirty")
 	assert_true(document.needs_shutdown_attention(), "a document dirty from a param link needs shutdown attention")
 	document.teardown()
+
+
+func test_unit_and_exposed_change_the_fingerprint() -> void:
+	var stack: GSTStack = _fixture()
+	var layer: GSTLayer = stack.layers[0]
+	var base: String = GSTDocument.compute_fingerprint(stack)
+	layer.unit = &"texel"
+	var with_unit: String = GSTDocument.compute_fingerprint(stack)
+	assert_true(with_unit != base, "unit texel changes the fingerprint")
+	layer.exposed = {"gain": "base_gain"}
+	var with_exposed: String = GSTDocument.compute_fingerprint(stack)
+	assert_true(with_exposed != with_unit, "a non-empty exposed changes the fingerprint")
+	layer.exposed = {"gain": "other_gain"}
+	assert_true(GSTDocument.compute_fingerprint(stack) != with_exposed, "a renamed exposed entry changes the fingerprint")
+	layer.unit = &"uv"
+	layer.exposed = {}
+	assert_eq(GSTDocument.compute_fingerprint(stack), base, "restoring both fields restores the fingerprint")

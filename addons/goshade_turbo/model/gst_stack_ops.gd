@@ -77,6 +77,7 @@ static func duplicate_layer(stack: GSTStack, layer_id: StringName, library: GSTL
 	copy.params = original.params.duplicate(true)
 	copy.param_links = original.param_links.duplicate(true)
 	copy.enabled = original.enabled
+	copy.unit = original.unit
 	copy.label = "%s copy" % display_name(original, library)
 	if original.coord != null:
 		copy.coord = GSTCoordBlock.new()
