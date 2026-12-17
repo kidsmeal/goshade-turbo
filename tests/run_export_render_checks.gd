@@ -18,6 +18,18 @@ extends SceneTree
 ##                    preview render tinted by the modulate color (decision 40).
 ##   fixed:non_square a generated 32x64 texture.
 ##   fixed:atlas      an AtlasTexture region of preview_default.png.
+##   fixed:outline_texel_32x64   outline in texel units over a 32x64 texture:
+##                    the band is one texel wide on both axes (decision 38).
+##   fixed:texel_colorrect   a texel filter over a generated layer on a
+##                    textureless ColorRect equals the same stack in uv units
+##                    scaled by the node's pixel size (decision 38, unverified).
+##   fixed:texel_in_tap   a texel filter nested in a tap closure equals the uv
+##                    stack scaled by the texture's pixel size (decision 38,
+##                    unverified).
+##   fixed:schema3_uv_regression   the pre-v0.3 clouds export and its v0.3
+##                    re-export render byte-identical with white modulate.
+##   observe:colorrect_color, observe:pixel_size   printed, never fail the
+##                    run (plan P15, C1 measurements).
 ## Output: one "EXPORT_RENDER <case> PASS|FAIL max_delta=<v> <reasons>" line
 ## per case, then "run_export_render_checks: PASS|FAIL, <n> case(s)". Exits 1
 ## on any failure. Run Compatibility, Mobile and Forward+ to cover backends.
@@ -34,7 +46,16 @@ const EXPORT_RENDER_TOLERANCE: float = 0.02
 
 const MODULATE_STACK_PATH: String = "res://sandbox/stacks/ref_source_texture.tres"
 const UV_FILTER_STACK_PATH: String = "res://sandbox/stacks/ref_filter_pixelate.tres"
+const PRE_V0_3_CLOUDS_PATH: String = "res://tests/fixtures/pre_v0_3_exports/recipes__clouds.txt"
 const MODULATE_COLOR: Color = Color(1.0, 0.0, 0.0, 0.5)
+## The outline_texel case: an opaque block inside a transparent margin on a
+## 32x64 texture. One texel is `NODE_PIXELS_PER_TEXEL` viewport pixels there.
+const OUTLINE_BLOCK: Rect2i = Rect2i(8, 16, 16, 32)
+const NODE_PIXELS_PER_TEXEL: int = 2
+const OUTLINE_BAND_MIN_PX: int = 2
+const OUTLINE_BAND_MAX_PX: int = 4
+const COLORRECT_SIZE: float = 128.0
+const COLORRECT_COLOR: Color = Color(0.0, 1.0, 0.0, 1.0)
 const NON_SQUARE_SIZE: Vector2i = Vector2i(32, 64)
 const ATLAS_REGION: Rect2 = Rect2(32.0, 32.0, 128.0, 128.0)
 
@@ -78,6 +99,21 @@ func _run() -> void:
 	case_count += 1
 	if not await _run_case("fixed:atlas", UV_FILTER_STACK_PATH, library, _atlas_texture(preview_image), Color.WHITE, false):
 		all_passed = false
+
+	case_count += 1
+	if not await _run_outline_texel_case(library):
+		all_passed = false
+	case_count += 1
+	if not await _run_texel_pair_case("fixed:texel_colorrect", library, _checker_outline_stack(&"texel", 2.0), _checker_outline_stack(&"uv", 2.0 / COLORRECT_SIZE), null):
+		all_passed = false
+	case_count += 1
+	if not await _run_texel_pair_case("fixed:texel_in_tap", library, _tap_nested_stack(&"texel", 4.0, 2.0), _tap_nested_stack(&"uv", 4.0 / float(preview_image.get_width()), 2.0 / float(preview_image.get_width())), preview_image):
+		all_passed = false
+	case_count += 1
+	if not await _run_schema3_regression_case(library, preview_image):
+		all_passed = false
+	await _observe_colorrect_color(library)
+	await _observe_pixel_size()
 
 	print("run_export_render_checks: %s, %d case(s)" % ["PASS" if all_passed else "FAIL", case_count])
 	_remove_stale_recovery_lock()
@@ -154,16 +190,33 @@ func _print_case(case_name: String, passed: bool, max_delta: float, reasons: Arr
 	print("EXPORT_RENDER %s %s max_delta=%.4f %s" % [case_name, "PASS" if passed else "FAIL", max_delta, reasons])
 
 
+func _new_viewport() -> SubViewport:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = VIEWPORT_SIZE
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	return viewport
+
+
+## A transparent SubViewport holding one plain ColorRect that fills it: no
+## texture, no GSTPreview. `color` is the node's own color.
+func _build_color_rect_viewport(material: ShaderMaterial, color: Color) -> SubViewport:
+	var viewport: SubViewport = _new_viewport()
+	var rect: ColorRect = ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.color = color
+	rect.material = material
+	viewport.add_child(rect)
+	return viewport
+
+
 ## A plain Sprite2D in a transparent SubViewport, sized and centered the way
 ## the sprite preset sizes its TextureRect (aspect-fit, centered). The
 ## backdrop (image, BackBufferCopy, transparent clear) is the preview's own
 ## scaffolding, present so source/screen stacks read the same SCREEN_UV
 ## content (plan P4); the Sprite2D carries no GSTPreview node.
 func _build_export_viewport(sprite_texture: Texture2D, material: ShaderMaterial, modulate: Color) -> SubViewport:
-	var viewport: SubViewport = SubViewport.new()
-	viewport.size = VIEWPORT_SIZE
-	viewport.transparent_bg = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var viewport: SubViewport = _new_viewport()
 
 	var background: TextureRect = TextureRect.new()
 	background.texture = sprite_texture
@@ -245,6 +298,273 @@ func _compare(expected: Image, actual: Image) -> Dictionary:
 			if delta > EXPORT_RENDER_TOLERANCE:
 				count += 1
 	return {"size_mismatch": false, "max_delta": max_delta, "count": count}
+
+
+## Writes the export for `stack` and returns a ShaderMaterial for it with the
+## stack's texture params bound, or null after appending a reason.
+func _export_material(stack: GSTStack, library: GSTLibrary, stem: String, reasons: Array[String]) -> ShaderMaterial:
+	var export_path: String = "%s/%s.gdshader" % [EXPORT_DIR, stem]
+	var write_result: Dictionary = GSTExport.write(stack, library, export_path, true)
+	if not write_result["ok"]:
+		reasons.append("export write: %s" % write_result["reason"])
+		return null
+	return _material_from_path(export_path, stack, library, reasons)
+
+
+func _material_from_path(shader_path: String, stack: GSTStack, library: GSTLibrary, reasons: Array[String]) -> ShaderMaterial:
+	var shader: Shader = ResourceLoader.load(shader_path, "Shader", ResourceLoader.CACHE_MODE_IGNORE) as Shader
+	if shader == null:
+		reasons.append("export load: %s did not load as a Shader" % shader_path)
+		return null
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = shader
+	_bind_texture_params(stack, library, material)
+	return material
+
+
+## Adds `viewports`, renders them in the same frames, and returns their images
+## in order (null for a failed readback). The viewports are freed.
+func _render_viewports(viewports: Array[SubViewport]) -> Array[Image]:
+	for viewport: SubViewport in viewports:
+		root.add_child(viewport)
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	var images: Array[Image] = []
+	for viewport: SubViewport in viewports:
+		var image: Image = viewport.get_texture().get_image()
+		images.append(null if image == null or image.is_empty() else image)
+		viewport.queue_free()
+	await process_frame
+	return images
+
+
+func _opaque_block_texture() -> ImageTexture:
+	var image: Image = Image.create_empty(NON_SQUARE_SIZE.x, NON_SQUARE_SIZE.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	image.fill_rect(OUTLINE_BLOCK, Color(1.0, 1.0, 1.0, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
+## `outline` over source/texture in `unit`, opaque output so the band shows
+## where the texture is transparent.
+func _outline_over_texture_stack(unit: StringName, thickness: float) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var outline: GSTLayer = GSTStackOps.add_layer(stack, "filter/outline", GSTLayer.Kind.COLOR, false)
+	outline.slots["source"] = tex.id
+	outline.unit = unit
+	outline.params["thickness"] = thickness
+	stack.output_color = outline.id
+	stack.output_alpha = &"none"
+	return stack
+
+
+## `outline` over a checker generator in `unit`, opaque output.
+func _checker_outline_stack(unit: StringName, thickness: float) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	var checker: GSTLayer = GSTStackOps.add_layer(stack, "generative/checker", GSTLayer.Kind.FIELD, true)
+	var outline: GSTLayer = GSTStackOps.add_layer(stack, "filter/outline", GSTLayer.Kind.COLOR, false)
+	outline.slots["source"] = checker.id
+	outline.unit = unit
+	outline.params["thickness"] = thickness
+	stack.output_color = outline.id
+	stack.output_alpha = &"none"
+	return stack
+
+
+## checker -> pixelate -> box_blur: the pixelate expands inside the blur's tap
+## function.
+func _tap_nested_stack(unit: StringName, cell_size: float, radius: float) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	var checker: GSTLayer = GSTStackOps.add_layer(stack, "generative/checker", GSTLayer.Kind.FIELD, true)
+	var pixel: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
+	pixel.slots["source"] = checker.id
+	pixel.unit = unit
+	pixel.params["cell_size"] = cell_size
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	blur.slots["source"] = pixel.id
+	blur.unit = unit
+	blur.params["radius"] = radius
+	stack.output_color = blur.id
+	stack.output_alpha = &"none"
+	return stack
+
+
+## The outline band on the 32x64 block texture is one texel wide on both axes:
+## wide in viewport pixels within [OUTLINE_BAND_MIN_PX, OUTLINE_BAND_MAX_PX]
+## and equal on x and y within one pixel (a uv-unit band would differ 2:1).
+func _run_outline_texel_case(library: GSTLibrary) -> bool:
+	var case_name: String = "fixed:outline_texel_32x64"
+	var reasons: Array[String] = []
+	var material: ShaderMaterial = _export_material(_outline_over_texture_stack(&"texel", 1.0), library, _case_stem(case_name), reasons)
+	if material == null:
+		_print_case(case_name, false, -1.0, reasons)
+		return false
+	var images: Array[Image] = await _render_viewports([_build_export_viewport(_opaque_block_texture(), material, Color.WHITE)])
+	if images[0] == null:
+		_print_case(case_name, false, -1.0, ["readback failed (null or empty image)"])
+		return false
+	var fit: int = int(minf(float(VIEWPORT_SIZE.x) / float(NON_SQUARE_SIZE.x), float(VIEWPORT_SIZE.y) / float(NON_SQUARE_SIZE.y)))
+	var origin: Vector2i = (VIEWPORT_SIZE - NON_SQUARE_SIZE * fit) / 2
+	var row_y: int = origin.y + (OUTLINE_BLOCK.position.y + OUTLINE_BLOCK.size.y / 2) * fit
+	var block_left: int = origin.x + OUTLINE_BLOCK.position.x * fit
+	var column_x: int = origin.x + (OUTLINE_BLOCK.position.x + OUTLINE_BLOCK.size.x / 2) * fit
+	var block_top: int = origin.y + OUTLINE_BLOCK.position.y * fit
+	var band_x: int = 0
+	for x: int in range(origin.x, block_left):
+		if images[0].get_pixel(x, row_y).r > 0.5:
+			band_x += 1
+	var band_y: int = 0
+	for y: int in range(origin.y, block_top):
+		if images[0].get_pixel(column_x, y).r > 0.5:
+			band_y += 1
+	if fit != NODE_PIXELS_PER_TEXEL:
+		reasons.append("harness assumes %d px per texel, got %d" % [NODE_PIXELS_PER_TEXEL, fit])
+	if band_x < OUTLINE_BAND_MIN_PX or band_x > OUTLINE_BAND_MAX_PX:
+		reasons.append("x band %d px outside [%d, %d]" % [band_x, OUTLINE_BAND_MIN_PX, OUTLINE_BAND_MAX_PX])
+	if band_y < OUTLINE_BAND_MIN_PX or band_y > OUTLINE_BAND_MAX_PX:
+		reasons.append("y band %d px outside [%d, %d]" % [band_y, OUTLINE_BAND_MIN_PX, OUTLINE_BAND_MAX_PX])
+	if absi(band_x - band_y) > 1:
+		reasons.append("x band %d px and y band %d px differ by more than 1" % [band_x, band_y])
+	print("EXPORT_RENDER %s measured band_x=%d px band_y=%d px (%d px per texel)" % [case_name, band_x, band_y, fit])
+	_print_case(case_name, reasons.is_empty(), float(maxi(absi(band_x - band_y), 0)), reasons)
+	return reasons.is_empty()
+
+
+## Renders `texel_stack` and `uv_stack` in the same frames on the same node and
+## requires equal images within tolerance: the uv stack's parameters are the
+## texel stack's scaled by the node's pixel size. A null `sprite_texture`
+## renders on a textureless ColorRect (pixel size 1 / COLORRECT_SIZE); else on
+## a Sprite2D over `sprite_texture`.
+func _run_texel_pair_case(case_name: String, library: GSTLibrary, texel_stack: GSTStack, uv_stack: GSTStack, sprite_texture: Texture2D) -> bool:
+	var reasons: Array[String] = []
+	var texel_material: ShaderMaterial = _export_material(texel_stack, library, "%s_texel" % _case_stem(case_name), reasons)
+	var uv_material: ShaderMaterial = _export_material(uv_stack, library, "%s_uv" % _case_stem(case_name), reasons)
+	if texel_material == null or uv_material == null:
+		_print_case(case_name, false, -1.0, reasons)
+		return false
+	var viewports: Array[SubViewport] = []
+	for material: ShaderMaterial in [texel_material, uv_material]:
+		if sprite_texture == null:
+			viewports.append(_build_color_rect_viewport(material, Color.WHITE))
+		else:
+			viewports.append(_build_export_viewport(sprite_texture, material, Color.WHITE))
+	var images: Array[Image] = await _render_viewports(viewports)
+	if images[0] == null or images[1] == null:
+		_print_case(case_name, false, -1.0, ["readback failed (null or empty image)"])
+		return false
+	reasons.append_array(GSTRenderAssert.check(images[0]))
+	var comparison: Dictionary = _compare(images[1], images[0])
+	if comparison["size_mismatch"]:
+		reasons.append("image sizes differ")
+	elif float(comparison["max_delta"]) > EXPORT_RENDER_TOLERANCE:
+		reasons.append("%d pixel(s) differ from the uv-unit stack over tolerance %.3f" % [comparison["count"], EXPORT_RENDER_TOLERANCE])
+	_print_case(case_name, reasons.is_empty(), float(comparison["max_delta"]), reasons)
+	return reasons.is_empty()
+
+
+## Reopens the pre-v0.3 clouds export, re-exports it, and renders both on
+## plain Sprite2D nodes with white modulate: the images are byte-identical.
+func _run_schema3_regression_case(library: GSTLibrary, sprite_texture: Texture2D) -> bool:
+	var case_name: String = "fixed:schema3_uv_regression"
+	var reasons: Array[String] = []
+	var old_path: String = "%s/schema3_old.gdshader" % EXPORT_DIR
+	var old_file: FileAccess = FileAccess.open(old_path, FileAccess.WRITE)
+	old_file.store_string(FileAccess.get_file_as_string(PRE_V0_3_CLOUDS_PATH).replace("\r\n", "\n"))
+	old_file.close()
+	var reopened: Dictionary = GSTExport.reopen(old_path, library)
+	if not reopened["ok"]:
+		_print_case(case_name, false, -1.0, ["reopen: %s" % reopened["reason"]])
+		return false
+	if not reopened["older"] or reopened["body_differs"]:
+		reasons.append("reopen reported older=%s body_differs=%s" % [reopened["older"], reopened["body_differs"]])
+	var stack: GSTStack = reopened["stack"]
+	var new_path: String = "%s/schema3_new.gdshader" % EXPORT_DIR
+	var write_result: Dictionary = GSTExport.write(stack, library, new_path, true)
+	if not write_result["ok"]:
+		_print_case(case_name, false, -1.0, ["re-export: %s" % write_result["reason"]])
+		return false
+	var old_material: ShaderMaterial = _material_from_path(old_path, stack, library, reasons)
+	var new_material: ShaderMaterial = _material_from_path(new_path, stack, library, reasons)
+	if old_material == null or new_material == null:
+		_print_case(case_name, false, -1.0, reasons)
+		return false
+	var images: Array[Image] = await _render_viewports([
+		_build_export_viewport(sprite_texture, old_material, Color.WHITE),
+		_build_export_viewport(sprite_texture, new_material, Color.WHITE),
+	])
+	if images[0] == null or images[1] == null:
+		_print_case(case_name, false, -1.0, ["readback failed (null or empty image)"])
+		return false
+	reasons.append_array(GSTRenderAssert.check(images[1]))
+	var comparison: Dictionary = _compare(images[0], images[1])
+	if comparison["size_mismatch"] or float(comparison["max_delta"]) > 0.0:
+		reasons.append("old and re-exported renders are not byte-identical: %d pixel(s) over tolerance, max delta %.5f" % [comparison["count"], float(comparison["max_delta"])])
+	_print_case(case_name, reasons.is_empty(), float(comparison["max_delta"]), reasons)
+	return reasons.is_empty()
+
+
+## Plan P15: a ColorRect with color (0, 1, 0, 1) running an export. Printed
+## as the mean premultiplied pixel of the render against the same stack on a
+## white ColorRect; never fails the run.
+func _observe_colorrect_color(library: GSTLibrary) -> void:
+	var reasons: Array[String] = []
+	var material: ShaderMaterial = _export_material(_checker_outline_stack(&"uv", 0.01), library, "observe_colorrect_color", reasons)
+	if material == null:
+		print("EXPORT_RENDER observe:colorrect_color OBSERVE unavailable %s" % [reasons])
+		return
+	var images: Array[Image] = await _render_viewports([
+		_build_color_rect_viewport(material, COLORRECT_COLOR),
+		_build_color_rect_viewport(material, Color.WHITE),
+	])
+	if images[0] == null or images[1] == null:
+		print("EXPORT_RENDER observe:colorrect_color OBSERVE unavailable readback failed")
+		return
+	print("EXPORT_RENDER observe:colorrect_color OBSERVE green_rect_mean=%s white_rect_mean=%s" % [_mean_color(images[0]), _mean_color(images[1])])
+
+
+## C1 measurement: TEXTURE_PIXEL_SIZE read in fragment() on a textureless
+## ColorRect and on a Sprite2D over the 32x64 texture, decoded back from the
+## render of `TEXTURE_PIXEL_SIZE * scale` (8-bit readback, saturates at
+## 1 / scale). Printed only.
+func _observe_pixel_size() -> void:
+	var rect_scale: float = 0.5
+	var sprite_scale: float = 16.0
+	var rect_material: ShaderMaterial = _pixel_size_probe_material(rect_scale)
+	var sprite_material: ShaderMaterial = _pixel_size_probe_material(sprite_scale)
+	var images: Array[Image] = await _render_viewports([
+		_build_color_rect_viewport(rect_material, Color.WHITE),
+		_build_export_viewport(_non_square_texture(), sprite_material, Color.WHITE),
+	])
+	if images[0] == null or images[1] == null:
+		print("EXPORT_RENDER observe:pixel_size OBSERVE unavailable readback failed")
+		return
+	var rect_pixel: Color = images[0].get_pixel(VIEWPORT_SIZE.x / 2, VIEWPORT_SIZE.y / 2)
+	var sprite_pixel: Color = images[1].get_pixel(VIEWPORT_SIZE.x / 2, VIEWPORT_SIZE.y / 2)
+	print("EXPORT_RENDER observe:pixel_size OBSERVE colorrect_%dpx=(%.5f, %.5f) sprite_32x64=(%.5f, %.5f) expected_colorrect=(%.5f, %.5f) expected_sprite=(%.5f, %.5f)" % [
+		int(COLORRECT_SIZE),
+		rect_pixel.r / rect_scale, rect_pixel.g / rect_scale,
+		sprite_pixel.r / sprite_scale, sprite_pixel.g / sprite_scale,
+		1.0 / COLORRECT_SIZE, 1.0 / COLORRECT_SIZE,
+		1.0 / float(NON_SQUARE_SIZE.x), 1.0 / float(NON_SQUARE_SIZE.y),
+	])
+
+
+func _pixel_size_probe_material(scale: float) -> ShaderMaterial:
+	var shader: Shader = Shader.new()
+	shader.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(TEXTURE_PIXEL_SIZE * %.4f, 0.0, 1.0); }\n" % scale
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = shader
+	return material
+
+
+func _mean_color(image: Image) -> Color:
+	var sum: Color = Color(0.0, 0.0, 0.0, 0.0)
+	for y: int in range(image.get_height()):
+		for x: int in range(image.get_width()):
+			sum += image.get_pixel(x, y)
+	var count: float = float(image.get_width() * image.get_height())
+	return Color(sum.r / count, sum.g / count, sum.b / count, sum.a / count)
 
 
 ## A 32x64 opaque gradient built in code, no asset file.

@@ -10,7 +10,15 @@ extends RefCounted
 ## Revision of the generated body. The header writes it as `gen` when it is not
 ## 1; an export whose `gen` is lower than this is an older export (V0_3
 ## decision 39). Raise it in the diff that changes the body of every export.
-const BODY_REVISION: int = 1
+## 2: modulate varying and `vertex()` in every export, `GST_TEXEL` filter
+## templates, source coord blocks (V0_3 decisions 37, 38, 44).
+const BODY_REVISION: int = 2
+## GST_TEXEL where the node's own texture size applies (V0_3 decision 38
+## addendum 2026-12-17). A textureless node binds a 1x1 default texture
+## (TEXTURE_PIXEL_SIZE.x ~ 0.996), so the branch falls back to one screen
+## pixel in UV units. fwidth is fragment-only, so this expression is only
+## emitted in fragment().
+const TEXTURE_TEXEL_EXPRESSION: String = "(TEXTURE_PIXEL_SIZE.x > 0.75 ? fwidth(UV) : TEXTURE_PIXEL_SIZE)"
 ## Fed into an unset field-kind operator input slot so a single operator
 ## compiles alone without an upstream layer.
 const FALLBACK_FIELD_CONSTANT: String = "0.5"
@@ -57,6 +65,9 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 	if not tap_check["ok"]:
 		result.error = String(tap_check["reason"])
 		return result
+	result.error = _texel_range_error(stack, library)
+	if not result.error.is_empty():
+		return result
 	var lines: Array[String] = []
 
 	for header_line: String in _header_lines(stack, library):
@@ -65,10 +76,11 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 	lines.append("")
 
 	var is_local: bool = stack.coord_space == GSTStack.CoordSpace.LOCAL
+	lines.append("varying vec4 gst_modulate;")
 	if is_local:
 		lines.append("uniform vec2 gst_rect_size = vec2(1.0);")
 		lines.append("varying vec2 local_pos;")
-		lines.append("")
+	lines.append("")
 
 	if _stack_has_screen_source(stack):
 		lines.append("uniform sampler2D gst_screen_texture : hint_screen_texture, filter_linear_mipmap;")
@@ -102,15 +114,14 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 			continue
 		lines.append(entry.code)
 
-	if is_local:
-		for vertex_line: String in _vertex_function():
-			lines.append(vertex_line)
-		lines.append("")
+	for vertex_line: String in _vertex_function(is_local):
+		lines.append(vertex_line)
 
-	for tap_line: String in _tap_function_lines(stack, library, result):
+	var pass_texel: bool = _stack_needs_gst_texel(stack, library)
+	for tap_line: String in _tap_function_lines(stack, library, result, pass_texel):
 		lines.append(tap_line)
 
-	for fragment_line: String in _fragment_function(stack, library, solo_layer_id, result):
+	for fragment_line: String in _fragment_function(stack, library, solo_layer_id, result, pass_texel):
 		lines.append(fragment_line)
 
 	if not result.error.is_empty():
@@ -248,13 +259,17 @@ static func _luma_function() -> Array[String]:
 	]
 
 
-static func _vertex_function() -> Array[String]:
-	return [
-		"void vertex() {",
-		"\tlocal_pos = VERTEX / gst_rect_size;",
-		"}",
-		"",
-	]
+## The one vertex(): `gst_modulate` always (V0_3 decision 37), `local_pos` too
+## in local space. COLOR in vertex() carries modulate, self_modulate,
+## per-vertex colors and a Label's font color.
+static func _vertex_function(is_local: bool) -> Array[String]:
+	var lines: Array[String] = ["void vertex() {"]
+	if is_local:
+		lines.append("\tlocal_pos = VERTEX / gst_rect_size;")
+	lines.append("\tgst_modulate = COLOR;")
+	lines.append("}")
+	lines.append("")
+	return lines
 
 
 ## Every manifest entry the stack's layers reach, dependencies first (depth
@@ -296,7 +311,7 @@ static func _layer_uniform_lines(layer: GSTLayer, entry: GSTManifestEntry) -> Ar
 		for coord_line: String in _coord_uniform_lines(layer):
 			lines.append(coord_line)
 	for param: Dictionary in entry.params:
-		lines.append(_param_uniform_line(layer, entry.function, param))
+		lines.append(_param_uniform_line(layer, entry.function, param, _effective_unit(layer, entry)))
 		var link: Dictionary = _param_link(layer, param)
 		if not link.is_empty():
 			lines.append("uniform float %s : hint_range(-1.0, 1.0) = %s;" % [
@@ -324,7 +339,7 @@ static func _param_link(layer: GSTLayer, param: Dictionary) -> Dictionary:
 ## clamp(base + (l<target> - 0.5) * amount * (max - min), min, max), wrapped
 ## in int(round(...)) for an int param (decision 29). A color target reads
 ## through luma (decision 2). Amount 0 reduces to the base.
-static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, param: Dictionary) -> String:
+static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, param: Dictionary, unit: StringName) -> String:
 	var param_name: String = param["name"]
 	var base: String = GSTUniformNames.param_uniform(layer.id, function_name, param_name)
 	var link: Dictionary = _param_link(layer, param)
@@ -336,8 +351,9 @@ static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, 
 	if target_layer != null and target_layer.kind_out == GSTLayer.Kind.COLOR:
 		target_value = "luma(%s)" % target_value
 	var is_int: bool = param["type"] == "int"
-	var min_literal: String = _glsl_float(float(param["min"]))
-	var max_literal: String = _glsl_float(float(param["max"]))
+	var param_range: Dictionary = GSTManifestEntry.param_range(param, unit)
+	var min_literal: String = _glsl_float(float(param_range["min"]))
+	var max_literal: String = _glsl_float(float(param_range["max"]))
 	var expression: String = "clamp(%s + (%s - %s) * %s * (%s - %s), %s, %s)" % [
 		"float(%s)" % base if is_int else base,
 		target_value,
@@ -375,27 +391,29 @@ static func _coord_uniform_lines(layer: GSTLayer) -> Array[String]:
 	return lines
 
 
-## Uniform types: int/float carry hint_range; color carries no range and the
+## Uniform types: int/float carry hint_range (a `texel` layer's offset param
+## reads its texel_* range through GSTManifestEntry.param_range); color carries no range and the
 ## source_color hint; vec3 carries no range, since a scalar hint_range is not
 ## meaningful per channel on a color-like triple (palette's a/b/c/d). A
 ## texture is a sampler2D with no default and no hint_range (decision 27);
 ## the preview binds its Texture2D with set_shader_parameter. An unset
 ## sampler reads transparent through hint_default_transparent (owner
 ## recommendation on the open unset-hint marker, applied in T-0099).
-static func _param_uniform_line(layer: GSTLayer, function_name: String, param: Dictionary) -> String:
+static func _param_uniform_line(layer: GSTLayer, function_name: String, param: Dictionary, unit: StringName) -> String:
 	var param_name: String = param["name"]
 	var param_type: String = param["type"]
 	var uniform_name: String = GSTUniformNames.param_uniform(layer.id, function_name, param_name)
 	if GSTManifestEntry.is_texture_param(param):
 		return "uniform sampler2D %s : source_color, filter_linear, repeat_enable, hint_default_transparent;" % uniform_name
-	var value: Variant = layer.params.get(param_name, param["default"])
+	var param_range: Dictionary = GSTManifestEntry.param_range(param, unit) if param_type == "int" or param_type == "float" else {}
+	var value: Variant = layer.params.get(param_name, param_range.get("default", param.get("default")))
 	if param_type == "color":
 		return "uniform vec4 %s : source_color = %s;" % [uniform_name, _glsl_color4(value)]
 	if param_type == "vec3":
 		return "uniform vec3 %s = %s;" % [uniform_name, _glsl_vec3(value)]
 	var glsl_type: String = "int" if param_type == "int" else "float"
-	var min_literal: String = _glsl_number(param["min"], param_type)
-	var max_literal: String = _glsl_number(param["max"], param_type)
+	var min_literal: String = _glsl_number(param_range["min"], param_type)
+	var max_literal: String = _glsl_number(param_range["max"], param_type)
 	var default_literal: String = _glsl_number(value, param_type)
 	return "uniform %s %s : hint_range(%s, %s) = %s;" % [glsl_type, uniform_name, min_literal, max_literal, default_literal]
 
@@ -430,8 +448,10 @@ static func _glsl_vec3(value: Variant) -> String:
 ## vec4(vec3(f), f) for a field input so a template reading `.a` sees the
 ## field. A nested tapping filter sits below every filter whose closure holds
 ## it, so its function is declared first. A bypassed tapping filter gets no
-## function.
-static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_result: GSTCodegenResult) -> Array[String]:
+## function. With `pass_texel` each function takes a trailing `vec2 gst_texel`
+## (V0_3 decision 38 addendum 2026-12-17): TEXTURE_PIXEL_SIZE and
+## SCREEN_PIXEL_SIZE are fragment-only built-ins.
+static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_result: GSTCodegenResult, pass_texel: bool) -> Array[String]:
 	var lines: Array[String] = []
 	for layer: GSTLayer in stack.layers:
 		if not GSTStackOps.is_tapping_filter(stack, layer.id, library):
@@ -440,11 +460,11 @@ static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_re
 		if _is_bypassed(layer, entry):
 			continue
 		var closure: Array[StringName] = GSTStackOps.tap_closure(stack, layer.id, library, true)
-		lines.append("vec4 %s(vec2 space_coord) {" % GSTUniformNames.tap_function(layer.id))
+		lines.append("vec4 %s(vec2 space_coord%s) {" % [GSTUniformNames.tap_function(layer.id), ", vec2 gst_texel" if pass_texel else ""])
 		for member: GSTLayer in stack.layers:
 			if not closure.has(member.id):
 				continue
-			for body_line: String in _layer_body_lines(member, library, stack, codegen_result):
+			for body_line: String in _layer_body_lines(member, library, stack, codegen_result, true, pass_texel):
 				lines.append(body_line)
 		var input_id: StringName = layer.slots.get(entry.inputs[0]["name"], &"")
 		var input_local: String = GSTUniformNames.local_var(input_id)
@@ -458,14 +478,20 @@ static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_re
 	return lines
 
 
-static func _fragment_function(stack: GSTStack, library: GSTLibrary, solo_layer_id: StringName, codegen_result: GSTCodegenResult) -> Array[String]:
+## The main output line is followed by `COLOR *= gst_modulate;` (V0_3 decision
+## 37). The solo preview output is not multiplied: solo never reaches an export.
+static func _fragment_function(stack: GSTStack, library: GSTLibrary, solo_layer_id: StringName, codegen_result: GSTCodegenResult, pass_texel: bool) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("void fragment() {")
 	lines.append("\tvec2 space_coord = %s;" % _space_coord_source(stack.coord_space))
+	if pass_texel:
+		lines.append("\tvec2 gst_texel = %s;" % _tap_texel_size(stack.coord_space))
 	for layer: GSTLayer in stack.layers:
-		for body_line: String in _layer_body_lines(layer, library, stack, codegen_result):
+		for body_line: String in _layer_body_lines(layer, library, stack, codegen_result, false, pass_texel):
 			lines.append(body_line)
 	lines.append("\t%s" % _output_line(stack, solo_layer_id))
+	if solo_layer_id == &"":
+		lines.append("\tCOLOR *= gst_modulate;")
 	lines.append("}")
 	return lines
 
@@ -483,7 +509,7 @@ static func _space_coord_source(coord_space: GSTStack.CoordSpace) -> String:
 
 
 ## Branches on bypass before kind dispatch (decision 26).
-static func _layer_body_lines(layer: GSTLayer, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult) -> Array[String]:
+static func _layer_body_lines(layer: GSTLayer, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult, in_tap: bool, pass_texel: bool) -> Array[String]:
 	var entry: GSTManifestEntry = library.get_entry(layer.entry)
 	if entry == null:
 		return []
@@ -498,7 +524,7 @@ static func _layer_body_lines(layer: GSTLayer, library: GSTLibrary, stack: GSTSt
 	if layer.coord != null:
 		return _generator_body_lines(layer, entry, stack)
 	if entry.samples_source:
-		return _filter_body_lines(layer, entry, library, stack, codegen_result)
+		return _filter_body_lines(layer, entry, library, stack, codegen_result, in_tap, pass_texel)
 	return _operator_body_lines(layer, entry, stack)
 
 
@@ -556,24 +582,26 @@ static func _bypassed_filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry
 
 
 static func _generator_body_lines(layer: GSTLayer, entry: GSTManifestEntry, stack: GSTStack) -> Array[String]:
-	var lines: Array[String] = _coord_block_lines(layer, stack)
+	var lines: Array[String] = _coord_block_lines(layer, stack, "space_coord")
 	var coord_var: String = GSTUniformNames.coord_var(layer.id)
 	var args: Array[String] = [coord_var]
 	for param: Dictionary in entry.params:
-		args.append(_param_arg(stack, layer, entry.function, param))
+		args.append(_param_arg(stack, layer, entry.function, param, _effective_unit(layer, entry)))
 	var glsl_type: String = "vec4" if entry.kind_out == GSTLayer.Kind.COLOR else "float"
 	lines.append("\t%s %s = %s(%s);" % [glsl_type, GSTUniformNames.local_var(layer.id), entry.function, ", ".join(args)])
 	return lines
 
 
 ## The `coord<id>` transform, scroll and warp lines of a layer with a coord
-## block. Shared by generators and source/image (decision 28).
-static func _coord_block_lines(layer: GSTLayer, stack: GSTStack) -> Array[String]:
+## block, transforming `input_coord`. Shared by generators, source/image
+## (decision 28), source/texture and source/screen (V0_3 decision 44).
+static func _coord_block_lines(layer: GSTLayer, stack: GSTStack, input_coord: String) -> Array[String]:
 	var lines: Array[String] = []
 	var coord: GSTCoordBlock = layer.coord
 	var coord_var: String = GSTUniformNames.coord_var(layer.id)
-	lines.append("\tvec2 %s = gst_transform(space_coord, %s, %s, %s);" % [
+	lines.append("\tvec2 %s = gst_transform(%s, %s, %s, %s);" % [
 		coord_var,
+		input_coord,
 		GSTUniformNames.coord_scale(layer.id),
 		GSTUniformNames.coord_rotation(layer.id),
 		GSTUniformNames.coord_offset(layer.id),
@@ -598,20 +626,27 @@ static func _warp_arg(stack: GSTStack, target_id: StringName) -> String:
 ## Sources have no function body: codegen reads the sampler directly.
 ## "texture" reads at the stack's coordinate space; "screen" always reads
 ## SCREEN_UV, independent of coord_space. "image" emits its coord block, then
-## samples its own `image` uniform at `coord<id>` (decision 28).
+## samples its own `image` uniform at `coord<id>` (decision 28). "texture" and
+## "screen" with a null coord block keep the plain sampling line; with a block
+## they emit it over `space_coord` (texture) or `SCREEN_UV` (screen) and sample
+## at `coord<id>` (V0_3 decision 44, owner B4).
 static func _source_body_lines(entry: GSTManifestEntry, layer: GSTLayer, stack: GSTStack) -> Array[String]:
 	var local: String = GSTUniformNames.local_var(layer.id)
-	if entry.id == "source/screen":
-		return ["\tvec4 %s = texture(gst_screen_texture, SCREEN_UV);" % local]
 	if entry.id == "source/image":
-		var lines: Array[String] = _coord_block_lines(layer, stack)
-		lines.append("\tvec4 %s = texture(%s, %s);" % [
+		var image_lines: Array[String] = _coord_block_lines(layer, stack, "space_coord")
+		image_lines.append("\tvec4 %s = texture(%s, %s);" % [
 			local,
 			GSTUniformNames.param_uniform(layer.id, entry.function, "image"),
 			GSTUniformNames.coord_var(layer.id),
 		])
-		return lines
-	return ["\tvec4 %s = texture(TEXTURE, space_coord);" % local]
+		return image_lines
+	var is_screen: bool = entry.id == "source/screen"
+	var sampler: String = "gst_screen_texture" if is_screen else "TEXTURE"
+	if layer.coord == null:
+		return ["\tvec4 %s = texture(%s, %s);" % [local, sampler, "SCREEN_UV" if is_screen else "space_coord"]]
+	var lines: Array[String] = _coord_block_lines(layer, stack, "SCREEN_UV" if is_screen else "space_coord")
+	lines.append("\tvec4 %s = texture(%s, %s);" % [local, sampler, GSTUniformNames.coord_var(layer.id)])
+	return lines
 
 
 ## Filter calling convention: filters cannot be GLSL functions (TEXTURE
@@ -632,22 +667,29 @@ static func _source_body_lines(entry: GSTManifestEntry, layer: GSTLayer, stack: 
 ## invocation-local error naming the filter layer and its entry on
 ## `codegen_result` and emits no lines for this layer: remove_layer's reset
 ## can leave a samples_source slot empty when no valid layer remains below.
-static func _filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult) -> Array[String]:
+static func _filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library: GSTLibrary, stack: GSTStack, codegen_result: GSTCodegenResult, in_tap: bool, pass_texel: bool) -> Array[String]:
 	var target_layer: GSTLayer = _filter_source_layer(layer, entry, stack, codegen_result)
 	if target_layer == null:
 		return []
 	var sample_prefix: String
 	var uv_source: String
+	var texel_source: String
+	var sample_suffix: String = ")"
 	if GSTStackOps.is_source_layer(stack, target_layer.id):
 		var mapping: Dictionary = _filter_sample_mapping(target_layer, library)
 		sample_prefix = "texture(%s, " % mapping["sampler"]
 		uv_source = mapping["uv"]
+		texel_source = _source_texel_size(target_layer, mapping["sampler"])
 	else:
 		sample_prefix = "%s(" % GSTUniformNames.tap_function(layer.id)
 		uv_source = "space_coord"
+		texel_source = "gst_texel" if in_tap else _tap_texel_size(stack.coord_space)
+		if pass_texel:
+			sample_suffix = ", gst_texel)"
 	var out_var: String = GSTUniformNames.local_var(layer.id)
+	var texel_size: String = texel_source if _effective_unit(layer, entry) == &"texel" else "vec2(1.0)"
 
-	var expanded: String = _expand_filter_template(entry, layer, stack, sample_prefix, uv_source, out_var, codegen_result)
+	var expanded: String = _expand_filter_template(entry, layer, stack, sample_prefix, sample_suffix, uv_source, texel_size, out_var, codegen_result)
 	if not codegen_result.error.is_empty():
 		return []
 
@@ -674,18 +716,93 @@ static func _filter_source_layer(layer: GSTLayer, entry: GSTManifestEntry, stack
 
 
 ## The `{sampler, uv}` a filter's GST_SAMPLE and GST_UV map to for its
-## source layer (decisions 21, 28): gst_screen_texture at SCREEN_UV for
+## source layer (decisions 21, 28, 44): gst_screen_texture at SCREEN_UV for
 ## source/screen, the layer's own `image` uniform at coord<src> for
-## source/image, TEXTURE at UV for source/texture.
+## source/image, TEXTURE at UV for source/texture. A source/screen or
+## source/texture layer with a coord block maps GST_UV to coord<src>.
 static func _filter_sample_mapping(source_layer: GSTLayer, library: GSTLibrary) -> Dictionary:
+	var coord_var: String = GSTUniformNames.coord_var(source_layer.id)
+	var has_block: bool = source_layer.coord != null
 	if source_layer.entry == "source/screen":
-		return {"sampler": "gst_screen_texture", "uv": "SCREEN_UV"}
+		return {"sampler": "gst_screen_texture", "uv": coord_var if has_block else "SCREEN_UV"}
 	if source_layer.entry == "source/image":
 		return {
 			"sampler": GSTUniformNames.param_uniform(source_layer.id, library.get_entry(source_layer.entry).function, "image"),
-			"uv": GSTUniformNames.coord_var(source_layer.id),
+			"uv": coord_var,
 		}
-	return {"sampler": "TEXTURE", "uv": "UV"}
+	return {"sampler": "TEXTURE", "uv": coord_var if has_block else "UV"}
+
+
+## What GST_TEXEL reads for a `texel` filter over a source layer (V0_3
+## decision 38): the sampled texture's own texel size. `sampler` is the
+## mapping's sampler, the image uniform for source/image.
+static func _source_texel_size(source_layer: GSTLayer, sampler: String) -> String:
+	if source_layer.entry == "source/screen":
+		return "SCREEN_PIXEL_SIZE"
+	if source_layer.entry == "source/image":
+		return "(1.0 / vec2(textureSize(%s, 0)))" % sampler
+	return TEXTURE_TEXEL_EXPRESSION
+
+
+## What GST_TEXEL reads for a `texel` filter over a tap (any non-source
+## input): one pixel of the node in the stack's coordinate space.
+static func _tap_texel_size(coord_space: GSTStack.CoordSpace) -> String:
+	match coord_space:
+		GSTStack.CoordSpace.SCREEN_UV:
+			return "SCREEN_PIXEL_SIZE"
+		GSTStack.CoordSpace.LOCAL:
+			return "(1.0 / gst_rect_size)"
+		_:
+			return TEXTURE_TEXEL_EXPRESSION
+
+
+## True when a texel-unit filter sits inside some tap function and reads
+## GST_TEXEL from the node (a source/image input keeps its own textureSize,
+## valid in any function). Such a stack declares `gst_texel` in fragment() and
+## passes it to every tap function.
+static func _stack_needs_gst_texel(stack: GSTStack, library: GSTLibrary) -> bool:
+	for layer: GSTLayer in stack.layers:
+		if not GSTStackOps.is_tapping_filter(stack, layer.id, library):
+			continue
+		var entry: GSTManifestEntry = library.get_entry(layer.entry)
+		if _is_bypassed(layer, entry):
+			continue
+		var closure: Array[StringName] = GSTStackOps.tap_closure(stack, layer.id, library, true)
+		for member_id: StringName in closure:
+			var member: GSTLayer = GSTStackOps.find_layer(stack, member_id)
+			var member_entry: GSTManifestEntry = library.get_entry(member.entry)
+			if member_entry == null or not member_entry.samples_source or member.coord != null or member_entry.is_source() or _is_bypassed(member, member_entry):
+				continue
+			if _effective_unit(member, member_entry) != &"texel":
+				continue
+			var input_layer: GSTLayer = GSTStackOps.find_layer(stack, member.slots.get(member_entry.inputs[0]["name"], &""))
+			if input_layer != null and input_layer.entry == "source/image":
+				continue
+			return true
+	return false
+
+
+## The unit a layer's params are read in: its `unit` when the entry's template
+## uses GST_TEXEL, else `uv`. A filter without the token (dither) ignores it.
+static func _effective_unit(layer: GSTLayer, entry: GSTManifestEntry) -> StringName:
+	if layer.unit == &"texel" and entry.code.contains("GST_TEXEL"):
+		return &"texel"
+	return &"uv"
+
+
+## The first `texel` layer whose entry's offset param lacks `texel_min`,
+## `texel_max` or `texel_default`, as an error naming the layer, entry and
+## param, else "". An offset param is one the template multiplies by
+## GST_TEXEL.
+static func _texel_range_error(stack: GSTStack, library: GSTLibrary) -> String:
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = library.get_entry(layer.entry)
+		if entry == null or _effective_unit(layer, entry) != &"texel":
+			continue
+		for param: Dictionary in entry.params:
+			if entry.code.contains("GST_PARAM(%s) * GST_TEXEL" % param["name"]) and not GSTManifestEntry.has_texel_range(param):
+				return "layer %s (entry %s) uses texel units but param %s has no texel_min, texel_max and texel_default" % [String(layer.id), entry.id, param["name"]]
+	return ""
 
 
 ## GST_SAMPLE( and GST_PARAM( take a balanced parenthesized argument, found
@@ -693,10 +810,10 @@ static func _filter_sample_mapping(source_layer: GSTLayer, library: GSTLibrary) 
 ## GST_SAMPLE(uv + vec2(x, y))) does not break the match. GST_PARAM maps
 ## through _param_arg, so a linked filter param reads the link expression
 ## (decision 29). An unknown param name keeps the plain uniform form.
-static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, stack: GSTStack, sample_prefix: String, uv_source: String, out_var: String, codegen_result: GSTCodegenResult) -> String:
+static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, stack: GSTStack, sample_prefix: String, sample_suffix: String, uv_source: String, texel_size: String, out_var: String, codegen_result: GSTCodegenResult) -> String:
 	var body: String = entry.code
 	var sample_mapper: Callable = func(arg: String) -> String:
-		return "%s%s)" % [sample_prefix, arg]
+		return "%s%s%s" % [sample_prefix, arg, sample_suffix]
 	body = _expand_balanced_calls(body, "GST_SAMPLE(", sample_mapper, codegen_result)
 	if not codegen_result.error.is_empty():
 		return ""
@@ -704,12 +821,13 @@ static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, st
 		var param_name: String = arg.strip_edges()
 		for param: Dictionary in entry.params:
 			if String(param["name"]) == param_name:
-				return _param_arg(stack, layer, entry.function, param)
+				return _param_arg(stack, layer, entry.function, param, _effective_unit(layer, entry))
 		return GSTUniformNames.param_uniform(layer.id, entry.function, param_name)
 	body = _expand_balanced_calls(body, "GST_PARAM(", param_mapper, codegen_result)
 	if not codegen_result.error.is_empty():
 		return ""
 	body = body.replace("GST_UV", uv_source)
+	body = body.replace("GST_TEXEL", texel_size)
 	body = body.replace("GST_OUT", out_var)
 
 	var stray_idx: int = body.find("GST_")
@@ -763,7 +881,7 @@ static func _operator_body_lines(layer: GSTLayer, entry: GSTManifestEntry, stack
 	for input: Dictionary in entry.inputs:
 		args.append(_slot_arg(stack, layer, input))
 	for param: Dictionary in entry.params:
-		args.append(_param_arg(stack, layer, entry.function, param))
+		args.append(_param_arg(stack, layer, entry.function, param, _effective_unit(layer, entry)))
 	var glsl_type: String = "vec4" if entry.kind_out == GSTLayer.Kind.COLOR else "float"
 	var line: String = "\t%s %s = %s(%s);" % [glsl_type, GSTUniformNames.local_var(layer.id), entry.function, ", ".join(args)]
 	return [line]

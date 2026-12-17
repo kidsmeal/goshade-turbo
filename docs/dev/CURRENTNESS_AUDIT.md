@@ -86,6 +86,9 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [ ] addons/goshade_turbo/ui/gst_main_panel.gd:1982-1985,2073-2074: no smoke item asserts the older-export overwrite prompt or reopen message; add a selector-6 item on a P5 fixture once `BODY_REVISION = 2` (phase 3, v0.3) -> phase 4
 - [ ] tests/test_overwrite_check.gd:528-529: fixture test branches on `GSTCodegen.BODY_REVISION`; replace with fixed `older = true` assertions when phase 4 sets it to `2` (phase 3, v0.3) -> phase 4
 - [ ] docs/canon/codegen.md:48, docs/canon/glossary.md:32, docs/canon/design-rules.md:23, docs/USAGE.md:128-131: lack `gen`, `BODY_REVISION`, `older` (phase 3, v0.3) -> phase 12
+- [ ] addons/goshade_turbo/ui/gst_material_sync.gd:153: unset param on a `texel` layer previews at the `uv` default; route through `GSTManifestEntry.param_range` (phase 4, v0.3) -> phase 5, added to its Files
+- [ ] docs/canon/codegen.md:31-32: `GST_TEXEL` token and block-source `GST_UV` mapping (`coord<src>`) missing (phase 4, v0.3) -> phase 12
+- [ ] tests/run_export_render_checks.gd:121-122: `fixed:outline_texel_32x64` measures a 1.5-texel band (window `[2, 4]` px); cause unverified (linear filtering suspected); document in `docs/USAGE.md` (phase 12), re-tune in phase 7 (phase 4, v0.3)
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
 

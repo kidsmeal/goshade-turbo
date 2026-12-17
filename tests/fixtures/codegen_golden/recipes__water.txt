@@ -17,8 +17,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[5.19999980926514,1.70000004768372],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,2.0],"scroll":[0.0299999993294477,0.0149999996647239],"warp_strength":0.4,"warp_x":"0","warp_y":"1"},"entry":"generative/fbm","id":"2","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/gradient_map","id":"3","kind_out":1,"params":{"color_a":[0.0399999991059303,0.119999997317791,0.300000011920929,1.0],"color_b":[0.850000023841858,0.949999988079071,1.0,1.0]},"slots":{"t":"2"}}],"next_id":4,"output_alpha":"none","output_color":"3","schema":2}
+// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[5.19999980926514,1.70000004768372],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,2.0],"scroll":[0.0299999993294477,0.0149999996647239],"warp_strength":0.4,"warp_x":"0","warp_y":"1"},"entry":"generative/fbm","id":"2","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/gradient_map","id":"3","kind_out":1,"params":{"color_a":[0.0399999991059303,0.119999997317791,0.300000011920929,1.0],"color_b":[0.850000023841858,0.949999988079071,1.0,1.0]},"slots":{"t":"2"}}],"next_id":4,"output_alpha":"none","output_color":"3","schema":2}
 shader_type canvas_item;
+
+varying vec4 gst_modulate;
 
 group_uniforms L00_snoise;
 uniform vec2 l0_scale = vec2(3.0, 3.0);
@@ -90,6 +92,10 @@ vec4 gradient_map(float t, vec4 color_a, vec4 color_b) {
 	return mix(color_a, color_b, clamp(t, 0.0, 1.0));
 }
 
+void vertex() {
+	gst_modulate = COLOR;
+}
+
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
@@ -102,4 +108,5 @@ void fragment() {
 	float l2 = fbm(coord2, l2_fbm_octaves, l2_fbm_gain);
 	vec4 l3 = gradient_map(l2, l3_gradient_map_color_a, l3_gradient_map_color_b);
 	COLOR = vec4(l3.rgb, 1.0);
+	COLOR *= gst_modulate;
 }

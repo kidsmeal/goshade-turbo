@@ -1,9 +1,10 @@
 extends SceneTree
 
 ## Writes the golden codegen fixtures read by tests/test_untapped_codegen_golden.gd:
-## one tests/fixtures/codegen_golden/<recipes|stacks>__<stem>.txt per untapped
-## stack in golden scope, holding GSTCodegen.generate_result(...).code in full.
-## Run before any codegen edit, and only to add a new stack's fixture:
+## one tests/fixtures/codegen_golden/<recipes|stacks>__<stem>.txt per stack in
+## golden scope, tapped stacks included, holding
+## GSTCodegen.generate_result(...).code in full. Run when a codegen body change
+## re-freezes the fixtures (GSTCodegen.BODY_REVISION), or to add a new stack's:
 ## godot --headless --path . -s res://tests/capture_codegen_golden.gd
 ## Existing fixtures are overwritten, so review `git diff` after a run.
 
@@ -23,9 +24,6 @@ func _initialize() -> void:
 			failures += 1
 			continue
 		var stack: GSTStack = load_result["stack"] as GSTStack
-		if GoldenTest.is_tapped(stack):
-			print("CAPTURE skip (tapped) %s" % entry["path"])
-			continue
 		var result: GSTCodegenResult = GSTCodegen.generate_result(stack, library)
 		if not result.ok():
 			print("CAPTURE FAIL %s: %s" % [entry["path"], result.error])

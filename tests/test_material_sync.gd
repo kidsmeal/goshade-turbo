@@ -283,6 +283,11 @@ func test_solo_variant_compiles_and_differs_from_main_only_in_the_output_line() 
 
 	var main_lines: PackedStringArray = main_code.split("\n")
 	var solo_lines: PackedStringArray = solo_code.split("\n")
+	var multiply_index: int = main_lines.find("\tCOLOR *= gst_modulate;")
+	assert_true(multiply_index != -1, "the main output carries the modulate multiply, the solo output does not")
+	assert_eq(solo_lines.find("\tCOLOR *= gst_modulate;"), -1, "solo output carries no modulate multiply (plan P9)")
+	if multiply_index != -1:
+		main_lines.remove_at(multiply_index)
 	assert_eq(main_lines.size(), solo_lines.size(), "main and solo output have the same line count")
 	var diff_count: int = 0
 	var diff_index: int = -1

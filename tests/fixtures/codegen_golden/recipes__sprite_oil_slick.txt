@@ -17,8 +17,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","layers":[{"coord":null,"entry":"source/texture","id":"0","kind_out":1,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[6.0,6.0],"scroll":[0.100000001490116,0.0500000007450581],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/hue_shift","id":"2","kind_out":1,"params":{"shift":0.35},"slots":{"color":"0"}},{"coord":null,"entry":"color/mix","id":"3","kind_out":1,"params":{},"slots":{"a":"0","b":"2","mask":"1"}}],"next_id":4,"output_alpha":"texture","output_color":"3","schema":2}
+// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":null,"entry":"source/texture","id":"0","kind_out":1,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[6.0,6.0],"scroll":[0.100000001490116,0.0500000007450581],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/hue_shift","id":"2","kind_out":1,"params":{"shift":0.35},"slots":{"color":"0"}},{"coord":null,"entry":"color/mix","id":"3","kind_out":1,"params":{},"slots":{"a":"0","b":"2","mask":"1"}}],"next_id":4,"output_alpha":"texture","output_color":"3","schema":2}
 shader_type canvas_item;
+
+varying vec4 gst_modulate;
 
 group_uniforms L01_voronoi;
 uniform vec2 l1_scale = vec2(6.0, 6.0);
@@ -74,6 +76,10 @@ vec4 color_mix(vec4 a, vec4 b, float mask) {
 	return mix(a, b, mask);
 }
 
+void vertex() {
+	gst_modulate = COLOR;
+}
+
 void fragment() {
 	vec2 space_coord = UV;
 	vec4 l0 = texture(TEXTURE, space_coord);
@@ -83,4 +89,5 @@ void fragment() {
 	vec4 l2 = hue_shift(l0, l2_hue_shift_shift);
 	vec4 l3 = color_mix(l0, l2, l1);
 	COLOR = vec4(l3.rgb, texture(TEXTURE, UV).a);
+	COLOR *= gst_modulate;
 }

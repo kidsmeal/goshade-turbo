@@ -22,6 +22,9 @@ params = Array[Dictionary]([{
 "max": 0.02,
 "min": 0.0,
 "name": "offset",
+"texel_default": 1.0,
+"texel_max": 8.0,
+"texel_min": 0.0,
 "type": "float",
 "label": "Channel offset",
 "description": "Shift distance in UV units; 0 is no split."
@@ -30,9 +33,9 @@ coord = false
 samples_source = true
 taps = 4
 depends = Array[String]([])
-code = "float r = GST_SAMPLE(GST_UV + vec2(GST_PARAM(offset), 0.0)).r;
+code = "float r = GST_SAMPLE(GST_UV + vec2(1.0, 0.0) * GST_PARAM(offset) * GST_TEXEL).r;
 float g = GST_SAMPLE(GST_UV).g;
-float b = GST_SAMPLE(GST_UV - vec2(GST_PARAM(offset), 0.0)).b;
+float b = GST_SAMPLE(GST_UV - vec2(1.0, 0.0) * GST_PARAM(offset) * GST_TEXEL).b;
 float a = GST_SAMPLE(GST_UV).a;
 GST_OUT = vec4(r, g, b, a);
 "

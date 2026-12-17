@@ -133,7 +133,7 @@ func test_stack_without_v0_3_fields_keeps_its_schema_2_header_byte_for_byte() ->
 	var invert: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)
 	GSTStackOps.assign_slot(stack, invert.id, "x", fbm.id, lib)
 	stack.output_color = invert.id
-	var line: String = GSTHeader.header_line(stack, lib)
+	var line: String = GSTHeader.header_line(stack, lib, 1)
 	assert_eq(line.replace("\"schema\":2", "\"schema\":1"), SCHEMA_1_HEADER, "header differs from the v0.1 header only in schema")
 	assert_false(line.contains("\"unit\""), "no unit key")
 	assert_false(line.contains("\"exposed\""), "no exposed key")

@@ -22,6 +22,9 @@ params = Array[Dictionary]([{
 "max": 0.02,
 "min": 0.0,
 "name": "radius",
+"texel_default": 1.0,
+"texel_max": 8.0,
+"texel_min": 0.0,
 "type": "float",
 "label": "Blur radius",
 "description": "Sample spacing in UV units; 0 is no blur."
@@ -33,7 +36,7 @@ depends = Array[String]([])
 code = "vec4 sum = vec4(0.0);
 for (int x = -1; x <= 1; x++) {
 	for (int y = -1; y <= 1; y++) {
-		sum += GST_SAMPLE(GST_UV + vec2(float(x), float(y)) * GST_PARAM(radius));
+		sum += GST_SAMPLE(GST_UV + vec2(float(x), float(y)) * GST_PARAM(radius) * GST_TEXEL);
 	}
 }
 GST_OUT = sum / 9.0;

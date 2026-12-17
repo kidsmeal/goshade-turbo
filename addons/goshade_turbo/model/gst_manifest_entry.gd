@@ -22,7 +22,9 @@ extends Resource
 @export var inputs: Array[Dictionary] = []
 ## Slider schema: [{name, type, min, max, default, label, description}].
 ## label and description are required editor metadata; serialization and
-## uniform names use name. Optional editor: "color_rgb" presents a vec3 as a
+## uniform names use name. An offset param of a `GST_TEXEL` filter also carries
+## `texel_min`, `texel_max` and `texel_default`, its range for a `texel` layer.
+## Optional editor: "color_rgb" presents a vec3 as a
 ## native RGB color picker. A `type: "texture"` param (decision 27) carries
 ## no min or max: its value is a Texture2D or null. It may carry a `default`
 ## `res://` path string that param_default() loads; with no `default` key an
@@ -62,6 +64,15 @@ extends Resource
 ##   instead of returning. The local is `float` for `kind_out: 0` and `vec4`
 ##   for `kind_out: 1`.
 ## - `GST_PARAM(name)` -> the param's uniform name.
+## - `GST_TEXEL` -> a `vec2`, the size of one texel. `vec2(1.0)` for a layer
+##   whose `unit` is `uv`; for `texel` it follows what the filter reads:
+##   `TEXTURE_PIXEL_SIZE` (source/texture, a tap in uv space),
+##   `SCREEN_PIXEL_SIZE` (source/screen, a tap in screen_uv space),
+##   `1.0 / vec2(textureSize(<image uniform>, 0))` (source/image) or
+##   `1.0 / gst_rect_size` (a tap in local space). A template multiplies every
+##   use of an offset param as `GST_PARAM(<param>) * GST_TEXEL` in a `vec2`
+##   position, and that param carries `texel_min`, `texel_max` and
+##   `texel_default` (param_range()).
 ## No `gst_self_texture` uniform exists; `source/texture` reads TEXTURE
 ## directly.
 @export var samples_source: bool = false
@@ -108,3 +119,18 @@ static func param_default(param: Dictionary) -> Variant:
 			return null
 		return ResourceLoader.load(path, "Texture2D") as Texture2D
 	return param["default"]
+
+
+## True when `param` carries all three of `texel_min`, `texel_max` and
+## `texel_default`.
+static func has_texel_range(param: Dictionary) -> bool:
+	return param.has("texel_min") and param.has("texel_max") and param.has("texel_default")
+
+
+## `{min, max, default}` of a float or int `param` for a layer of `unit`: the
+## `texel_*` keys for `&"texel"` when the param has a full texel range, else
+## `min`, `max` and `default`. Every reader of a param range goes through this.
+static func param_range(param: Dictionary, unit: StringName) -> Dictionary:
+	if unit == &"texel" and has_texel_range(param):
+		return {"min": param["texel_min"], "max": param["texel_max"], "default": param["texel_default"]}
+	return {"min": param["min"], "max": param["max"], "default": param["default"]}

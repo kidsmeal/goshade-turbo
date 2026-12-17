@@ -38,10 +38,10 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
   - Alternative: write `gen: 2` in phase `3` and accept a header-only fixture re-freeze there.
 - **B2, resolved 2026-12-14 (owner): recommendation accepted.** Decision 39: "the panel offers re-export". The design names no control.
   - Recommendation: no new control. The Reopen Shader message reads `<path> was exported by an older version of GoShade Turbo. Export to update it.`; the user re-exports through the existing Export command.
-- **B3, blocks phase `4`.** Texel ranges (`texel_min`, `texel_max`, `texel_default`) for `box_blur.radius`, `chromatic_split.offset`, `outline.thickness`, `pixelate.cell_size`, `slope_light.radius`. Decision 38 assigns the values to the owner during the recipe re-tune.
+- **B3, resolved 2026-12-17 (owner): starting texel ranges (min / max / default): `box_blur.radius` `0`/`8`/`1`, `chromatic_split.offset` `0`/`8`/`1`, `outline.thickness` `0.5`/`8`/`1`, `pixelate.cell_size` `1`/`64`/`4`, `slope_light.radius` `0.5`/`16`/`2`. Phase 7 re-tunes.** Texel ranges (`texel_min`, `texel_max`, `texel_default`) for `box_blur.radius`, `chromatic_split.offset`, `outline.thickness`, `pixelate.cell_size`, `slope_light.radius`. Decision 38 assigns the values to the owner during the recipe re-tune.
   - Phase `4` needs initial values: codegen emits `hint_range` and the default from them, and the harness texel cases render with them.
   - Recommendation: owner supplies initial values before phase `4`; phase `7` (re-tune) adjusts them.
-- **B4, blocks phase `4`.** Input coordinate of the `source/screen` coord block.
+- **B4, resolved 2026-12-17 (owner): recommendation accepted.** Input coordinate of the `source/screen` coord block.
   - Decision 44: `_source_body_lines` emits `_coord_block_lines`, which transforms `space_coord`. Today `source/screen` samples `SCREEN_UV` in every coord space.
   - With `space_coord`, a new `source/screen` layer with an identity block samples the screen at `UV` in a `uv` stack, which differs from today's output.
   - Recommendation: the `source/screen` block transforms `SCREEN_UV`; `source/texture` transforms `space_coord` (its current input). An identity block then equals today's sampling for both.
@@ -58,7 +58,7 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
   - Recommendation: never saved (`GSTDocument.current_path` empty). Unsaved edits do not disable Apply; Apply exports the in-memory stack.
 - **B10, blocks phase `11`.** Apply button placement and reason display. Decision 42 says "a panel button" only. Owner rule: ascii mockup before non-trivial UI.
   - Recommendation: next to `Export` in the toolbar; the disabled reason shows as read-only text below the control (`docs/canon/editor-ui.md` "Ineffective controls are read-only with the reason shown below them") and as the button tooltip.
-- **C1, conditional on phase `4` harness outcome, blocks phase `5` onward.** Decision 38 marks two expansions unverified: `TEXTURE_PIXEL_SIZE` on a textureless `ColorRect`, and `TEXTURE_PIXEL_SIZE` / `SCREEN_PIXEL_SIZE` inside a `gst_tap_l<id>` function.
+- **C1, triggered at phase `4` (2026-12-17), resolved by owner addendum to decision 38 in `V0_3_DESIGN_reviewed.md` (tap functions take a `gst_texel` argument; textureless nodes fall back to `fwidth(UV)`). Applied as a phase `4` fix pass.** Decision 38 marks two expansions unverified: `TEXTURE_PIXEL_SIZE` on a textureless `ColorRect`, and `TEXTURE_PIXEL_SIZE` / `SCREEN_PIXEL_SIZE` inside a `gst_tap_l<id>` function.
   - On a compile failure or a failed render case: stop; design addendum required (owner).
 - **C2, conditional on phase `1` harness outcome.** The design expects only the modulate case to fail before decision 37.
   - Any other failing case that no v0.3 phase fixes: stop after phase `1`; owner review.
@@ -212,7 +212,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 4: One codegen body change
 
-**Status:** pending
+**Status:** committed (2026-12-17)
 
 **Goal:** Emit modulate, the `GST_TEXEL` token with the `unit` field, and source coord blocks in one codegen change, bump `BODY_REVISION` to `2`, and re-freeze the golden fixtures once.
 
@@ -257,7 +257,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `golden fixtures checked: 81`; golden diff reviewed as above and recorded.
 - Any failure of `fixed:texel_colorrect` or `fixed:texel_in_tap` triggers C1.
 
-**Blockers:** B3, B4.
+**Blockers:** none (B3, B4 resolved 2026-12-17).
 
 **Wired-by:** phase `5` (`param_range` read by `GSTLayer` and `GSTRandomize`).
 
@@ -270,6 +270,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 **Files:**
 - `addons/goshade_turbo/model/gst_layer.gd` (`_get_property_list` hint and `_get` default through `param_range`).
 - `addons/goshade_turbo/ui/gst_randomize.gd` (range through `param_range`).
+- `addons/goshade_turbo/ui/gst_material_sync.gd` (`:153` unset-param default through `param_range`; added at phase 4 review).
 - `addons/goshade_turbo/ui/gst_undo.gd` (one helper beside `_write_texture_defaults` sets `unit = &"texel"` when the entry's `code` contains `GST_TEXEL`; called from every add path that calls `GSTStackOps.add_layer`).
 - Five filter manifests (`description` text per B5).
 - `tests/test_randomize_range.gd`, `tests/test_texel_editor.gd` (new).
@@ -285,7 +286,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 **Exit criteria:** tests pass; golden fixtures unchanged.
 
-**Blockers:** B5. C1 from phase `4`.
+**Blockers:** B5.
 
 ## Phase 6: Source coord blocks in the editor
 

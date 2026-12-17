@@ -103,7 +103,7 @@ func test_template_guards_the_radius_divisor() -> void:
 	if entry == null:
 		assert_not_null(entry, "filter/slope_light manifest is indexed")
 		return
-	assert_true(entry.code.contains("2.0 * max(GST_PARAM(radius), 0.00001)"), "the slope divisor is guarded above zero")
+	assert_true(entry.code.contains("2.0 * max(GST_PARAM(radius) * GST_TEXEL, vec2(0.00001))"), "the slope divisor is guarded above zero")
 	assert_eq(entry.code.count("GST_SAMPLE("), 4, "four taps")
 
 

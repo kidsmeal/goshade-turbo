@@ -4,6 +4,9 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
+### 2026-12-17
+- add codegen revision header key and older-export check `e19f347`
+
 ### 2026-12-14
 - add schema 4 with unit and exposed layer fields `c038bce`
 - add export render harness for v0.3 decision 40 `fc9d82a`

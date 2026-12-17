@@ -62,8 +62,14 @@ Each line was checked against `main` at `d2d3a17`.
   - A tap input (any non-source layer, `FIELD_TAPS_reviewed.md` section 1), by stack coord space: `uv` reads `TEXTURE_PIXEL_SIZE`, `screen_uv` reads `SCREEN_PIXEL_SIZE`, `local` reads `1.0 / gst_rect_size`. One texel is one pixel of the node.
 - Rejected: `fwidth(space_coord)`. Its value changes with camera zoom and node scale.
 - Rejected: converting stored UV values on load. The result depends on the texture size at load time.
-- Unverified: `TEXTURE_PIXEL_SIZE` on a node with no texture (`ColorRect`). Decision 40 carries it as a fixed case.
-- Unverified: `TEXTURE_PIXEL_SIZE` and `SCREEN_PIXEL_SIZE` inside a `gst_tap_l<id>` file-scope function, where a nested filter's template expands. Decision 40 carries it as a fixed case.
+- Addendum 2026-12-17 (owner, after phase 4 C1). Both unverified expansions failed on 4.4 and 4.7, all renderers:
+  - Inside a `gst_tap_l<id>` function, `TEXTURE_PIXEL_SIZE` and `SCREEN_PIXEL_SIZE` are `Unknown identifier` (fragment-only built-ins).
+  - On a textureless `ColorRect`, `TEXTURE_PIXEL_SIZE` reads `(0.996, 0.996)`, one pixel of a 1x1 default texture.
+- Resolution, tap functions: codegen computes `vec2 gst_texel` once in `fragment()` from the expansion rules above and passes it as a trailing `vec2 gst_texel` argument to every `gst_tap_l<id>` function, including nested calls. `GST_TEXEL` inside a tap function expands to that argument. Rejected: a varying set in `vertex()`; varying access from custom functions is unverified.
+- Resolution, textureless nodes: where the expansion is `TEXTURE_PIXEL_SIZE`, codegen emits `(TEXTURE_PIXEL_SIZE.x > 0.75 ? fwidth(UV) : TEXTURE_PIXEL_SIZE)`. A node with no real texture gets one screen pixel in UV units, which equals one node pixel at scale `1`.
+  - Amends the rejection of `fwidth` above for this case only: a textureless node has no texel grid.
+  - Limit: a real texture 1 px wide also takes the `fwidth` branch.
+  - Limit: on a scaled or zoomed textureless node, the size follows screen pixels.
 - Bundled recipes are re-tuned to `texel` in build phase 3.
 
 39. Codegen revision in the header.

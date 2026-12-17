@@ -5454,3 +5454,44 @@ HEAD `c038bce` plus the uncommitted phase 3 diff. Isolated `APPDATA`/`LOCALAPPDA
 - Not covered by smoke: the older-export prompt text in `_export_stack_to_path` and the older reopen message in `_reopen_shader_path_for`. Unit tests cover `GSTExport.write` and `reopen` results (`older`); no smoke item drives the dialog text for `gen < BODY_REVISION`.
 - Real-input check: `tests/test_overwrite_check.gd` `test_pre_v0_3_export_fixtures_check_against_the_current_revision` runs `GSTOverwriteCheck.check` and `GSTExport.reopen` on the three `tests/fixtures/pre_v0_3_exports/` files; at revision `1` none is older and none differs.
 - Review round 1 fix-now (2026-12-14): `GSTOverwriteCheck.check` computes `older` before `generate_result` and returns it on regeneration failure. Red on `4.4` before the fix: `GST tests: 31 file(s), 362 test method(s), 4 failure(s)` (all `test_older_export_that_fails_to_regenerate_reports_older_not_hand_edited`). After, `4.4` and `4.7` headless, exit `0`: `GST tests: 31 file(s), 362 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. `project.godot` unchanged.
+
+### v0.3 phase 4: one codegen body change (2026-12-17)
+
+HEAD `e19f347` plus the uncommitted phase 4 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. `GSTCodegen.BODY_REVISION = 2`. Owner B3 (texel ranges) and B4 (`source/screen` block transforms `SCREEN_UV`, `source/texture` block transforms `space_coord`) applied. Phase blocked by C1: both unverified `TEXTURE_PIXEL_SIZE` cases fail.
+
+- Unit baseline before the phase (phase 3 record): `GST tests: 31 file(s), 362 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
+- Red, `4.4` headless, tests written before implementation, with `GSTManifestEntry.param_range` and `has_texel_range` stubs only: `GST tests: 34 file(s), 398 test method(s), 514 failure(s)`. Before the stubs, `tests/test_texel_unit.gd` failed to load: `SCRIPT ERROR: Parse Error: Static function "has_texel_range()" not found in base "GSTManifestEntry".`
+- Unit `4.4` after the change, exit `1`: `GST tests: 34 file(s), 398 test method(s), 2 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: FAIL, child process exit code 1, output contains "ERROR:"`.
+- Unit `4.7` after the change, exit `1`: `GST tests: 34 file(s), 398 test method(s), 2 failure(s)`, `golden fixtures checked: 81`.
+- Both failures are `tests/test_texel_unit.gd` `test_texel_filter_nested_in_a_tap_function_compiles_for_every_space` for `uv` and `screen_uv`: `SHADER ERROR: Unknown identifier in expression: 'TEXTURE_PIXEL_SIZE'.` and `'SCREEN_PIXEL_SIZE'.` for a `texel` filter expanded inside a `gst_tap_l<id>` function. The `local` space case (`1.0 / gst_rect_size`) compiles.
+- Golden re-freeze: `capture_codegen_golden.gd` on `4.4`, `CAPTURE written=81 failures=0`. `79` fixtures changed, `2` added (`recipes__clouds.txt`, `stacks__ref_filter_slope_light.txt`). Diff over the `79`: `640` insertions, `87` deletions. Every changed line is one of: `varying vec4 gst_modulate;` (`79`), `void vertex() {` and its `gst_modulate = COLOR;` and `}` (`79` each), `COLOR *= gst_modulate;` (`79`), the header `"gen":2` (`79` header lines), or a rewritten template line (outline `4` lines in `2` fixtures, pixelate `1`, chromatic_split `2`, box_blur `1`, each now `* vec2(1.0)`).
+- Harness on `4.7`, exit `1` on `--rendering-driver opengl3`, `--rendering-method mobile`, `--rendering-method forward_plus`, identical results: `run_export_render_checks: FAIL, 93 case(s)`.
+  - `fixed:modulate PASS max_delta=0.0078` (was `0.9176`). `_tinted` unchanged.
+  - `fixed:non_square PASS max_delta=0.0000`, `fixed:atlas PASS max_delta=0.0000`, `fixed:schema3_uv_regression PASS max_delta=0.0000` (images byte-identical). All `86` stack cases `PASS max_delta=0.0000`.
+  - `fixed:outline_texel_32x64 PASS`: measured `band_x=3 px band_y=3 px` at `2 px per texel` (1.5 texel on both axes).
+  - `fixed:texel_colorrect FAIL max_delta=1.0000`: the texel render is uniformly `(0.0, 0.0, 0.0, 1.0)`.
+  - `fixed:texel_in_tap FAIL`: `SHADER ERROR: Unknown identifier in expression: 'TEXTURE_PIXEL_SIZE'.`, export did not load as a `Shader`.
+  - `observe:pixel_size`: `TEXTURE_PIXEL_SIZE` read in `fragment()` is `(0.99608, 0.99608)` on a `128 px` textureless `ColorRect` (a node pixel would be `(0.00781, 0.00781)`), and `(0.03113, 0.01569)` on a `32x64` `Sprite2D` (expected `(0.03125, 0.01563)`).
+  - `observe:colorrect_color`: a `ColorRect` with `color = (0, 1, 0, 1)` running the export renders mean `(0.0, 0.1172, 0.0, 1.0)`; the white `ColorRect` renders `(0.1172, 0.1172, 0.1172, 1.0)`. The export multiplies by the node's `color`.
+- `run_render_checks.gd` (`run_render_checks: PASS, 86 stack(s) checked`), `run_recipe_motion_checks.gd` (`RECIPE_MOTION SUMMARY PASS`) and `run_tap_probe_render.gd` (`run_tap_probe_render: PASS, child exit 0 and no error markers in output`) on `4.7`: exit `0` on Compatibility and Forward+.
+- Editor smoke selector `6` on `4.4`, `--editor --rendering-method gl_compatibility`, isolated project copy imported on `4.4`, exit `0`: `SMOKE SUMMARY pass=19 fail=0`. New items: `10` (older reopen message `Reopen Shader: <path> was exported by an older version of GoShade Turbo. Export to update it.`), `11` (overwrite prompt `<path> was exported by an older version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?`, file unchanged until confirmed, rewrite carries `"gen":2`). A first run failed item `10` on the `Reopen Shader: ` prefix in the expected string; the expectation was corrected, not the product.
+- `git status` after the `4.7` runs: no `project.godot` or `addons/goshade_turbo/library/` churn beyond the five filter manifests this phase edits.
+- Not applied: `gst_material_sync.gd:153` reads `param["default"]` for an unset param, so a `texel` layer with no stored value previews at the `uv` default while the export declares the texel default. No layer is `texel` until phase 5, so no stack is affected yet.
+
+- `tests/test_tap_codegen.gd` (plan Files list) is untouched: `uv` tap signatures are unchanged, and `gst_texel` tap coverage is in `tests/test_texel_unit.gd`.
+
+#### v0.3 phase 4 C1 fix (2026-12-17, decision 38 addendum)
+
+Applied the owner addendum of 2026-12-17: `vec2 gst_texel` computed once in `fragment()` and passed as a trailing argument to every `gst_tap_l<id>` function; `TEXTURE_PIXEL_SIZE` expansions emit `(TEXTURE_PIXEL_SIZE.x > 0.75 ? fwidth(UV) : TEXTURE_PIXEL_SIZE)`. `gst_texel` and the extra argument are emitted only when a `texel` filter sits in a tap closure (`_stack_needs_gst_texel`), so `uv` stacks are unchanged.
+
+- Unit `4.4` and `4.7` headless, exit `0` each: `GST tests: 34 file(s), 398 test method(s), 0 failure(s)`, `golden fixtures checked: 81`. No golden fixture changed (no re-capture run).
+- `test_texel_filter_nested_in_a_tap_function_compiles_for_every_space` passes for `uv`, `screen_uv` and `local`. Its signature search string now expects `(vec2 space_coord, vec2 gst_texel)`, and it asserts the tap function text holds no `TEXTURE_PIXEL_SIZE`, `SCREEN_PIXEL_SIZE` or `fwidth`.
+- `test_texel_unit_over_source_texture_reads_texture_pixel_size` and `test_texel_unit_over_a_tap_reads_the_pixel_size_of_the_coord_space` (`uv` row) expect the `fwidth` ternary expression in place of bare `TEXTURE_PIXEL_SIZE`.
+- Harness on `4.7`, exit `0` on `--rendering-driver opengl3`, `--rendering-method mobile`, `--rendering-method forward_plus`, identical: `run_export_render_checks: PASS, 93 case(s)`, `93` `PASS` lines, `0` `FAIL`.
+  - `fixed:texel_colorrect PASS max_delta=0.0000` (was `FAIL max_delta=1.0000`).
+  - `fixed:texel_in_tap PASS max_delta=0.0000` (was a shader compile error).
+  - `fixed:outline_texel_32x64 measured band_x=3 px band_y=3 px (2 px per texel)`.
+  - `observe:pixel_size colorrect_128px=(0.99608, 0.99608)` (unchanged raw built-in; the `fwidth` branch supplies `(0.00781, 0.00781)`), `sprite_32x64=(0.03113, 0.01569)`.
+- `run_render_checks.gd` on `4.7` Compatibility, exit `0`: `run_render_checks: PASS, 86 stack(s) checked`.
+- `project.godot` unchanged after the `4.7` runs.
+- Limits (decision 38 addendum): a real texture 1 px wide takes the `fwidth` branch; on a scaled or zoomed textureless node the texel follows screen pixels. A `texel` filter over `source/image` inside a tap closure keeps its own `textureSize` expansion and does not need `gst_texel`.

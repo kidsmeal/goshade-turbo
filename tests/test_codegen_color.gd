@@ -427,7 +427,7 @@ func test_linked_filter_param_substitutes_in_the_template() -> void:
 	var result: GSTCodegenResult = GSTCodegen.generate_result(stack, lib)
 
 	assert_true(result.ok(), "linked filter generates: %s" % result.error)
-	assert_true(result.code.contains("vec2(clamp(l%s_pixelate_cell_size + (l%s - 0.5) * l%s_pixelate_cell_size_amount * (0.2 - 0.001), 0.001, 0.2))" % [filter.id, noise.id, filter.id]), "GST_PARAM expands to the link expression")
+	assert_true(result.code.contains("max(clamp(l%s_pixelate_cell_size + (l%s - 0.5) * l%s_pixelate_cell_size_amount * (0.2 - 0.001), 0.001, 0.2) * vec2(1.0), vec2(0.0001))" % [filter.id, noise.id, filter.id]), "GST_PARAM expands to the link expression, scaled by GST_TEXEL")
 	assert_true(GSTShaderCompile.compiles(result.code), "linked filter compiles")
 
 

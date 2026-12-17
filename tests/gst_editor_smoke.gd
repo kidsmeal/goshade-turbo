@@ -862,6 +862,7 @@ func _run_phase6(plugin: EditorPlugin) -> void:
 	var stack_path: String = "res://sandbox/stacks/gst_editor_smoke_phase6.tres"
 	var export_path: String = "res://sandbox/exports/gst_editor_smoke_phase6.gdshader"
 	var headerless_path: String = "res://sandbox/exports/gst_editor_smoke_phase6_headerless.gdshader"
+	var older_path: String = "res://sandbox/exports/gst_editor_smoke_phase6_older.gdshader"
 
 	var ids: Dictionary = await _run_phase6_build_and_save(plugin, panel, stack_path)
 	await _run_phase6_new(plugin, panel, ids)
@@ -870,8 +871,9 @@ func _run_phase6(plugin: EditorPlugin) -> void:
 	await _run_phase6_export_and_overwrite_gate(plugin, panel, export_path)
 	await _run_phase6_reopen(plugin, panel, export_path, ids)
 	await _run_phase6_headerless_reopen_refusal(plugin, panel, headerless_path)
+	await _run_phase6_older_export(plugin, panel, older_path)
 
-	var smoke_paths: Array[String] = [stack_path, export_path, headerless_path]
+	var smoke_paths: Array[String] = [stack_path, export_path, headerless_path, older_path]
 	_cleanup_phase6_files(smoke_paths)
 	_finish(plugin)
 
@@ -1035,6 +1037,35 @@ func _run_phase6_headerless_reopen_refusal(plugin: EditorPlugin, panel: GSTMainP
 	var refused: bool = panel.get_message_label().text.contains("header")
 	var stack_unchanged: bool = panel.get_stack() == stack_before
 	_check("9", refused and stack_unchanged, "reopen of a headerless file is refused (B8): message='%s' stack_unchanged=%s" % [panel.get_message_label().text, stack_unchanged])
+
+
+## Items 10-11: a real pre-v0.3 export (tests/fixtures/pre_v0_3_exports/)
+## reopens with the older-version message and no hand-edit warning (V0_3
+## decision 39, B2); exporting over it asks with the older-version wording and
+## leaves the file unchanged until confirmed, then writes gen: 2.
+func _run_phase6_older_export(plugin: EditorPlugin, panel: GSTMainPanel, older_path: String) -> void:
+	var older_text: String = _read_file("res://tests/fixtures/pre_v0_3_exports/recipes__outline.txt").replace("\r\n", "\n")
+	_write_file(older_path, older_text)
+
+	panel._on_reopen_shader_file_selected(older_path)
+	for i: int in range(3):
+		await plugin.get_tree().process_frame
+	var reopen_message: String = panel.get_message_label().text
+	var expected_message: String = "Reopen Shader: %s was exported by an older version of GoShade Turbo. Export to update it." % older_path
+	_check("10", reopen_message == expected_message and not reopen_message.contains("hand edits detected"), "older reopen message='%s' (expect '%s')" % [reopen_message, expected_message])
+
+	panel._on_export_file_selected(older_path)
+	await plugin.get_tree().process_frame
+	var dialog_visible: bool = panel.is_overwrite_dialog_visible()
+	var dialog_text: String = panel._overwrite_dialog.dialog_text
+	var expected_prompt: String = "%s was exported by an older version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?" % older_path
+	var file_unchanged: bool = _read_file(older_path) == older_text
+	_check("11", dialog_visible and dialog_text == expected_prompt and file_unchanged, "older export overwrite prompt: dialog_visible=%s text='%s' (expect '%s') file_unchanged=%s" % [dialog_visible, dialog_text, expected_prompt, file_unchanged])
+
+	panel._on_overwrite_confirmed()
+	await plugin.get_tree().process_frame
+	var rewritten: String = _read_file(older_path)
+	_check("11", rewritten != older_text and rewritten.contains("\"gen\":2") and not panel.is_overwrite_dialog_visible(), "confirming rewrites the older export at gen 2: rewritten=%s gen2=%s dialog_hidden=%s" % [rewritten != older_text, rewritten.contains("\"gen\":2"), not panel.is_overwrite_dialog_visible()])
 
 
 ## Three-recipe proof. For each recipe: builds the stack through GSTUndo's

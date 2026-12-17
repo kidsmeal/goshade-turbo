@@ -22,6 +22,9 @@ params = Array[Dictionary]([{
 "max": 0.02,
 "min": 0.0005,
 "name": "thickness",
+"texel_default": 1.0,
+"texel_max": 8.0,
+"texel_min": 0.5,
 "type": "float",
 "label": "Outline thickness",
 "description": "Search distance around each pixel, UV units."
@@ -40,8 +43,8 @@ taps = 5
 depends = Array[String]([])
 code = "float center_a = GST_SAMPLE(GST_UV).a;
 float neighbor_a = max(
-	max(GST_SAMPLE(GST_UV + vec2(GST_PARAM(thickness), 0.0)).a, GST_SAMPLE(GST_UV - vec2(GST_PARAM(thickness), 0.0)).a),
-	max(GST_SAMPLE(GST_UV + vec2(0.0, GST_PARAM(thickness))).a, GST_SAMPLE(GST_UV - vec2(0.0, GST_PARAM(thickness))).a)
+	max(GST_SAMPLE(GST_UV + vec2(1.0, 0.0) * GST_PARAM(thickness) * GST_TEXEL).a, GST_SAMPLE(GST_UV - vec2(1.0, 0.0) * GST_PARAM(thickness) * GST_TEXEL).a),
+	max(GST_SAMPLE(GST_UV + vec2(0.0, 1.0) * GST_PARAM(thickness) * GST_TEXEL).a, GST_SAMPLE(GST_UV - vec2(0.0, 1.0) * GST_PARAM(thickness) * GST_TEXEL).a)
 );
 float edge = step(GST_PARAM(threshold), neighbor_a - center_a);
 GST_OUT = vec4(vec3(edge), edge);

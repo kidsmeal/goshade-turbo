@@ -1,11 +1,14 @@
 extends GSTTestBase
 
-## Field taps phase 2: frozen codegen text for every untapped shipped recipe
-## and sandbox reference stack (docs/dev/FIELD_TAPS_reviewed-plan.md, P6).
-## Fixtures under tests/fixtures/codegen_golden/ hold
+## Frozen codegen text for every shipped recipe and sandbox reference stack,
+## tapped stacks included since the v0.3 re-freeze (field taps plan P6; V0_3
+## plan phase 4, P7). Fixtures under tests/fixtures/codegen_golden/ hold
 ## GSTCodegen.generate_result(stack, library).code in full, header included,
-## captured by tests/capture_codegen_golden.gd against pre-tap codegen. Later
-## phases must keep every fixture byte-identical.
+## captured by tests/capture_codegen_golden.gd. The v0.3 body change (modulate,
+## GST_TEXEL, source coord blocks; GSTCodegen.BODY_REVISION 2) re-froze every
+## fixture once and added recipes__clouds.txt and
+## stacks__ref_filter_slope_light.txt. Later phases keep every fixture
+## byte-identical except the two recipe fixtures plan phase 7 re-captures.
 ## capture_codegen_golden.gd reuses the static scope and naming helpers here.
 
 const RECIPE_DIR: String = "res://addons/goshade_turbo/recipes"
@@ -46,18 +49,6 @@ static func _tres_stems(dir_path: String) -> Array[String]:
 	return stems
 
 
-## True when some filter layer's slot targets a layer that is not a source.
-static func is_tapped(stack: GSTStack) -> bool:
-	for layer: GSTLayer in stack.layers:
-		if not String(layer.entry).begins_with("filter/"):
-			continue
-		for slot_name: Variant in layer.slots.keys():
-			var target: StringName = layer.slots[slot_name]
-			if target != &"" and not GSTStackOps.is_source_layer(stack, target):
-				return true
-	return false
-
-
 ## Fixture text with CRLF folded to LF: a Windows checkout with
 ## core.autocrlf rewrites .txt line endings; codegen output never holds CR.
 static func read_fixture(path: String) -> String:
@@ -70,7 +61,7 @@ func _scanned_library() -> GSTLibrary:
 	return lib
 
 
-func test_every_untapped_stack_has_a_fixture() -> void:
+func test_every_stack_has_a_fixture() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var entries: Array[Dictionary] = scope_entries()
 	assert_true(entries.size() > 0, "golden scope is not empty")
@@ -84,8 +75,6 @@ func test_every_untapped_stack_has_a_fixture() -> void:
 		assert_true(load_result["ok"], "%s loads: %s" % [entry["path"], load_result["reason"]])
 		if not load_result["ok"]:
 			continue
-		if is_tapped(load_result["stack"] as GSTStack):
-			continue
 		var fixture: String = fixture_path(entry["group"], entry["stem"])
 		assert_true(FileAccess.file_exists(fixture), "%s: missing golden fixture %s" % [entry["path"], fixture])
 
@@ -98,9 +87,8 @@ func test_generated_text_matches_fixture_and_compiles() -> void:
 		if not load_result["ok"]:
 			continue
 		var stack: GSTStack = load_result["stack"] as GSTStack
-		if is_tapped(stack):
-			continue
 		var fixture: String = fixture_path(entry["group"], entry["stem"])
+		assert_true(FileAccess.file_exists(fixture), "%s: golden fixture exists" % entry["path"])
 		if not FileAccess.file_exists(fixture):
 			continue
 		var result: GSTCodegenResult = GSTCodegen.generate_result(stack, lib)

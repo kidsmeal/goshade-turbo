@@ -17,8 +17,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/checker","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/multiply","id":"2","kind_out":0,"params":{},"slots":{"a":"0","b":"1"}}],"next_id":3,"output_alpha":"","output_color":"2","schema":2}
+// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/checker","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/multiply","id":"2","kind_out":0,"params":{},"slots":{"a":"0","b":"1"}}],"next_id":3,"output_alpha":"","output_color":"2","schema":2}
 shader_type canvas_item;
+
+varying vec4 gst_modulate;
 
 group_uniforms L00_fbm;
 uniform vec2 l0_scale = vec2(1.0, 1.0);
@@ -87,6 +89,10 @@ float multiply(float a, float b) {
 	return a * b;
 }
 
+void vertex() {
+	gst_modulate = COLOR;
+}
+
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
@@ -95,4 +101,5 @@ void fragment() {
 	float l1 = checker(coord1, l1_checker_cells);
 	float l2 = multiply(l0, l1);
 	COLOR = vec4(vec3(l2), 1.0);
+	COLOR *= gst_modulate;
 }

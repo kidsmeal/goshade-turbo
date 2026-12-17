@@ -17,8 +17,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","layers":[{"coord":null,"entry":"source/texture","id":"0","kind_out":1,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"1","kind_out":0,"params":{"edge0":0.3,"edge1":0.5},"slots":{"x":"0"}},{"coord":null,"entry":"color/fill","id":"11","kind_out":1,"params":{"color":[0.0,0.0,0.0,1.0]},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"12","kind_out":0,"params":{"edge0":0.37,"edge1":0.877},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/invert","id":"13","kind_out":0,"params":{},"slots":{"x":"12"}},{"coord":null,"entry":"fieldops/multiply","id":"14","kind_out":0,"params":{},"slots":{"a":"1","b":"13"}},{"coord":{"offset":[0.0,0.0],"rotation":1.015,"scale":[1.0,1.0],"scroll":[0.25,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/stripes","id":"3","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/palette","id":"4","kind_out":1,"params":{"a":[0.611697971820831,0.00110104004852474,0.741594016551971],"b":[0.5,0.400000005960464,0.5],"c":[0.5,0.5,1.0],"d":[0.100000001490116,0.200000002980232,0.400000005960464]},"slots":{"t":"3"}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[12.0,12.0],"scroll":[0.100000001490116,0.100000001490116],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"5","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"6","kind_out":0,"params":{"edge0":0.02,"edge1":0.12},"slots":{"x":"5"}},{"coord":null,"entry":"fieldops/invert","id":"7","kind_out":0,"params":{},"slots":{"x":"6"}},{"coord":null,"entry":"color/gradient_map","id":"8","kind_out":1,"params":{"color_a":[0.0,0.0,0.0500000007450581,1.0],"color_b":[1.0,1.0,0.899999976158142,1.0]},"slots":{"t":"7"}},{"coord":null,"entry":"color/mix","id":"9","kind_out":1,"params":{},"slots":{"a":"11","b":"8","mask":"7"}},{"coord":null,"entry":"color/mix","id":"10","kind_out":1,"params":{},"slots":{"a":"9","b":"4","mask":"14"}}],"next_id":19,"output_alpha":"1","output_color":"10","schema":2}
+// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":null,"entry":"source/texture","id":"0","kind_out":1,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"1","kind_out":0,"params":{"edge0":0.3,"edge1":0.5},"slots":{"x":"0"}},{"coord":null,"entry":"color/fill","id":"11","kind_out":1,"params":{"color":[0.0,0.0,0.0,1.0]},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"12","kind_out":0,"params":{"edge0":0.37,"edge1":0.877},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/invert","id":"13","kind_out":0,"params":{},"slots":{"x":"12"}},{"coord":null,"entry":"fieldops/multiply","id":"14","kind_out":0,"params":{},"slots":{"a":"1","b":"13"}},{"coord":{"offset":[0.0,0.0],"rotation":1.015,"scale":[1.0,1.0],"scroll":[0.25,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/stripes","id":"3","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/palette","id":"4","kind_out":1,"params":{"a":[0.611697971820831,0.00110104004852474,0.741594016551971],"b":[0.5,0.400000005960464,0.5],"c":[0.5,0.5,1.0],"d":[0.100000001490116,0.200000002980232,0.400000005960464]},"slots":{"t":"3"}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[12.0,12.0],"scroll":[0.100000001490116,0.100000001490116],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"5","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/smoothstep","id":"6","kind_out":0,"params":{"edge0":0.02,"edge1":0.12},"slots":{"x":"5"}},{"coord":null,"entry":"fieldops/invert","id":"7","kind_out":0,"params":{},"slots":{"x":"6"}},{"coord":null,"entry":"color/gradient_map","id":"8","kind_out":1,"params":{"color_a":[0.0,0.0,0.0500000007450581,1.0],"color_b":[1.0,1.0,0.899999976158142,1.0]},"slots":{"t":"7"}},{"coord":null,"entry":"color/mix","id":"9","kind_out":1,"params":{},"slots":{"a":"11","b":"8","mask":"7"}},{"coord":null,"entry":"color/mix","id":"10","kind_out":1,"params":{},"slots":{"a":"9","b":"4","mask":"14"}}],"next_id":19,"output_alpha":"1","output_color":"10","schema":2}
 shader_type canvas_item;
+
+varying vec4 gst_modulate;
 
 group_uniforms L01_gst_smoothstep;
 uniform float l1_gst_smoothstep_edge0 : hint_range(-1.0, 2.0) = 0.3;
@@ -121,6 +123,10 @@ vec4 color_mix(vec4 a, vec4 b, float mask) {
 	return mix(a, b, mask);
 }
 
+void vertex() {
+	gst_modulate = COLOR;
+}
+
 void fragment() {
 	vec2 space_coord = UV;
 	vec4 l0 = texture(TEXTURE, space_coord);
@@ -142,4 +148,5 @@ void fragment() {
 	vec4 l9 = color_mix(l11, l8, l7);
 	vec4 l10 = color_mix(l9, l4, l14);
 	COLOR = vec4(l10.rgb, l1);
+	COLOR *= gst_modulate;
 }

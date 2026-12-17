@@ -182,7 +182,7 @@ func test_schema_1_header_ignores_v0_2_keys() -> void:
 
 func test_header_without_v0_2_fields_differs_from_v0_1_only_in_schema() -> void:
 	var lib: GSTLibrary = _scanned_library()
-	var line: String = GSTHeader.header_line(_build_small_stack(lib))
+	var line: String = GSTHeader.header_line(_build_small_stack(lib), null, 1)
 	assert_true(line.contains("\"schema\":2"), "header writes schema 2: %s" % line)
 	assert_eq(line.replace("\"schema\":2", "\"schema\":1"), V0_1_SMALL_HEADER, "header differs from the v0.1 string only in the schema value")
 
@@ -445,8 +445,8 @@ func test_shipped_tap_stacks_export_reopen_and_recodegen_byte_equal() -> void:
 func test_header_omits_gen_at_revision_1_and_writes_it_above() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
-	assert_eq(GSTCodegen.BODY_REVISION, 1, "phase 3 ships body revision 1")
-	assert_false(GSTHeader.header_line(stack, lib).contains("\"gen\""), "revision 1 writes no gen key")
+	assert_false(GSTHeader.header_line(stack, lib, 1).contains("\"gen\""), "revision 1 writes no gen key")
+	assert_true(GSTHeader.header_line(stack, lib).contains("\"gen\":%d" % GSTCodegen.BODY_REVISION), "the current revision writes its gen key")
 	var line: String = GSTHeader.header_line(stack, lib, 2)
 	assert_true(line.contains("\"gen\":2"), "revision 2 writes gen: 2: %s" % line)
 	assert_false(line.contains("\n"), "a header with gen stays one line")
@@ -455,7 +455,7 @@ func test_header_omits_gen_at_revision_1_and_writes_it_above() -> void:
 func test_gen_absent_parses_as_1_and_gen_is_read_when_present() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
-	var absent: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib), lib)
+	var absent: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib, 1), lib)
 	assert_true(absent["ok"], "header without gen parses: %s" % absent["reason"])
 	assert_eq(absent["gen"], 1, "absent gen reads 1")
 	var explicit_one: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib, 2).replace("\"gen\":2", "\"gen\":1"), lib)

@@ -17,8 +17,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/value_noise","id":"0","kind_out":0,"params":{},"slots":{}}],"next_id":1,"output_alpha":"","output_color":"0","schema":2}
+// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/value_noise","id":"0","kind_out":0,"params":{},"slots":{}}],"next_id":1,"output_alpha":"","output_color":"0","schema":2}
 shader_type canvas_item;
+
+varying vec4 gst_modulate;
 
 group_uniforms L00_value_noise;
 uniform vec2 l0_scale = vec2(1.0, 1.0);
@@ -51,9 +53,14 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+void vertex() {
+	gst_modulate = COLOR;
+}
+
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
 	float l0 = value_noise(coord0);
 	COLOR = vec4(vec3(l0), 1.0);
+	COLOR *= gst_modulate;
 }
