@@ -27,7 +27,7 @@ params = Array[Dictionary]([{
 "texel_min": 0.5,
 "type": "float",
 "label": "Slope distance",
-"description": "Distance between the four height samples, UV units; larger is a smoother slope."
+"description": "Distance between the four height samples; larger is a smoother slope."
 }, {
 "default": -2.356,
 "max": 3.1416,

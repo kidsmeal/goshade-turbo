@@ -27,7 +27,7 @@ params = Array[Dictionary]([{
 "texel_min": 0.0,
 "type": "float",
 "label": "Blur radius",
-"description": "Sample spacing in UV units; 0 is no blur."
+"description": "Sample spacing; 0 is no blur."
 }])
 coord = false
 samples_source = true

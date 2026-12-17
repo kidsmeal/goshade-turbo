@@ -5495,3 +5495,18 @@ Applied the owner addendum of 2026-12-17: `vec2 gst_texel` computed once in `fra
 - `run_render_checks.gd` on `4.7` Compatibility, exit `0`: `run_render_checks: PASS, 86 stack(s) checked`.
 - `project.godot` unchanged after the `4.7` runs.
 - Limits (decision 38 addendum): a real texture 1 px wide takes the `fwidth` branch; on a scaled or zoomed textureless node the texel follows screen pixels. A `texel` filter over `source/image` inside a tap closure keeps its own `textureSize` expansion and does not need `gst_texel`.
+
+### v0.3 phase 5: texel unit in the editor (2026-12-17)
+
+HEAD `291121a` plus the uncommitted phase 5 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Owner B5 applied: the unit words are removed from the five offset param `description` strings (`box_blur.radius`, `chromatic_split.offset`, `outline.thickness`, `pixelate.cell_size`, `slope_light.radius`), edited as text. `GSTLayer` property hint and default, `GSTRandomize` and `GSTMaterialSync._write_param_uniform` (the phase 4 review item at the old `:153`) read `GSTManifestEntry.param_range` with the layer's `unit`. `GSTUndo._write_unit_default` sets `unit = &"texel"` when the entry `code` contains `GST_TEXEL`, from `add_layer`, `add_layer_for_ui`, `add_layer_below_and_wire` and `add_layer_below_and_wire_warp`.
+
+- Unit baseline before the phase (phase 4 record): `GST tests: 34 file(s), 398 test method(s), 0 failure(s)`, `golden fixtures checked: 81`.
+- Red, `4.4` headless, tests written before implementation: `GST tests: 35 file(s), 410 test method(s), 643 failure(s)` (`601` in `tests/test_randomize_range.gd`, `42` in `tests/test_texel_editor.gd`).
+- Unit `4.4` after the change, exit `0`: `GST tests: 35 file(s), 410 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7` after the change, exit `0`: same three lines.
+- New tests: `tests/test_texel_editor.gd` (`11` methods: each add path, dither and non-filters keep `uv`, texel and uv absent-param defaults, property hint, `GSTMaterialSync` unset-param write for texel and uv, `ref_filter_*.tres` keep `uv`, undo and redo of a texel add keep `next_id`), `tests/test_randomize_range.gd` `test_randomize_follows_the_layer_unit` (`200` seeds per filter, texel and uv layers of the same entry; asserts texel draws exceed the `uv` max).
+- No golden fixture changed; no capture run.
+- Editor smoke selector `8` on `4.4`, `--editor --rendering-method gl_compatibility`, isolated project copy imported on `4.4`, exit `0`: `SMOKE SUMMARY pass=16 fail=0`.
+- Harness on `4.7`, exit `0` on `--rendering-driver opengl3`, `--rendering-method mobile`, `--rendering-method forward_plus`, identical: `run_export_render_checks: PASS, 93 case(s)`, `0` `FAIL`.
+- `git status` after the `4.7` runs: no `project.godot` change, no `addons/goshade_turbo/library/` change beyond the five description edits.
+- Bundled recipes and `sandbox/stacks/` stay `uv`: no stack file changed.

@@ -176,3 +176,42 @@ func test_apply_writes_every_changed_value_onto_the_layer() -> void:
 	GSTRandomize.apply(stack, changes)
 	assert_eq(layer.params.get("octaves"), 7, "octaves written onto the layer")
 	assert_eq(layer.params.get("gain"), 0.65, "gain written onto the layer")
+
+
+## V0_3 decision 38: a texel layer randomizes inside texel_min / texel_max, a uv
+## layer of the same entry inside min / max. The two ranges are disjoint at the
+## top, so a reader that ignores the unit fails one of the two bounds.
+func test_randomize_follows_the_layer_unit() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var offset_params: Dictionary = {
+		"filter/box_blur": "radius",
+		"filter/chromatic_split": "offset",
+		"filter/outline": "thickness",
+		"filter/pixelate": "cell_size",
+		"filter/slope_light": "radius",
+	}
+	var texel_above_uv_max: int = 0
+	for entry_id: String in offset_params.keys():
+		var entry: GSTManifestEntry = lib.get_entry(entry_id)
+		var param_name: String = offset_params[entry_id]
+		var param: Dictionary = {}
+		for candidate: Dictionary in entry.params:
+			if String(candidate["name"]) == param_name:
+				param = candidate
+		var stack: GSTStack = GSTStack.new()
+		var texel_layer: GSTLayer = GSTStackOps.add_layer(stack, entry_id, entry.kind_out, false)
+		texel_layer.manifest = entry
+		texel_layer.unit = &"texel"
+		var uv_layer: GSTLayer = GSTStackOps.add_layer(stack, entry_id, entry.kind_out, false)
+		uv_layer.manifest = entry
+		for seed_value: int in range(200):
+			var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+			rng.seed = seed_value
+			var changes: Dictionary = GSTRandomize.randomize(stack, lib, rng)
+			var texel_value: float = float(changes[texel_layer.id][param_name])
+			var uv_value: float = float(changes[uv_layer.id][param_name])
+			assert_true(texel_value >= float(param["texel_min"]) and texel_value <= float(param["texel_max"]), "%s texel layer value %s inside [%s, %s]" % [entry_id, texel_value, param["texel_min"], param["texel_max"]])
+			assert_true(uv_value >= float(param["min"]) and uv_value <= float(param["max"]), "%s uv layer value %s inside [%s, %s]" % [entry_id, uv_value, param["min"], param["max"]])
+			if texel_value > float(param["max"]):
+				texel_above_uv_max += 1
+	assert_true(texel_above_uv_max > 0, "texel draws exceed the uv max at least once, so the unit is read")

@@ -5,6 +5,8 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-17
+- create filter layers in texel units in the editor
+- emit modulate, texel units and source coord blocks `291121a`
 - add codegen revision header key and older-export check `e19f347`
 
 ### 2026-12-14

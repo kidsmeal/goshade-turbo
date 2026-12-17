@@ -103,7 +103,8 @@ func _get_property_list() -> Array[Dictionary]:
 			prop["hint_string"] = "Texture2D"
 		elif param_type == "float" or param_type == "int":
 			prop["hint"] = PROPERTY_HINT_RANGE
-			prop["hint_string"] = range_hint_string(param_type, float(param["min"]), float(param["max"]))
+			var bounds: Dictionary = GSTManifestEntry.param_range(param, unit)
+			prop["hint_string"] = range_hint_string(param_type, float(bounds["min"]), float(bounds["max"]))
 		list.append(prop)
 	return list
 
@@ -136,7 +137,9 @@ func _get(property: StringName) -> Variant:
 		return null
 	if GSTManifestEntry.is_texture_param(param):
 		return params.get(String(property))
-	var value: Variant = params.get(String(property), GSTManifestEntry.param_default(param))
+	var param_type: String = String(param.get("type", ""))
+	var default_value: Variant = GSTManifestEntry.param_range(param, unit)["default"] if param_type == "int" or param_type == "float" else GSTManifestEntry.param_default(param)
+	var value: Variant = params.get(String(property), default_value)
 	if _uses_rgb_editor(param):
 		var rgb: Vector3 = value
 		return Color(rgb.x, rgb.y, rgb.z, 1.0)

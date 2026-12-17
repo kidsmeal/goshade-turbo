@@ -150,7 +150,8 @@ static func _write_param_uniform(layer: GSTLayer, function_name: String, param: 
 		_set_if_declared(material, declared, uniform_name, layer.params.get(param_name) as Texture2D)
 		return
 	var param_type: String = param["type"]
-	var value: Variant = layer.params.get(param_name, param["default"])
+	var default_value: Variant = GSTManifestEntry.param_range(param, layer.unit)["default"] if param_type == "int" or param_type == "float" else param["default"]
+	var value: Variant = layer.params.get(param_name, default_value)
 	match param_type:
 		"color":
 			_set_if_declared(material, declared, uniform_name, value as Color)

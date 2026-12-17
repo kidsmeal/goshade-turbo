@@ -80,13 +80,13 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [x] README.md Attribution: credit yolwoocle for the `clouds` recipe layer structure; the sampled `clouds_day` colors were replaced 2026-12-11 (phase 9, Field taps) Cleared by phase 12.
 - [x] addons/goshade_turbo/ui/gst_material_sync.gd:136-138: comment says a texture param carries no default key; `color/ramp_texture` has one. Behavior correct (early return before the default lookup). Edited together with the `docs/canon/library.md` texture `default` entry (phase 9, Field taps) Cleared by phase 12.
 - [x] docs/canon/conventions.md:14: addon layout list has no `ramps/` (phase 9, Field taps) Cleared by phase 12.
-- [ ] tests/run_export_render_checks.gd:221-229: `_tinted` modulate expectation checked only against a render that ignores modulate; phase 4 exit `fixed:modulate` passes clears it; a `1/255`..`0.02` edge miss there points at `_tinted` first (phase 1, v0.3)
+- [x] tests/run_export_render_checks.gd:221-229: `_tinted` modulate expectation checked only against a render that ignores modulate; phase 4 exit `fixed:modulate` passes clears it; a `1/255`..`0.02` edge miss there points at `_tinted` first (phase 1, v0.3) -> cleared: phase 4 harness `fixed:modulate` PASS at `0.0078`
 - [ ] docs/canon/testing.md:19-23: new GPU runner missing from canon; phase 12 line item (phase 1, v0.3)
 - [ ] docs/canon/codegen.md:46: schema rule omits the schema `4` condition; waits for phase 12 (plan `:463`) (phase 2, v0.3)
 - [ ] addons/goshade_turbo/ui/gst_main_panel.gd:1982-1985,2073-2074: no smoke item asserts the older-export overwrite prompt or reopen message; add a selector-6 item on a P5 fixture once `BODY_REVISION = 2` (phase 3, v0.3) -> phase 4
 - [ ] tests/test_overwrite_check.gd:528-529: fixture test branches on `GSTCodegen.BODY_REVISION`; replace with fixed `older = true` assertions when phase 4 sets it to `2` (phase 3, v0.3) -> phase 4
 - [ ] docs/canon/codegen.md:48, docs/canon/glossary.md:32, docs/canon/design-rules.md:23, docs/USAGE.md:128-131: lack `gen`, `BODY_REVISION`, `older` (phase 3, v0.3) -> phase 12
-- [ ] addons/goshade_turbo/ui/gst_material_sync.gd:153: unset param on a `texel` layer previews at the `uv` default; route through `GSTManifestEntry.param_range` (phase 4, v0.3) -> phase 5, added to its Files
+- [x] addons/goshade_turbo/ui/gst_material_sync.gd:153: unset param on a `texel` layer previews at the `uv` default; route through `GSTManifestEntry.param_range` (phase 4, v0.3) -> phase 5, added to its Files -> fixed in phase 5, reviewer verified
 - [ ] docs/canon/codegen.md:31-32: `GST_TEXEL` token and block-source `GST_UV` mapping (`coord<src>`) missing (phase 4, v0.3) -> phase 12
 - [ ] tests/run_export_render_checks.gd:121-122: `fixed:outline_texel_32x64` measures a 1.5-texel band (window `[2, 4]` px); cause unverified (linear filtering suspected); document in `docs/USAGE.md` (phase 12), re-tune in phase 7 (phase 4, v0.3)
 

@@ -27,7 +27,7 @@ params = Array[Dictionary]([{
 "texel_min": 1.0,
 "type": "float",
 "label": "Pixel block size",
-"description": "Block size in UV units."
+"description": "Block size."
 }])
 coord = false
 samples_source = true

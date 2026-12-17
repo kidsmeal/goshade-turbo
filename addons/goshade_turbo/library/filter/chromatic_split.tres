@@ -27,7 +27,7 @@ params = Array[Dictionary]([{
 "texel_min": 0.0,
 "type": "float",
 "label": "Channel offset",
-"description": "Shift distance in UV units; 0 is no split."
+"description": "Shift distance; 0 is no split."
 }])
 coord = false
 samples_source = true

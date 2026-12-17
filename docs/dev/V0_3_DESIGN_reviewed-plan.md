@@ -45,7 +45,7 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
   - Decision 44: `_source_body_lines` emits `_coord_block_lines`, which transforms `space_coord`. Today `source/screen` samples `SCREEN_UV` in every coord space.
   - With `space_coord`, a new `source/screen` layer with an identity block samples the screen at `UV` in a `uv` stack, which differs from today's output.
   - Recommendation: the `source/screen` block transforms `SCREEN_UV`; `source/texture` transforms `space_coord` (its current input). An identity block then equals today's sampling for both.
-- **B5, blocks phase `5`.** User-facing copy. The five offset params' manifest `description` strings say "UV units" (e.g. `outline.thickness`: "Search distance around each pixel, UV units."). One description serves `uv` and `texel` layers.
+- **B5, resolved 2026-12-17 (owner): remove the unit words from all five descriptions; the slider range carries the unit.** User-facing copy. The five offset params' manifest `description` strings say "UV units" (e.g. `outline.thickness`: "Search distance around each pixel, UV units."). One description serves `uv` and `texel` layers.
   - Recommendation: remove the unit words from all five descriptions; owner approves the text.
 - **B6, blocks phases `8` and `9`.** Decision 43 requires an owner-approved ascii mockup of the `Parameters` row (expose toggle, name field, refusal message) before design build phase 4 is planned.
   - Phase `9` builds the control from the mockup. Phase `8` writes the refusal reason strings the mockup displays; approve the mockup before phase `8` starts so the strings match.
@@ -263,7 +263,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 5: Texel unit in the editor
 
-**Status:** pending
+**Status:** committed (2026-12-17)
 
 **Goal:** New layers of the five filters are created with `unit = texel`, and every range reader uses the layer's unit.
 
@@ -286,7 +286,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 **Exit criteria:** tests pass; golden fixtures unchanged.
 
-**Blockers:** B5.
+**Blockers:** none (B5 resolved 2026-12-17).
 
 ## Phase 6: Source coord blocks in the editor
 

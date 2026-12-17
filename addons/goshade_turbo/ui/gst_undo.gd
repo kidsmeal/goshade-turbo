@@ -57,6 +57,7 @@ func _create_action(name: String) -> void:
 func add_layer(entry_id: String, kind_out: GSTLayer.Kind, is_generator: bool) -> GSTLayer:
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, kind_out, is_generator)
 	layer.manifest = _library.get_entry(entry_id)
+	_write_unit_default(layer, layer.manifest)
 	_create_action("GST: add %s" % entry_id)
 	_undo_redo.add_do_method(_redo_add.bind(layer))
 	_undo_redo.add_undo_method(_undo_add.bind(layer.id))
@@ -80,6 +81,7 @@ func add_layer_for_ui(entry_id: String) -> Dictionary:
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
 	_write_texture_defaults(layer, entry)
+	_write_unit_default(layer, entry)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	_stack.output_color = layer.id
 	_create_action("GST: add %s" % entry_id)
@@ -103,6 +105,13 @@ static func _write_texture_defaults(layer: GSTLayer, entry: GSTManifestEntry) ->
 		var value: Variant = GSTManifestEntry.param_default(param)
 		if value != null:
 			layer.params[String(param["name"])] = value
+
+
+## A new layer of a filter whose template uses `GST_TEXEL` starts in `texel`
+## units (V0_3 decision 38). Loaded and duplicated layers keep their own unit.
+static func _write_unit_default(layer: GSTLayer, entry: GSTManifestEntry) -> void:
+	if entry != null and entry.code.contains("GST_TEXEL"):
+		layer.unit = &"texel"
 
 
 func _redo_add_for_ui(layer: GSTLayer) -> void:
@@ -613,6 +622,7 @@ func add_layer_below_and_wire(anchor_id: StringName, entry_id: String, slot_name
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
 	_write_texture_defaults(layer, entry)
+	_write_unit_default(layer, entry)
 	_raw_reorder(layer.id, anchor_index)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	var old_slot_present: bool = anchor.slots.has(slot_name)
@@ -668,6 +678,7 @@ func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
 	_write_texture_defaults(layer, entry)
+	_write_unit_default(layer, entry)
 	_raw_reorder(layer.id, index)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
 	_raw_set_warp(anchor_id, axis, layer.id)

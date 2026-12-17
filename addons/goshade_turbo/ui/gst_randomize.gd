@@ -9,7 +9,8 @@ extends RefCounted
 
 
 ## Every param on every layer, resolved against `library`, mapped to a
-## uniform-random value inside the manifest min/max: int inclusive, float
+## uniform-random value inside the manifest range for the layer's `unit`
+## (`texel_min`/`texel_max` on a texel layer): int inclusive, float
 ## continuous, color random RGB with alpha 1, vec2/vec3 per component within
 ## the manifest range or [0, 1] when none is declared. A `texture` param is
 ## skipped and keeps its value (decision 27). A layer whose entry does not
@@ -25,7 +26,7 @@ static func randomize(stack: GSTStack, library: GSTLibrary, rng: RandomNumberGen
 		for param: Dictionary in entry.params:
 			if GSTManifestEntry.is_texture_param(param):
 				continue
-			layer_changes[String(param["name"])] = _random_value(param, rng)
+			layer_changes[String(param["name"])] = _random_value(param, layer.unit, rng)
 		if not layer_changes.is_empty():
 			changes[layer.id] = layer_changes
 	return changes
@@ -49,13 +50,15 @@ static func apply(stack: GSTStack, changes: Dictionary) -> void:
 		layer.emit_changed()
 
 
-static func _random_value(param: Dictionary, rng: RandomNumberGenerator) -> Variant:
+static func _random_value(param: Dictionary, unit: StringName, rng: RandomNumberGenerator) -> Variant:
 	var param_type: String = String(param.get("type", ""))
 	match param_type:
 		"int":
-			return rng.randi_range(int(param["min"]), int(param["max"]))
+			var int_range: Dictionary = GSTManifestEntry.param_range(param, unit)
+			return rng.randi_range(int(int_range["min"]), int(int_range["max"]))
 		"float":
-			return rng.randf_range(float(param["min"]), float(param["max"]))
+			var float_range: Dictionary = GSTManifestEntry.param_range(param, unit)
+			return rng.randf_range(float(float_range["min"]), float(float_range["max"]))
 		"color":
 			return Color(rng.randf(), rng.randf(), rng.randf(), 1.0)
 		"vec2":
