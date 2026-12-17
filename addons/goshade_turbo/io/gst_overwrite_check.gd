@@ -8,18 +8,21 @@ extends RefCounted
 ## confirmation.
 
 
-## `{exists, has_header, differs, reason}`. A missing target is
+## `{exists, has_header, differs, older, reason}`. `older` is true when the
+## header's `gen` is lower than GSTCodegen.BODY_REVISION (V0_3 decision 39);
+## `reason` then states the older version, and `differs` still reports the
+## body comparison. A missing target is
 ## `differs = false`. A target with no "// stack: " header line, a header that
 ## fails to parse, or a stack that fails to re-codegen is `differs = true`
 ## with `reason` naming the failure: no body can be produced to compare.
 static func check(path: String, library: GSTLibrary) -> Dictionary:
 	if not FileAccess.file_exists(path):
-		return {"exists": false, "has_header": false, "differs": false, "reason": ""}
+		return {"exists": false, "has_header": false, "differs": false, "older": false, "reason": ""}
 
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {
-			"exists": true, "has_header": false, "differs": true,
+			"exists": true, "has_header": false, "differs": true, "older": false,
 			"reason": "cannot open %s: %s" % [path, error_string(FileAccess.get_open_error())],
 		}
 	var text: String = file.get_as_text()
@@ -28,31 +31,34 @@ static func check(path: String, library: GSTLibrary) -> Dictionary:
 	var found: Dictionary = find_header_line(text)
 	if not found["found"]:
 		return {
-			"exists": true, "has_header": false, "differs": true,
+			"exists": true, "has_header": false, "differs": true, "older": false,
 			"reason": "%s has no '// stack:' header (hand-written file)" % path,
 		}
 
 	var parsed: Dictionary = GSTHeader.parse(found["line"], library)
 	if not parsed["ok"]:
 		return {
-			"exists": true, "has_header": true, "differs": true,
+			"exists": true, "has_header": true, "differs": true, "older": false,
 			"reason": "%s header refused: %s" % [path, parsed["reason"]],
 		}
 
+	var older: bool = int(parsed["gen"]) < GSTCodegen.BODY_REVISION
 	var fresh_result: GSTCodegenResult = GSTCodegen.generate_result(parsed["stack"], library)
 	if not fresh_result.ok():
-		return {
-			"exists": true, "has_header": true, "differs": true,
-			"reason": "%s regeneration from its own header failed: %s" % [path, fresh_result.error],
-		}
+		var failed_reason: String = "%s regeneration from its own header failed: %s" % [path, fresh_result.error]
+		if older:
+			failed_reason = "%s was exported by an older version of GoShade Turbo." % path
+		return {"exists": true, "has_header": true, "differs": true, "older": older, "reason": failed_reason}
 
 	var fresh_found: Dictionary = find_header_line(fresh_result.code)
 	var fresh_body: String = fresh_found["body"] if fresh_found["found"] else fresh_result.code
 	var differs: bool = found["body"] != fresh_body
-	return {
-		"exists": true, "has_header": true, "differs": differs,
-		"reason": "%s body differs from a fresh codegen of its own header" % path if differs else "",
-	}
+	var reason: String = ""
+	if older:
+		reason = "%s was exported by an older version of GoShade Turbo." % path
+	elif differs:
+		reason = "%s body differs from a fresh codegen of its own header" % path
+	return {"exists": true, "has_header": true, "differs": differs, "older": older, "reason": reason}
 
 
 ## Finds the first line beginning with GSTHeader.HEADER_PREFIX in `text`.

@@ -83,6 +83,9 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [ ] tests/run_export_render_checks.gd:221-229: `_tinted` modulate expectation checked only against a render that ignores modulate; phase 4 exit `fixed:modulate` passes clears it; a `1/255`..`0.02` edge miss there points at `_tinted` first (phase 1, v0.3)
 - [ ] docs/canon/testing.md:19-23: new GPU runner missing from canon; phase 12 line item (phase 1, v0.3)
 - [ ] docs/canon/codegen.md:46: schema rule omits the schema `4` condition; waits for phase 12 (plan `:463`) (phase 2, v0.3)
+- [ ] addons/goshade_turbo/ui/gst_main_panel.gd:1982-1985,2073-2074: no smoke item asserts the older-export overwrite prompt or reopen message; add a selector-6 item on a P5 fixture once `BODY_REVISION = 2` (phase 3, v0.3) -> phase 4
+- [ ] tests/test_overwrite_check.gd:528-529: fixture test branches on `GSTCodegen.BODY_REVISION`; replace with fixed `older = true` assertions when phase 4 sets it to `2` (phase 3, v0.3) -> phase 4
+- [ ] docs/canon/codegen.md:48, docs/canon/glossary.md:32, docs/canon/design-rules.md:23, docs/USAGE.md:128-131: lack `gen`, `BODY_REVISION`, `older` (phase 3, v0.3) -> phase 12
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
 

@@ -32,11 +32,11 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
 
 - **G1, blocks the phase `1` commit and every later phase.** The design requires v0.2.3 released alone before any v0.3 code (Release split). Tag `v0.2.3` does not exist; `plugin.cfg` reads `0.2.2`.
   - Recommendation: release v0.2.3 first. Phase `1` touches only `tests/` and docs, so it can be built in the working tree while the release runs; it commits after the tag.
-- **B1, blocks phase `3`.** `gen` write timing conflicts with "golden fixtures re-frozen once" (decision 37, build phase 3).
+- **B1, resolved 2026-12-14 (owner): recommendation accepted.** `gen` write timing conflicts with "golden fixtures re-frozen once" (decision 37, build phase 3).
   - Golden fixtures contain the header line. Writing `gen` in phase `3` changes all `79` fixtures one phase before the body change re-freezes them again.
   - Recommendation: phase `3` adds `GSTCodegen.BODY_REVISION = 1`; the header omits `gen` when it equals `1` (same omit-at-default rule as `label`, matches "absent reads as `1`"). Phase `4` sets `BODY_REVISION = 2` in the same diff as the body change, so `gen: 2` and the new body land together and fixtures re-freeze once.
   - Alternative: write `gen: 2` in phase `3` and accept a header-only fixture re-freeze there.
-- **B2, blocks phase `3`.** Decision 39: "the panel offers re-export". The design names no control.
+- **B2, resolved 2026-12-14 (owner): recommendation accepted.** Decision 39: "the panel offers re-export". The design names no control.
   - Recommendation: no new control. The Reopen Shader message reads `<path> was exported by an older version of GoShade Turbo. Export to update it.`; the user re-exports through the existing Export command.
 - **B3, blocks phase `4`.** Texel ranges (`texel_min`, `texel_max`, `texel_default`) for `box_blur.radius`, `chromatic_split.offset`, `outline.thickness`, `pixelate.cell_size`, `slope_light.radius`. Decision 38 assigns the values to the owner during the recipe re-tune.
   - Phase `4` needs initial values: codegen emits `hint_range` and the default from them, and the harness texel cases render with them.
@@ -185,7 +185,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 3: Codegen revision in the header and the older-version check
 
-**Status:** pending
+**Status:** committed (2026-12-17)
 
 **Goal:** Parse `gen`, add `BODY_REVISION`, report an older export as older (not hand-edited), and ask before overwriting it with the older-version wording.
 
@@ -208,7 +208,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 **Exit criteria:** tests pass; no golden fixture changes (B1 recommendation) or header-only fixture changes reviewed line by line (B1 alternative).
 
-**Blockers:** B1, B2.
+**Blockers:** none (B1, B2 resolved 2026-12-14).
 
 ## Phase 4: One codegen body change
 

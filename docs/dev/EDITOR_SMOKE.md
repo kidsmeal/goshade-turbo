@@ -5440,3 +5440,17 @@ HEAD `fc9d82a` plus the uncommitted phase 2 diff. Isolated `APPDATA`/`LOCALAPPDA
   - Finding: a v0.2.3 install opens the file silently and loses `unit` and `exposed` on re-save. Rollback note at plan `:527` holds.
   - Engine note: `4.4` writes `label = ""`, `enabled = true` and `param_links = {}` into the `.tres` at default, so the omit-at-default rule holds for the header on every engine and for the `.tres` on `4.6.2` only.
 - `--import` on the worktree on `4.4` printed `ERROR: Condition "!tasks.has(p_task)" is true.` from `editor/progress_dialog.cpp` (engine headless import noise, outside the repo).
+
+### v0.3 phase 3: codegen revision header and older-version check (2026-12-14)
+
+HEAD `c038bce` plus the uncommitted phase 3 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. B1: `GSTCodegen.BODY_REVISION = 1`, header omits `gen` at `1`. B2: reopen message `<path> was exported by an older version of GoShade Turbo. Export to update it.`
+
+- Unit before the phase (phase 2 record above): `GST tests: 31 file(s), 349 test method(s), 0 failure(s)`, `golden fixtures checked: 79`.
+- Unit `4.4` headless, exit `0`: `GST tests: 31 file(s), 361 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7` headless, exit `0`: `GST tests: 31 file(s), 361 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- `git status` after the unit runs: no change under `tests/fixtures/codegen_golden/`.
+- Harness on `4.7`, `--rendering-driver opengl3`, exit `1`: `run_export_render_checks: FAIL, 89 case(s)`; the only `FAIL` line is `fixed:modulate` (`max_delta=0.9176`, `16143 pixel(s) over tolerance 0.020`), same as phases 1 and 2. No `SCRIPT ERROR` or `Parse error` line.
+- Editor smoke selector `6` on `4.4`, `--editor --rendering-method gl_compatibility`, isolated project copy imported on `4.4`, exit `0`: `SMOKE SUMMARY pass=16 fail=0`. No `SCRIPT ERROR`, `Parse Error`, `Invalid access` or `Nonexistent function` line.
+- Not covered by smoke: the older-export prompt text in `_export_stack_to_path` and the older reopen message in `_reopen_shader_path_for`. Unit tests cover `GSTExport.write` and `reopen` results (`older`); no smoke item drives the dialog text for `gen < BODY_REVISION`.
+- Real-input check: `tests/test_overwrite_check.gd` `test_pre_v0_3_export_fixtures_check_against_the_current_revision` runs `GSTOverwriteCheck.check` and `GSTExport.reopen` on the three `tests/fixtures/pre_v0_3_exports/` files; at revision `1` none is older and none differs.
+- Review round 1 fix-now (2026-12-14): `GSTOverwriteCheck.check` computes `older` before `generate_result` and returns it on regeneration failure. Red on `4.4` before the fix: `GST tests: 31 file(s), 362 test method(s), 4 failure(s)` (all `test_older_export_that_fails_to_regenerate_reports_older_not_hand_edited`). After, `4.4` and `4.7` headless, exit `0`: `GST tests: 31 file(s), 362 test method(s), 0 failure(s)`, `golden fixtures checked: 79`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. `project.godot` unchanged.

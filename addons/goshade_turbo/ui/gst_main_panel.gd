@@ -1979,7 +1979,10 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool) -> Dic
 	if result["needs_confirmation"]:
 		_next_file_request_id += 1
 		_pending_overwrite = {"request_id": _next_file_request_id, "doc_id": doc.session_id, "path": path}
-		_overwrite_dialog.dialog_text = "%s already holds a body that differs from this stack's codegen. Overwrite it?" % path
+		if result["older"]:
+			_overwrite_dialog.dialog_text = "%s was exported by an older version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?" % path
+		else:
+			_overwrite_dialog.dialog_text = "%s already holds a body that differs from this stack's codegen. Overwrite it?" % path
 		_overwrite_dialog.popup_centered()
 		return result
 	# Hides the dialog explicitly: AcceptDialog's auto-hide only fires on a
@@ -2047,7 +2050,8 @@ func _on_reopen_shader_file_selected(path: String) -> void:
 ## success, installs the rebuilt stack via open_document with an empty
 ## current_path (a reopened stack has no .tres of its own). When the file's
 ## body differs from a fresh codegen of its header, that warning replaces the
-## success clear. Public for editor smoke.
+## success clear; an export from an older codegen revision shows the
+## re-export message instead. Public for editor smoke.
 func reopen_shader_path(path: String) -> void:
 	await _reopen_shader_path_for(_active_document, path)
 
@@ -2066,7 +2070,9 @@ func _reopen_shader_path_for(message_doc: GSTDocument, path: String) -> void:
 	if opened == null:
 		return
 	var lines: Array[String] = []
-	if result["body_differs"]:
+	if result["older"]:
+		lines.append("%s was exported by an older version of GoShade Turbo. Export to update it." % path)
+	elif result["body_differs"]:
 		lines.append("%s reopened: its body differs from a fresh codegen of the header (hand edits detected)" % path)
 	var missing: String = _missing_textures_text(result)
 	if not missing.is_empty():

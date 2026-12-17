@@ -7,6 +7,10 @@ extends RefCounted
 ## outputs use grayscale with the selected alpha expression; color warp
 ## inputs use luminance.
 
+## Revision of the generated body. The header writes it as `gen` when it is not
+## 1; an export whose `gen` is lower than this is an older export (V0_3
+## decision 39). Raise it in the diff that changes the body of every export.
+const BODY_REVISION: int = 1
 ## Fed into an unset field-kind operator input slot so a single operator
 ## compiles alone without an upstream layer.
 const FALLBACK_FIELD_CONSTANT: String = "0.5"

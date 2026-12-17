@@ -73,3 +73,23 @@ func test_notices_stay_outside_the_compared_body() -> void:
 	var found: Dictionary = GSTOverwriteCheck.find_header_line(code)
 	assert_true(found["found"], "the stack header is present")
 	assert_false(String(found["body"]).contains("David Hoskins"), "notices sit above the stack line, so the overwrite check body excludes them")
+
+
+func test_rewriting_an_older_export_keeps_the_notice_block() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _stack_of("generative/value_noise", lib)
+	var path: String = "user://gst_test_notices_older.gdshader"
+	var current: String = GSTExport.build(stack, lib).code
+	var found: Dictionary = GSTOverwriteCheck.find_header_line(current)
+	var older_text: String = current.replace(String(found["line"]), String(found["line"]).replace("\"next_id\":", "\"gen\":0,\"next_id\":"))
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(older_text)
+	file.close()
+
+	assert_true(GSTExport.write(stack, lib, path, false)["needs_confirmation"], "an older export asks before the rewrite")
+	assert_true(GSTExport.write(stack, lib, path, true)["ok"], "a confirmed rewrite succeeds")
+	var rewritten: FileAccess = FileAccess.open(path, FileAccess.READ)
+	var rewritten_text: String = rewritten.get_as_text()
+	rewritten.close()
+	assert_eq(_header_block(rewritten_text), _header_block(current), "the notice block is unchanged by the rewrite")
+	DirAccess.remove_absolute(path)

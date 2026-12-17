@@ -22,7 +22,9 @@ extends RefCounted
 ## {"<param>": "<uniform name>"}, written only when non-empty. Both are read
 ## only for `schema >= 4`; an unknown unit value refuses the header.
 ## param_links serializes as {"<param>": {"target": "<layer id>", "amount":
-## <float>}}. JSON.stringify with an empty indent never inserts a newline, so
+## <float>}}. `gen` is the codegen body revision (GSTCodegen.BODY_REVISION),
+## written only when it is not 1; absent reads 1. It never raises `schema`
+## (V0_3 decisions 36 and 39). JSON.stringify with an empty indent never inserts a newline, so
 ## the header is always exactly one line.
 ##
 ## parse() refuses a missing "// stack: " prefix, unparsable JSON, or a schema
@@ -49,14 +51,14 @@ const COORD_SOURCE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
 
 ## The full header line: "// stack: " plus the one-line JSON for `stack`.
 ## `library` decides which layers are filters; null reads `layer.manifest`.
-static func header_line(stack: GSTStack, library: GSTLibrary = null) -> String:
-	return "%s%s" % [HEADER_PREFIX, serialize(stack, library)]
+static func header_line(stack: GSTStack, library: GSTLibrary = null, body_revision: int = GSTCodegen.BODY_REVISION) -> String:
+	return "%s%s" % [HEADER_PREFIX, serialize(stack, library, body_revision)]
 
 
 ## The one-line JSON body only (no "// stack: " prefix). Schema 4 when a v0.3
 ## model field is used, else 3 when a filter's input slot targets a non-source
-## layer, else 2.
-static func serialize(stack: GSTStack, library: GSTLibrary = null) -> String:
+## layer, else 2. `gen` is `body_revision` when it is not 1.
+static func serialize(stack: GSTStack, library: GSTLibrary = null, body_revision: int = GSTCodegen.BODY_REVISION) -> String:
 	var data: Dictionary = {
 		"schema": _schema_for(stack, library),
 		"coord_space": _coord_space_to_string(stack.coord_space),
@@ -65,11 +67,14 @@ static func serialize(stack: GSTStack, library: GSTLibrary = null) -> String:
 		"next_id": stack.next_id,
 		"layers": _layers_to_json(stack.layers),
 	}
+	if body_revision != 1:
+		data["gen"] = body_revision
 	return JSON.stringify(data)
 
 
 ## Parses a full header line (prefix included) into a GSTStack.
-## `{ok, stack, reason, missing_textures}`. `library` resolves each layer's
+## `{ok, stack, reason, missing_textures, gen}`; `gen` is the header's body
+## revision, 1 when the key is absent (0 on a refusal). `library` resolves each layer's
 ## `manifest`; an unresolved `entry` leaves `manifest == null`
 ## (gst_stack_io.gd enforces resolution itself).
 ##
@@ -79,7 +84,7 @@ static func serialize(stack: GSTStack, library: GSTLibrary = null) -> String:
 static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	var missing_textures: Array[String] = []
 	if not line.begins_with(HEADER_PREFIX):
-		return {"ok": false, "stack": null, "reason": "missing '%s' header prefix" % HEADER_PREFIX, "missing_textures": missing_textures}
+		return {"ok": false, "stack": null, "reason": "missing '%s' header prefix" % HEADER_PREFIX, "missing_textures": missing_textures, "gen": 0}
 
 	var json_text: String = line.substr(HEADER_PREFIX.length())
 	# JSON.parse_string() prints an engine ERROR line on malformed input; the
@@ -87,16 +92,16 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	# not print errors (the headless test wrapper treats any as a failure).
 	var json: JSON = JSON.new()
 	if json.parse(json_text) != OK or not (json.get_data() is Dictionary):
-		return {"ok": false, "stack": null, "reason": "stack header JSON is unparsable", "missing_textures": missing_textures}
+		return {"ok": false, "stack": null, "reason": "stack header JSON is unparsable", "missing_textures": missing_textures, "gen": 0}
 
 	var data: Dictionary = json.get_data()
 	var schema: int = int(data.get("schema", -1))
 	if not ACCEPTED_SCHEMAS.has(schema):
-		return {"ok": false, "stack": null, "reason": "unknown stack header schema %d (expected %d)" % [schema, SCHEMA_VERSION], "missing_textures": missing_textures}
+		return {"ok": false, "stack": null, "reason": "unknown stack header schema %d (expected %d)" % [schema, SCHEMA_VERSION], "missing_textures": missing_textures, "gen": 0}
 
 	var unit_reason: String = _unknown_unit_reason(data.get("layers", []), schema)
 	if not unit_reason.is_empty():
-		return {"ok": false, "stack": null, "reason": unit_reason, "missing_textures": missing_textures}
+		return {"ok": false, "stack": null, "reason": unit_reason, "missing_textures": missing_textures, "gen": 0}
 
 	var stack: GSTStack = GSTStack.new()
 	stack.coord_space = _coord_space_from_string(String(data.get("coord_space", "uv")))
@@ -104,7 +109,7 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	stack.output_alpha = StringName(String(data.get("output_alpha", "")))
 	stack.next_id = int(data.get("next_id", 0))
 	stack.layers = _layers_from_json(data.get("layers", []), library, schema, missing_textures)
-	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures}
+	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures, "gen": int(data.get("gen", 1))}
 
 
 static func _schema_for(stack: GSTStack, library: GSTLibrary) -> int:

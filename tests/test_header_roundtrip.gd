@@ -440,3 +440,48 @@ func test_shipped_tap_stacks_export_reopen_and_recodegen_byte_equal() -> void:
 		var reparsed: GSTCodegenResult = GSTCodegen.generate_result(parsed["stack"], lib)
 		assert_true(reparsed.ok(), "%s re-codegen succeeds: %s" % [path, reparsed.error])
 		assert_eq(reparsed.code, exported.code, "%s re-codegen is byte-equal to the export" % path)
+
+
+func test_header_omits_gen_at_revision_1_and_writes_it_above() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
+	assert_eq(GSTCodegen.BODY_REVISION, 1, "phase 3 ships body revision 1")
+	assert_false(GSTHeader.header_line(stack, lib).contains("\"gen\""), "revision 1 writes no gen key")
+	var line: String = GSTHeader.header_line(stack, lib, 2)
+	assert_true(line.contains("\"gen\":2"), "revision 2 writes gen: 2: %s" % line)
+	assert_false(line.contains("\n"), "a header with gen stays one line")
+
+
+func test_gen_absent_parses_as_1_and_gen_is_read_when_present() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
+	var absent: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib), lib)
+	assert_true(absent["ok"], "header without gen parses: %s" % absent["reason"])
+	assert_eq(absent["gen"], 1, "absent gen reads 1")
+	var explicit_one: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib, 2).replace("\"gen\":2", "\"gen\":1"), lib)
+	assert_eq(explicit_one["gen"], 1, "gen: 1 reads 1")
+	var zero: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib, 2).replace("\"gen\":2", "\"gen\":0"), lib)
+	assert_eq(zero["gen"], 0, "gen: 0 reads 0")
+	var two: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib, 2), lib)
+	assert_eq(two["gen"], 2, "gen: 2 reads 2")
+	var refused: Dictionary = GSTHeader.parse("// stack: not json", lib)
+	assert_false(refused["ok"], "an unparsable header still refuses")
+
+
+func test_gen_never_raises_the_schema() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
+	assert_eq(_schema_of(GSTHeader.header_line(stack, lib, 2)), 2, "gen: 2 on an untapped stack stays schema 2")
+	var tapped: GSTStack = _build_tapped_stack(lib)
+	assert_eq(_schema_of(GSTHeader.header_line(tapped, lib, 2)), 3, "gen: 2 on a tapped stack stays schema 3")
+	assert_eq(_schema_of(GSTHeader.header_line(stack, lib, 0)), 2, "gen: 0 stays schema 2")
+
+
+func test_gen_round_trips_through_parse_and_serialize() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = (_build_stack(lib)["stack"] as GSTStack)
+	var line: String = GSTHeader.header_line(stack, lib, 2)
+	var parsed: Dictionary = GSTHeader.parse(line, lib)
+	assert_true(parsed["ok"], "header with gen parses: %s" % parsed["reason"])
+	if parsed["ok"]:
+		assert_eq(GSTHeader.header_line(parsed["stack"], lib, parsed["gen"]), line, "reparsed stack with its own gen serializes to the same header")

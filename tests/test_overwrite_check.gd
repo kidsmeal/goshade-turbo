@@ -410,3 +410,152 @@ func test_tapped_export_reports_no_difference_and_reopens_clean() -> void:
 		assert_eq(regenerated.code, _read_text(path), "re-codegen of the reopened stack is byte-equal to the file")
 
 	DirAccess.remove_absolute(path)
+
+
+## `text` with `"gen":<gen>` added to its header line, as a build with a
+## different body revision wrote it.
+func _with_gen(text: String, gen: int) -> String:
+	var found: Dictionary = GSTOverwriteCheck.find_header_line(text)
+	var line: String = String(found["line"])
+	return text.replace(line, line.replace("\"next_id\":", "\"gen\":%d,\"next_id\":" % gen))
+
+
+const OLDER_VERSION_REASON: String = "was exported by an older version of GoShade Turbo"
+
+
+func test_current_export_is_not_older_and_gen_1_is_not_older() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_stack(lib)
+	var path: String = "user://gst_test_overwrite_gen_current.gdshader"
+	_write_text(path, GSTExport.build(stack, lib).code)
+	var absent: Dictionary = GSTOverwriteCheck.check(path, lib)
+	assert_false(absent["older"], "an export without gen is not older")
+	_write_text(path, _with_gen(_read_text(path), 1))
+	var one: Dictionary = GSTOverwriteCheck.check(path, lib)
+	assert_false(one["older"], "gen: 1 is not older")
+	assert_false(one["differs"], "gen: 1 body still matches: %s" % one["reason"])
+	assert_false(GSTOverwriteCheck.check("user://gst_test_overwrite_missing.gdshader", lib)["older"], "a missing file is not older")
+	DirAccess.remove_absolute(path)
+
+
+func test_gen_0_export_reports_older_with_the_older_version_reason() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_stack(lib)
+	var path: String = "user://gst_test_overwrite_gen_0.gdshader"
+	_write_text(path, _with_gen(GSTExport.build(stack, lib).code, 0))
+	var check_result: Dictionary = GSTOverwriteCheck.check(path, lib)
+	assert_true(check_result["older"], "gen: 0 is older than body revision %d" % GSTCodegen.BODY_REVISION)
+	assert_false(check_result["differs"], "the body itself matches a fresh codegen")
+	assert_true(String(check_result["reason"]).contains(OLDER_VERSION_REASON), "reason names the older version: %s" % check_result["reason"])
+	DirAccess.remove_absolute(path)
+
+
+func test_write_asks_before_overwriting_an_older_export() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_stack(lib)
+	var path: String = "user://gst_test_overwrite_gen_0_write.gdshader"
+	var older_text: String = _with_gen(GSTExport.build(stack, lib).code, 0)
+	_write_text(path, older_text)
+
+	var refused: Dictionary = GSTExport.write(stack, lib, path, false)
+	assert_false(refused["ok"], "write without confirm is refused for an older export")
+	assert_true(refused["needs_confirmation"], "the refusal needs confirmation")
+	assert_true(refused["older"], "the refusal carries older")
+	assert_true(String(refused["reason"]).contains(OLDER_VERSION_REASON), "the refusal reason names the older version: %s" % refused["reason"])
+	assert_eq(_read_text(path), older_text, "no write happened")
+
+	var confirmed: Dictionary = GSTExport.write(stack, lib, path, true)
+	assert_true(confirmed["ok"], "write with confirm overwrites: %s" % confirmed["reason"])
+	assert_false(confirmed["older"], "a written export is not older")
+	assert_false(_read_text(path).contains("\"gen\""), "the rewritten header carries no gen at revision 1")
+	assert_false(GSTOverwriteCheck.check(path, lib)["older"], "the rewritten export is current")
+	DirAccess.remove_absolute(path)
+
+
+func test_current_export_overwrite_result_is_not_older() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_stack(lib)
+	var path: String = "user://gst_test_overwrite_not_older.gdshader"
+	assert_false(GSTExport.write(stack, lib, path, false)["older"], "a first write is not older")
+	var again: Dictionary = GSTExport.write(stack, lib, path, false)
+	assert_true(again["ok"], "an unchanged export rewrites without asking: %s" % again["reason"])
+	assert_false(again["older"], "an unchanged export is not older")
+	DirAccess.remove_absolute(path)
+
+
+func test_reopen_older_export_reports_older_and_not_hand_edited() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_stack(lib)
+	var path: String = "user://gst_test_overwrite_gen_0_reopen.gdshader"
+	_write_text(path, _with_gen(GSTExport.build(stack, lib).code, 0))
+	var reopened: Dictionary = GSTExport.reopen(path, lib)
+	assert_true(reopened["ok"], "an older export reopens: %s" % reopened["reason"])
+	assert_true(reopened["older"], "reopen reports older")
+	assert_false(reopened["body_differs"], "an older export is not reported as hand-edited")
+
+	_write_text(path, _mutate_body_char(_with_gen(GSTExport.build(stack, lib).code, 0)))
+	var edited: Dictionary = GSTExport.reopen(path, lib)
+	assert_true(edited["older"], "an edited older export is still older")
+	assert_false(edited["body_differs"], "an older export never reports body_differs, edited or not")
+
+	_write_text(path, GSTExport.build(stack, lib).code)
+	var current: Dictionary = GSTExport.reopen(path, lib)
+	assert_false(current["older"], "a current export is not older")
+	DirAccess.remove_absolute(path)
+
+
+## A gen: 0 header whose stack no longer re-codegens (a box_blur tapping a
+## texture source through an invert, a tap violation) still reports older, with no hand-edit
+## verdict, so phase 4's revision bump cannot surface it as hand-edited.
+func test_older_export_that_fails_to_regenerate_reports_older_not_hand_edited() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var tex: GSTLayer = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+	var inv: GSTLayer = GSTStackOps.add_layer(stack, "fieldops/invert", GSTLayer.Kind.FIELD, false)
+	inv.slots["x"] = tex.id
+	var blur: GSTLayer = GSTStackOps.add_layer(stack, "filter/box_blur", GSTLayer.Kind.COLOR, false)
+	blur.slots["source"] = inv.id
+	stack.output_color = blur.id
+	assert_false(GSTCodegen.generate_result(stack, lib).ok(), "the fixture stack fails to re-codegen")
+	var path: String = "user://gst_test_overwrite_gen_0_unregenerable.gdshader"
+	_write_text(path, _with_gen(GSTHeader.header_line(stack, lib) + "\nshader_type canvas_item;\n", 0))
+
+	var check_result: Dictionary = GSTOverwriteCheck.check(path, lib)
+	assert_true(check_result["has_header"], "the header parses")
+	assert_true(check_result["older"], "a gen: 0 header is older even when regeneration fails")
+	assert_true(String(check_result["reason"]).contains(OLDER_VERSION_REASON), "reason names the older version: %s" % check_result["reason"])
+
+	var reopened: Dictionary = GSTExport.reopen(path, lib)
+	assert_true(reopened["ok"], "the export reopens: %s" % reopened["reason"])
+	assert_true(reopened["older"], "reopen reports older")
+	assert_false(reopened["body_differs"], "reopen does not report body_differs")
+	DirAccess.remove_absolute(path)
+
+
+func test_reopen_failures_carry_older_false() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var missing: Dictionary = GSTExport.reopen("user://gst_test_overwrite_no_such_file.gdshader", lib)
+	assert_false(missing["ok"], "a missing file refuses")
+	assert_false(missing["older"], "a refusal carries older = false")
+
+
+## The real pre-v0.3 exports phase 1 captured carry no gen, so they are not
+## older at body revision 1 and still match a fresh codegen of their header.
+## Phase 4 raises the revision and flips these to older.
+func test_pre_v0_3_export_fixtures_check_against_the_current_revision() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var dir_path: String = "res://tests/fixtures/pre_v0_3_exports"
+	var names: PackedStringArray = DirAccess.get_files_at(dir_path)
+	assert_eq(names.size(), 3, "three pre-v0.3 export fixtures exist")
+	for file_name: String in names:
+		var text: String = _read_text(dir_path.path_join(file_name))
+		var path: String = "user://gst_test_pre_v0_3_%s.gdshader" % file_name.get_basename()
+		_write_text(path, text)
+		var check_result: Dictionary = GSTOverwriteCheck.check(path, lib)
+		assert_true(check_result["has_header"], "%s carries a header" % file_name)
+		assert_eq(check_result["older"], GSTCodegen.BODY_REVISION > 1, "%s older flag follows the body revision" % file_name)
+		if GSTCodegen.BODY_REVISION == 1:
+			assert_false(check_result["differs"], "%s matches a fresh codegen at revision 1: %s" % [file_name, check_result["reason"]])
+		var reopened: Dictionary = GSTExport.reopen(path, lib)
+		assert_true(reopened["ok"], "%s reopens: %s" % [file_name, reopened["reason"]])
+		DirAccess.remove_absolute(path)
