@@ -23,6 +23,10 @@ var undo: GSTUndo = null
 ## non-empty path is this document's identity for reuse
 ## (find_document_by_path in gst_main_panel.gd).
 var current_path: String = ""
+## The .gdshader this document last exported to, set by a successful export
+## (gst_main_panel.gd _export_stack_to_path); "" until then. Session only:
+## never saved, never part of the fingerprint. Apply re-exports to it.
+var export_path: String = ""
 ## True only right after this document was installed from a shipped recipe;
 ## gates the Randomize button.
 var recipe_open: bool = false

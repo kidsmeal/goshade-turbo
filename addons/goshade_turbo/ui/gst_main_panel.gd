@@ -41,6 +41,8 @@ signal stack_changed
 @onready var _coord_space_option: OptionButton = %CoordSpaceOption
 @onready var _save_button: Button = %SaveButton
 @onready var _export_button: Button = %ExportButton
+@onready var _apply_button: Button = %ApplyButton
+@onready var _apply_status: Label = %ApplyStatus
 @onready var _recipes_button: Button = %RecipesButton
 @onready var _randomize_button: Button = %RandomizeButton
 @onready var _file_menu: MenuButton = %FileMenu
@@ -87,6 +89,7 @@ const LAYER_PREVIEW: int = 0
 const LAYER_DUPLICATE: int = 1
 const LAYER_RENAME: int = 2
 const LAYER_BYPASS: int = 3
+const APPLY_TOOLTIP: String = "Assign the exported material to the selected nodes."
 
 var _stack: GSTStack = null
 var _library: GSTLibrary = null
@@ -175,6 +178,9 @@ var _syncing_tabs: bool = false
 ## _on_preset_selected. OptionButton.select() does not emit item_selected;
 ## the guard is defensive.
 var _syncing_preview_controls: bool = false
+## The "Applied <file> to <n> nodes." line shown under the toolbar until the
+## next selection, document, stack, save or picker change (_refresh_apply_state).
+var _apply_message: String = ""
 
 
 func _ready() -> void:
@@ -207,6 +213,7 @@ func _ready() -> void:
 	_picker.cancelled.connect(_close_picker)
 	_picker.tab_changed.connect(_on_picker_tab_changed)
 	stack_changed.connect(_resync_material)
+	stack_changed.connect(_refresh_apply_state)
 
 	# _resync_material must run before the material is handed to the preview
 	# node: GSTMaterialSync.sync() creates _material.shader and sets non-empty
@@ -250,6 +257,8 @@ func _ready() -> void:
 
 	_save_button.pressed.connect(_on_save_pressed)
 	_export_button.pressed.connect(_on_export_pressed)
+	_apply_button.pressed.connect(_on_apply_pressed)
+	EditorInterface.get_selection().selection_changed.connect(_refresh_apply_state)
 	var file_popup: PopupMenu = _file_menu.get_popup()
 	file_popup.add_item("New", FILE_NEW)
 	file_popup.add_item("Open...", FILE_OPEN)
@@ -346,6 +355,9 @@ func _ready() -> void:
 ## it) and its GSTUndo adapter, which holds bound Callables closing over this
 ## panel and the document.
 func _exit_tree() -> void:
+	var selection: EditorSelection = EditorInterface.get_selection()
+	if is_instance_valid(selection) and selection.selection_changed.is_connected(_refresh_apply_state):
+		selection.selection_changed.disconnect(_refresh_apply_state)
 	for doc: GSTDocument in _documents:
 		doc.teardown()
 	_documents.clear()
@@ -825,6 +837,7 @@ func _raw_set_current_path_for(doc: GSTDocument, path: String) -> void:
 	doc.current_path = path
 	if doc == _active_document:
 		_current_path = path
+		_refresh_apply_state()
 
 
 ## Document-bound counterpart of _set_recipe_open, used only by
@@ -900,6 +913,7 @@ func _activate_document(doc: GSTDocument) -> void:
 	_restore_document_selection(doc)
 	_restore_document_preview_controls(doc)
 	_refresh_tabs()
+	_refresh_apply_state()
 
 
 ## Restores doc's layer selection and list scroll position after
@@ -1952,8 +1966,9 @@ func _on_export_pressed() -> void:
 ## dialog opened). A closed target surfaces its reason on the active document.
 func _on_export_file_selected(path: String) -> void:
 	var doc: GSTDocument = _resolve_pending_document(_pending_export)
+	var apply_after: bool = bool(_pending_export.get("apply", false))
 	_pending_export = {}
-	var result: Dictionary = await _export_stack_to_path(doc, path, false)
+	var result: Dictionary = await _export_stack_to_path(doc, path, false, apply_after)
 	if doc == null:
 		_set_operation_message("Export", String(result.get("reason", "")))
 
@@ -1969,8 +1984,11 @@ func export_to_path(path: String, confirm: bool) -> Dictionary:
 ## _save_stack_to_path. When GSTExport.write reports needs_confirmation,
 ## captures doc's id and the path into _pending_overwrite so
 ## _on_overwrite_confirmed re-targets the same document even if another
-## becomes active while the dialog is up. Export never marks a baseline.
-func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool) -> Dictionary:
+## becomes active while the dialog is up. Export never marks a baseline. A
+## successful export stores `path` as doc.export_path. apply_after assigns the
+## written material to the selection once the write succeeds, and rides through
+## the overwrite confirmation.
+func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool, apply_after: bool = false) -> Dictionary:
 	if doc == null or not _documents.has(doc):
 		return {"ok": false, "reason": "This document is no longer open.", "needs_confirmation": false}
 	if doc == _active_document:
@@ -1978,7 +1996,7 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool) -> Dic
 	var result: Dictionary = GSTExport.write(doc.stack, _library, path, confirm)
 	if result["needs_confirmation"]:
 		_next_file_request_id += 1
-		_pending_overwrite = {"request_id": _next_file_request_id, "doc_id": doc.session_id, "path": path}
+		_pending_overwrite = {"request_id": _next_file_request_id, "doc_id": doc.session_id, "path": path, "apply": apply_after}
 		if result["older"]:
 			_overwrite_dialog.dialog_text = "%s was exported by an older version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?" % path
 		else:
@@ -1992,14 +2010,98 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool) -> Dic
 	if not result["ok"]:
 		_set_operation_message_for(doc, "Export", result["reason"])
 		return result
+	doc.export_path = path
 	_refresh_exported_shader(path, result["code"])
 	if result["material_ok"]:
 		if Engine.is_editor_hint():
 			EditorInterface.get_resource_filesystem().update_file(result["material_path"])
 		_set_operation_message_for(doc, "Export", "Wrote %s and %s." % [path.get_file(), String(result["material_path"]).get_file()])
+		if apply_after:
+			await _assign_to_selection(doc, String(result["material_path"]))
 	else:
 		_set_operation_message_for(doc, "Export", "Wrote %s. Material not written: %s" % [path.get_file(), result["material_reason"]])
 	return result
+
+
+## Apply button. The first Apply on a document with no stored export path asks
+## for one through the Export dialog; later Applys re-export to the stored path
+## only when its file no longer matches a fresh codegen of the stack.
+## Wired-by: %ApplyButton.pressed (_ready()).
+func _on_apply_pressed() -> void:
+	var doc: GSTDocument = _active_document
+	if doc == null or not _apply_refusal().is_empty():
+		return
+	if doc.export_path.is_empty():
+		_pending_export = _capture_active_document_request()
+		_pending_export["apply"] = true
+		_export_dialog.popup_centered_ratio()
+		return
+	await _finish_pending_edits()
+	if _export_is_current(doc, doc.export_path):
+		await _assign_to_selection(doc, GSTExportMaterial.material_path(doc.export_path))
+		return
+	await _export_stack_to_path(doc, doc.export_path, false, true)
+
+
+## True when `path` holds exactly a fresh codegen of doc's stack and its
+## material file exists and no texture param is embedded (GSTApply.has_unsaved_texture),
+## so Apply can skip the write.
+func _export_is_current(doc: GSTDocument, path: String) -> bool:
+	if not FileAccess.file_exists(path) or not FileAccess.file_exists(GSTExportMaterial.material_path(path)):
+		return false
+	if GSTApply.has_unsaved_texture(doc.stack):
+		return false
+	var built: GSTCodegenResult = GSTExport.build(doc.stack, _library)
+	return built.ok() and FileAccess.get_file_as_string(path) == built.code
+
+
+## Assigns the exported material to the CanvasItems selected now, as one scene
+## undo action, and reports the count on the line under the toolbar. Skipped
+## when doc is no longer active or the selection stopped qualifying while the
+## export ran; the status line then shows the current refusal.
+func _assign_to_selection(doc: GSTDocument, material_path: String) -> void:
+	if doc != _active_document or not _apply_refusal().is_empty():
+		_refresh_apply_state()
+		return
+	var material: Material = ResourceLoader.load(material_path, "ShaderMaterial") as Material
+	if material == null:
+		_set_operation_message_for(doc, "Apply", "cannot load %s" % material_path)
+		return
+	_set_operation_message_for(doc, "Apply", "")
+	var count: int = GSTApply.assign(EditorInterface.get_selection().get_selected_nodes(), material, EditorInterface.get_editor_undo_redo())
+	_apply_message = "Applied %s to %d nodes." % [material_path.get_file(), count]
+	_refresh_apply_state(true)
+
+
+func _apply_refusal() -> String:
+	return GSTApply.refusal_reason(EditorInterface.get_selection().get_selected_nodes(), _active_document, is_picker_open())
+
+
+## Rebuilds the Apply button and the line under the toolbar: the first
+## matching refusal (also the button tooltip), else the last Applied line.
+## Any refresh that is not the one after an Apply clears that line.
+## Wired-by: EditorSelection.selection_changed and stack_changed (_ready()),
+## _activate_document, _raw_set_current_path_for, _set_picker_modality.
+func _refresh_apply_state(keep_message: bool = false) -> void:
+	if not keep_message:
+		_apply_message = ""
+	var reason: String = _apply_refusal()
+	_apply_button.disabled = not reason.is_empty()
+	_apply_button.tooltip_text = reason if not reason.is_empty() else APPLY_TOOLTIP
+	var line: String = reason if not reason.is_empty() else _apply_message
+	_apply_status.text = line
+	_apply_status.tooltip_text = line
+	_apply_status.visible = not line.is_empty()
+
+
+## Wired-by: none (editor smoke seam)
+func get_apply_button() -> Button:
+	return _apply_button
+
+
+## Wired-by: none (editor smoke seam)
+func get_apply_status_label() -> Label:
+	return _apply_status
 
 
 ## GSTExport.write only replaces the bytes on disk. A Shader already loaded
@@ -2022,6 +2124,7 @@ func _on_overwrite_confirmed() -> void:
 	var doc: GSTDocument = _resolve_pending_document(_pending_overwrite)
 	var path: String = String(_pending_overwrite.get("path", ""))
 	var target: String = String(_pending_overwrite.get("target", "export"))
+	var apply_after: bool = bool(_pending_overwrite.get("apply", false))
 	_pending_overwrite = {}
 	if doc == null:
 		if _overwrite_dialog.visible:
@@ -2030,7 +2133,7 @@ func _on_overwrite_confirmed() -> void:
 	if target == "recipe":
 		await _save_recipe_for(doc, true)
 		return
-	await _export_stack_to_path(doc, path, true)
+	await _export_stack_to_path(doc, path, true, apply_after)
 
 
 func _on_reopen_shader_pressed() -> void:
@@ -2367,6 +2470,7 @@ func _set_picker_modality(blocked: bool) -> void:
 	var popup: PopupMenu = _file_menu.get_popup()
 	for id: int in [FILE_NEW, FILE_OPEN, FILE_REOPEN_SHADER]:
 		popup.set_item_disabled(popup.get_item_index(id), blocked)
+	_refresh_apply_state()
 
 
 func _input(event: InputEvent) -> void:

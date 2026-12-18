@@ -475,7 +475,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 11: Apply to selected node
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** An Apply button exports when needed and assigns the material to every selected `CanvasItem` as one scene undo action.
 

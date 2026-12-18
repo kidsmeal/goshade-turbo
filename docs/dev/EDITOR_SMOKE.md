@@ -5658,3 +5658,38 @@ HEAD `e2a7475` plus the uncommitted fix. Isolated `APPDATA`/`LOCALAPPDATA` under
 - Test `test_default_comparison_tolerance_is_relative_for_large_values`: `33.09999847` against `33.1` is dropped; `33.2` is kept.
 - Red, `4.4` headless: `GST tests: 39 file(s), 492 test method(s), 1 failure(s)`, `assert_false failed: float32-rounded 33.1 equals the text default and is dropped`.
 - Green `4.4` and `4.7`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 492 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+
+### v0.3 phase 11: Apply to selected node (2026-12-18)
+
+HEAD `c9a028e` plus the uncommitted phase 11 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Editor smokes ran in isolated copies synced from the repo with `--editor --rendering-method gl_compatibility`.
+
+- Added: `GSTApply` (`refusal_reason`, `canvas_items`, `assign`), `GSTDocument.export_path` (session only, B8), `%ApplyButton` after `Export...`, `%ApplyStatus` under the toolbar, `tests/test_apply_refusal.gd`, `tests/gst_editor_apply_smoke.gd`, selector `ui_apply`.
+- Class docs checked: `--doctool` output from Godot `4.4` (`EditorUndoRedoManager.create_action(name, merge_mode, custom_context, backward_undo_ops)`, `add_do_property`, `add_undo_property`, `commit_action`, `get_history_undo_redo`, `get_object_history_id`; `EditorSelection.get_selected_nodes`, `selection_changed`; `EditorInterface.get_selection`, `get_editor_undo_redo`). `EditorInterface.close_scene` does not exist in `4.4`.
+- Red unit `4.4` (`GSTApply` stub returning `""` and `[]`): `GST tests: 40 file(s), 500 test method(s), 12 failure(s)`. Before the stub, the missing class made the wrapper run hang past `8` minutes (killed).
+- Red smoke `ui_apply` `4.4` against the HEAD panel: `SCRIPT ERROR: Invalid call. Nonexistent function 'get_apply_button' in base 'VBoxContainer (GSTMainPanel)'`, run stops after `2` checks.
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 40 file(s), 500 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit `4.7`: same three lines.
+- `ui_apply`: `4.4` `SMOKE SUMMARY pass=40 fail=0`; `4.7` `SMOKE SUMMARY pass=40 fail=0`. `4.7` prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` once at exit (editor Sprite2D plugin as the scene nodes are freed); not from GoShade code.
+- First Apply on a never-exported stack opens the export dialog with the node untouched; the chosen path is stored on the document; the second Apply with no stack change leaves the shader file's modified time and text unchanged (`1.3s` wait between the two); after a `ramp` texture change the next Apply re-exports to the stored path with no dialog.
+- Cached material (audit deferred item): the `ShaderMaterial` assigned to the `Sprite2D` keeps its identity (`is_same`) after the re-export and its `ramp` texture param reads `res://addons/goshade_turbo/ramps/sunset.tres` (was `clouds_day.tres`); the `_material.tres` on disk holds the same. Cleared in the editor, `4.4` and `4.7`.
+- One scene undo (`EditorUndoRedoManager.get_history_undo_redo(get_object_history_id(node)).undo()`) reverts the material on `Sprite2D`, `TextureRect` and `Label`. A mixed selection with a `Node3D` assigns the `2` CanvasItems, prints `to 2 nodes.` and one undo reverts both. The document's own `UndoRedo` `get_history_count()` and `get_current_action()` are unchanged around every Apply.
+- Disabled reasons, each with button tooltip and status line equal to the B10 text: nothing selected, `Node3D` only, never saved, `local` (and re-enabled by undoing the coord space change), picker open (re-enabled on cancel). An unsaved edit does not disable it (B9, unit test). Switching to a new tab disables it as unsaved; switching back re-enables it.
+- Status line: `Applied gst_editor_apply_smoke_material.tres to 1 nodes.`; the count is printed with the literal `nodes` wording of B10, including for `1`.
+- Layout: the status line is a single-line `Label` (`clip_text`, ellipsis, tooltip carries the full text). A wrapping `Label` (`autowrap_mode = 2`) failed selector `6` check `4` (`preview_nonuniform`) in every run observed (`4` runs).
+- Regression `4.4`: `ui_labels` `SMOKE SUMMARY pass=49 fail=0`. Selector `6` `SMOKE SUMMARY pass=19 fail=0` in `2` of `2` runs after one sync.
+- Selector `6` check `4` flake, pre-existing: HEAD `c9a028e` without this diff passed `4` of `5` sync-free runs (run `5` failed). With the diff, sync-free runs passed `9` of `10`. A run launched right after a robocopy sync fails check `4` most of the time (`5` of `5` runs when each run re-synced), with or without `ui_apply` before it. Cause not isolated.
+- `ui_apply` leaves `shader_tabs_host.tscn` in `editor_layout.cfg` as `tabs_host` does; the run scripts delete `.godot/editor/editor_layout.cfg` and `project_metadata.cfg` before each launch.
+- Screenshots (`4.4` `toolbar44-*.png`, `4.7` `toolbar47-*.png`), full editor viewport, in `C:/Users/atk67/AppData/Local/Temp/gst-v0-3/p11_toolbar/`: `enabled`, `applied`, `nothing_selected`, `unsaved`, `local`, `picker`.
+- `project.godot`, `addons/goshade_turbo/library/` and `tests/fixtures/` unchanged. Golden fixtures unchanged (`golden fixtures checked: 81`).
+
+Owner toolbar check: passed (owner 2026-12-18)
+
+### phase 11 review fix: embedded textures (2026-12-18)
+
+- Review note S2: `_export_is_current` compared file text only. A texture param with no `resource_path` (or a `::` sub-resource) writes the same header after an in-place edit, so Apply skipped the write and the node kept the old texture.
+- Fix: `GSTApply.has_unsaved_texture(stack)` is true for such a param; `_export_is_current` returns `false` then, so Apply re-exports.
+- Red unit `4.4`: `GST tests: 40 file(s), 501 test method(s), 2 failure(s)` (`test_embedded_texture_params_are_flagged`, with the helper returning `false`).
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 40 file(s), 501 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit `4.7`: same three lines.
+- `ui_apply` `4.4`, isolated copy synced from the repo, `editor_layout.cfg` and `project_metadata.cfg` deleted before launch. New check `embedded_texture_reexports` (embedded `GradientTexture1D`, width edited in place, second Apply after `1.3s`): red without the fix `SMOKE embedded_texture_reexports FAIL rewritten=false header_unchanged=true dialog=false`, `SMOKE SUMMARY pass=40 fail=1`; with the fix `PASS rewritten=true header_unchanged=true dialog=false`, `SMOKE SUMMARY pass=41 fail=0`.
+- The `Applied ... to 1 nodes.` wording is unchanged.
+
+Owner toolbar check: passed (owner 2026-12-18)

@@ -66,6 +66,21 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Export..."
 
+[node name="ApplyButton" type="Button" parent="FileToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Apply"
+
+[node name="ApplyStatus" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 0
+text = ""
+clip_text = true
+text_overrun_behavior = 3
+
 [node name="MainSeparator" type="HSeparator" parent="."]
 layout_mode = 2
 
