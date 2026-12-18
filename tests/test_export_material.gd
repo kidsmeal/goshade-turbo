@@ -55,6 +55,16 @@ func _uniform_split(stack: GSTStack, lib: GSTLibrary) -> Dictionary:
 	return {"texture": textures, "slider": sliders}
 
 
+## Uniform names of every `shader_parameter/` line in the .tres at `path`
+## (ResourceSaver writes one per declared uniform, so a null or default counts).
+func _param_lines(path: String) -> Array[String]:
+	var names: Array[String] = []
+	for line: String in FileAccess.get_file_as_string(path).split("\n"):
+		if line.begins_with("shader_parameter/"):
+			names.append(line.substr("shader_parameter/".length(), line.find(" = ") - "shader_parameter/".length()))
+	return names
+
+
 func test_material_path_sits_beside_the_shader() -> void:
 	assert_eq(GSTExportMaterial.material_path("res://fx/clouds.gdshader"), "res://fx/clouds_material.tres", "name and folder")
 	assert_eq(GSTExportMaterial.material_path("user://a/b.gdshader"), "user://a/b_material.tres", "user path")
@@ -110,6 +120,88 @@ func test_material_holds_texture_params_only() -> void:
 		assert_true(material.get_shader_parameter(uniform_name) is Texture2D, "texture param written: %s" % uniform_name)
 	for uniform_name: String in split["slider"]:
 		assert_null(material.get_shader_parameter(uniform_name), "slider param absent: %s" % uniform_name)
+
+
+func test_fresh_write_has_no_non_texture_shader_parameter_line() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("freshlines")
+	GSTExport.write(stack, lib, shader_path, true)
+	var texture_uniforms: Array = _uniform_split(stack, lib)["texture"]
+	var names: Array[String] = _param_lines(GSTExportMaterial.material_path(shader_path))
+	assert_false(names.is_empty(), "clouds writes its texture param line")
+	for uniform_name: String in names:
+		assert_true(texture_uniforms.has(uniform_name), "only texture params on disk, found %s" % uniform_name)
+
+
+func test_re_export_after_a_stack_param_change_adds_no_value_it_did_not_find() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("changed")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var before: Array[String] = _param_lines(material_path)
+	var changed: bool = false
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = lib.get_entry(layer.entry)
+		for param: Dictionary in entry.params:
+			if not changed and not GSTManifestEntry.is_texture_param(param) and layer.params.get(param["name"]) is float:
+				layer.params[param["name"]] = float(layer.params[param["name"]]) + 0.25
+				changed = true
+	assert_true(changed, "a float param was changed")
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"], "re-export ok: %s" % result["reason"])
+	assert_eq(_param_lines(material_path), before, "same shader_parameter lines after the re-export")
+
+
+func test_re_export_keeps_only_the_user_param_it_found() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("onlyfound")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var split: Dictionary = _uniform_split(stack, lib)
+	var declared: String = FileAccess.get_file_as_string(shader_path)
+	var slider_uniform: String = ""
+	for candidate: String in split["slider"]:
+		if declared.contains("uniform float %s " % candidate):
+			slider_uniform = candidate
+			break
+	var edited: ShaderMaterial = _load_material(material_path)
+	edited.set_shader_parameter(slider_uniform, 0.123)
+	assert_eq(ResourceSaver.save(edited, material_path), OK, "edited material saved")
+	GSTExport.write(stack, lib, shader_path, true)
+	var allowed: Array = (split["texture"] as Array) + [slider_uniform]
+	for uniform_name: String in _param_lines(material_path):
+		assert_true(allowed.has(uniform_name), "only texture params and the user param, found %s" % uniform_name)
+	assert_true(_param_lines(material_path).has(slider_uniform), "the user param is on disk")
+
+
+func test_re_export_updates_a_cached_material_instance() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("cached")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var texture_uniform: String = (_uniform_split(stack, lib)["texture"] as Array)[0]
+	var cached: ShaderMaterial = ResourceLoader.load(material_path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REUSE) as ShaderMaterial
+	assert_true(ResourceLoader.has_cached(material_path), "the material is in the resource cache")
+	var before: Texture2D = cached.get_shader_parameter(texture_uniform) as Texture2D
+	assert_not_null(before, "cached instance holds the texture param")
+	var replacement: GradientTexture1D = GradientTexture1D.new()
+	replacement.gradient = Gradient.new()
+	var path_of_replacement: String = "%s/cached_replacement.tres" % DIR
+	assert_eq(ResourceSaver.save(replacement, path_of_replacement), OK, "replacement texture saved")
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = lib.get_entry(layer.entry)
+		for param: Dictionary in entry.params:
+			if GSTManifestEntry.is_texture_param(param) and GSTUniformNames.param_uniform(layer.id, entry.function, param["name"]) == texture_uniform:
+				layer.params[param["name"]] = load(path_of_replacement)
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"] and result["material_ok"], "re-export ok: %s" % result["material_reason"])
+	var after: Texture2D = cached.get_shader_parameter(texture_uniform) as Texture2D
+	assert_not_null(after, "cached instance still holds a texture")
+	assert_eq(after.resource_path, path_of_replacement, "cached instance sees the new texture param")
 
 
 func test_stack_without_a_texture_param_still_writes_the_material() -> void:

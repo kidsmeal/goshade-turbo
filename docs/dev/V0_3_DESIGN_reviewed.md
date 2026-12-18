@@ -104,6 +104,7 @@ Each line was checked against `main` at `d2d3a17`.
 - Selection through `EditorInterface.get_selection().get_selected_nodes()`; the assignment is registered on `EditorInterface.get_editor_undo_redo()` so the scene's own undo reverts it. Both signatures verified against the Godot API reference on 2026-12-13.
 - Disabled with a stated reason when nothing selected is a `CanvasItem`, the stack is unsaved, or the stack's coord space is `local`.
 - `local` reason: a shared material cannot hold a per-node `gst_rect_size`. A script-free `local` definition is out of v0.3.
+- Owner 2026-12-18 (plan B8-B10): the stored export path lives on `GSTDocument`, session only; "unsaved" means never saved to a `.tres`; `Apply` sits after `Export...` with its reason as read-only text below the toolbar. Mockup in plan B10.
 - "Selected node" preview source: cut from v0.3. The existing preview image picker already loads any texture file. Stays on `IDEAS.md` "live scene node preview preset" (owner 2026-12-14).
 - Rejected: manual material assignment in the inspector (v0.2.2 behavior).
 

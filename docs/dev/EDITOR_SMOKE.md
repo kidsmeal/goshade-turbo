@@ -5615,3 +5615,23 @@ Phase 9 widening (2026-12-18, owner approved):
 - Screenshots re-captured (4.4 `row-*.png`, 4.7 `v47-*.png`) in `C:/Users/atk67/AppData/Local/Temp/gst-v0-3/p9_rows/`.
 
 Owner row check: passed 2026-12-18 (screenshots default, exposed, refused, linked + exposed, color row; `Name` label flush left and field left of the slider column accepted as is).
+
+### phase 10 fix pass: stale material params (2026-12-18)
+
+HEAD `bc65d71` plus the uncommitted fix. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`.
+
+- Source: `ResourceSaver`, not the harness. The harness never calls `set_shader_parameter`. A throwaway script (`gst-v0-3/tools/stale_probe.gd`) calling `GSTExport.write` on a fresh path wrote one `shader_parameter/` line per declared uniform: `4.4` and `4.7` with `--rendering-driver opengl3` wrote the shader default (`l0_scale = Vector2(1.2, 0)`, `l1_outline_thickness = 1.0`); `4.4` `--headless` wrote `= null` for every one. A plain `ShaderMaterial.new()` with only `shader` set saved the same lines.
+- Effect: a saver-written default is indistinguishable on disk from a user-set value, so the keep rule loaded it as user-set and kept it over later shader defaults (the stale `l1_outline_thickness = 0.003`).
+- Why the unit test missed it: `test_material_holds_texture_params_only` read `get_shader_parameter` and accepted the headless `null` lines.
+- Fix, `GSTExportMaterial.write`: after `ResourceSaver.save`, rewrite the text keeping `shader_parameter/` lines only for the stack's texture params and for non-texture params found with a non-null value on disk before the export. A fresh write holds texture lines only. A material present in the resource cache is reloaded with `CACHE_MODE_REPLACE` after the save.
+- Limit: a material saved by the editor lists every uniform with its current value; those values count as user-set on the next export. A `_material.tres` written before this fix keeps its default lines until deleted.
+- Red, `4.4` headless: `GST tests: 39 file(s), 484 test method(s), 100 failure(s)` (runner prints the first 100), e.g. `only texture params on disk, found l0_scale`. With the `CACHE_MODE_REPLACE` line removed, only `cached instance sees the new texture param (expected user://gst_test_export_material/cached_replacement.tres, got res://addons/goshade_turbo/ramps/clouds_day.tres)` fails.
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 484 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit `4.7`: same three lines.
+- Harness `4.7`, `gst_export_render` deleted once, then two runs in a row per backend with the folder kept: `gl_compatibility`, `mobile`, `forward_plus` each `run_export_render_checks: PASS, 94 case(s)` twice, exit `0`. `0` non-texture `shader_parameter/` lines in the folder's `_material.tres` files afterward. Before the fix a kept folder held `l1_outline_thickness = 1.0`, `l1_outline_threshold = 0.1` in `fixed_outline_texel_32x64_material.tres`.
+- Editor smoke selector `6` on `4.4`, isolated copy, `--editor --rendering-method gl_compatibility`, exit `0`: `SMOKE SUMMARY pass=19 fail=0`. Two `Parse Error: .` lines at `:1` of `gst_editor_smoke_phase6_material.tres` and `..._older_material.tres` also appear before the fix (`p10f_smoke6.txt`); cause not isolated, not gating.
+- Golden fixtures unchanged: `golden fixtures checked: 81`; `git status` shows only `gst_export_material.gd`, `tests/test_export_material.gd` and docs.
+
+Review fix-now note (same section):
+- `GSTExportMaterial.write` removes the probe's 0-byte `_material.tres` right after `probe.close()` when the file did not exist, before `ResourceSaver.save`. The unwritable-folder refusal is unchanged (`test_write_reports_a_material_save_failure_without_failing_the_shader` passes).
+- Unit `4.4` and `4.7`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 484 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Smoke selector `6` on `4.4`, isolated copy synced from the repo, `0` `Parse Error` lines in three runs. Runs 2 and 3: `SMOKE SUMMARY pass=19 fail=0`, exit `0`. Run 1 (first launch after the sync): `SMOKE SUMMARY pass=18 fail=1`, `SMOKE 4 FAIL ... preview_nonuniform=false`; not reproduced in runs 2 and 3, cause not isolated.

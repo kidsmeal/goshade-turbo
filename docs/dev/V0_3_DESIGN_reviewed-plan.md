@@ -85,13 +85,25 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
     - `"glow_amount" is the link amount uniform of "glow".`
 - **B7, blocks phase `8`. Resolved 2026-12-18 (owner): refuse the load, as recommended below.** An invalid exposed name read from a header or a `.tres` (hand edit, or a name that collides after a library change). The design states no load behavior.
   - Recommendation: refuse the load with a reason naming the layer, the param and the rule, same as the unresolved-entry refusal (`GSTStackIO.load`, `GSTExport.reopen`). No partial parse.
-- **B8, blocks phase `11`.** Decision 42: "the chosen path is stored". The design names no storage location. `GSTStack` (`.tres`) is not in the Contracts touched list.
+- **B8, blocks phase `11`. Resolved 2026-12-18 (owner): recommendation taken.** Decision 42: "the chosen path is stored". The design names no storage location. `GSTStack` (`.tres`) is not in the Contracts touched list.
   - Recommendation: store it on `GSTDocument` (session only, no contract change). A reopened editor session asks once per document.
   - Alternatives: a `GSTStack` field omitted at default (`.tres` contract change, joins the fingerprint); editor-only project metadata keyed by stack path (`EDITOR_UI d21` pattern).
-- **B9, blocks phase `11`.** Decision 42 disables Apply when "the stack is unsaved". Undefined: never saved to a `.tres`, or has unsaved edits.
+- **B9, blocks phase `11`. Resolved 2026-12-18 (owner): recommendation taken.** Decision 42 disables Apply when "the stack is unsaved". Undefined: never saved to a `.tres`, or has unsaved edits.
   - Recommendation: never saved (`GSTDocument.current_path` empty). Unsaved edits do not disable Apply; Apply exports the in-memory stack.
-- **B10, blocks phase `11`.** Apply button placement and reason display. Decision 42 says "a panel button" only. Owner rule: ascii mockup before non-trivial UI.
+- **B10, blocks phase `11`. Resolved 2026-12-18 (owner): recommendation taken.** Apply button placement and reason display. Decision 42 says "a panel button" only. Owner rule: ascii mockup before non-trivial UI.
   - Recommendation: next to `Export` in the toolbar; the disabled reason shows as read-only text below the control (`docs/canon/editor-ui.md` "Ineffective controls are read-only with the reason shown below them") and as the button tooltip.
+  - Approved mockup 2026-12-18:
+```
+ File  Save  Recipes  Randomize  Export...  Apply
+ File  Save  Recipes  Randomize  Export...  [Apply]                 disabled
+ Apply: select a Sprite2D, Control or other CanvasItem in the scene.
+```
+  - Disabled reasons, first match wins, shown as read-only text below the toolbar and as the button tooltip:
+    - `Apply: select a Sprite2D, Control or other CanvasItem in the scene.`
+    - `Apply: save the stack first.` (B9)
+    - `Apply: local coord space needs a per-node rect size, which a shared material cannot hold.`
+    - `Apply: close the picker first.`
+  - After an Apply the same line reads `Applied <material file> to <n> nodes.`; non-`CanvasItem` nodes in the selection are skipped silently.
 - **C1, triggered at phase `4` (2026-12-17), resolved by owner addendum to decision 38 in `V0_3_DESIGN_reviewed.md` (tap functions take a `gst_texel` argument; textureless nodes fall back to `fwidth(UV)`). Applied as a phase `4` fix pass.** Decision 38 marks two expansions unverified: `TEXTURE_PIXEL_SIZE` on a textureless `ColorRect`, and `TEXTURE_PIXEL_SIZE` / `SCREEN_PIXEL_SIZE` inside a `gst_tap_l<id>` function.
   - On a compile failure or a failed render case: stop; design addendum required (owner).
 - **C2, conditional on phase `1` harness outcome.** The design expects only the modulate case to fail before decision 37.
