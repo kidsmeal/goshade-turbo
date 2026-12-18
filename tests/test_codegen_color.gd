@@ -363,7 +363,7 @@ func test_bypassed_filter_samples_its_source_unchanged() -> void:
 	}
 	for source_id: String in cases.keys():
 		var stack: GSTStack = GSTStack.new()
-		var source: GSTLayer = GSTStackOps.add_layer(stack, source_id, GSTLayer.Kind.COLOR, lib.get_entry(source_id).coord)
+		var source: GSTLayer = GSTStackOps.add_layer(stack, source_id, GSTLayer.Kind.COLOR, lib.get_entry(source_id).coord and source_id != "source/texture" and source_id != "source/screen")
 		var expected_sample: String = String(cases[source_id]).replace("%s", String(source.id))
 		var filter: GSTLayer = GSTStackOps.add_layer(stack, "filter/pixelate", GSTLayer.Kind.COLOR, false)
 		var assign_result: Dictionary = GSTStackOps.assign_slot(stack, filter.id, "source", source.id, lib)

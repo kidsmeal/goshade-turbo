@@ -4,7 +4,8 @@ extends RefCounted
 ## Runs inside a real editor session (godot --editor --path .) when
 ## GST_EDITOR_SMOKE is set, driven by plugin.gd's _enter_tree. Dispatches on
 ## the env var's value: "5" preview column, "6" persistence and export, "7"
-## recipe proof, "8" randomize, "tabs_*" and "ui_*" load a sibling script,
+## recipe proof, "8" randomize, "tabs_*" and "ui_*" (including
+## "ui_source_coord") load a sibling script,
 ## any other value runs the stack and undo checks. Prints one
 ## "SMOKE <item> PASS|FAIL <detail>" line per item, then quits the editor.
 
@@ -58,6 +59,9 @@ func run(plugin: EditorPlugin) -> void:
 	elif flag == "ui_param_links":
 		var param_links_smoke: RefCounted = load("res://tests/gst_editor_ui_param_links_smoke.gd").new()
 		await param_links_smoke.run(plugin)
+	elif flag == "ui_source_coord":
+		var source_coord_smoke: RefCounted = load("res://tests/gst_editor_ui_source_coord_smoke.gd").new()
+		await source_coord_smoke.run(plugin)
 	elif flag == "ui_dependency_marks":
 		var dependency_marks_smoke: RefCounted = load("res://tests/gst_editor_ui_dependency_marks_smoke.gd").new()
 		await dependency_marks_smoke.run(plugin)

@@ -2490,7 +2490,7 @@ func _destination_error() -> String:
 		return "This layer was removed. Close this chooser and choose again."
 	var name: String = _picker_context["slot_name"]
 	if purpose == "warp":
-		return "" if layer.coord != null and name in ["x", "y"] else "This distortion input is no longer available."
+		return "" if (layer.coord != null or GSTStackOps.is_null_block_source(layer)) and name in ["x", "y"] else "This distortion input is no longer available."
 	if purpose == "link":
 		var param_type: String = String(_manifest_param(layer, name).get("type", ""))
 		return "" if param_type in GSTStackOps.LINKABLE_PARAM_TYPES else "This setting is no longer available."

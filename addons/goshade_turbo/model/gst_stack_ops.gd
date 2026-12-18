@@ -24,6 +24,16 @@ const TAP_TEXTURE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
 ## Largest allowed product of `taps` along a nested tap path (FIELD_TAPS
 ## section 5).
 const TAP_PRODUCT_CAP: int = 16
+## Source entries that carry a coord block (V0_3 decision 44). Same list as
+## `GSTHeader.COORD_SOURCE_ENTRIES`; kept here so model/ does not read io/.
+const COORD_SOURCE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
+
+
+## True for a source/texture or source/screen layer stored with no coord block
+## (every pre-v0.3 stack, V0_3 decision 44). The block is identity until the
+## first edit stores a real one.
+static func is_null_block_source(layer: GSTLayer) -> bool:
+	return layer != null and layer.coord == null and layer.entry in COORD_SOURCE_ENTRIES
 
 
 static func find_index(stack: GSTStack, layer_id: StringName) -> int:
@@ -456,12 +466,15 @@ static func validate_param_link(stack: GSTStack, layer_id: StringName, param_nam
 ## coord block, the axis is unknown, the target is missing or not earlier in
 ## the stack, or the assignment adds a tap violation (the warp is written
 ## temporarily and restored). An empty target clears the warp and is
-## always allowed.
+## always allowed. A null-block source/texture or source/screen counts as an
+## identity block: the check runs on a temporary one, and the layer keeps its
+## null block.
 static func validate_warp_assignment(stack: GSTStack, layer_id: StringName, axis: String, target_id: StringName, library: GSTLibrary) -> Dictionary:
 	var layer: GSTLayer = find_layer(stack, layer_id)
 	if layer == null:
 		return {"ok": false, "reason": "layer %s not found" % String(layer_id)}
-	if layer.coord == null:
+	var temporary_block: bool = is_null_block_source(layer)
+	if layer.coord == null and not temporary_block:
 		return {"ok": false, "reason": "layer %s has no coord block" % String(layer_id)}
 	if axis != "x" and axis != "y":
 		return {"ok": false, "reason": "unknown warp axis %s" % axis}
@@ -478,6 +491,8 @@ static func validate_warp_assignment(stack: GSTStack, layer_id: StringName, axis
 			"ok": false,
 			"reason": "layer %s cannot warp from layer %s: not earlier in the stack" % [String(layer_id), String(target_id)],
 		}
+	if temporary_block:
+		layer.coord = GSTCoordBlock.new()
 	var previous: StringName = layer.coord.warp_x if axis == "x" else layer.coord.warp_y
 	var before: Array[Dictionary] = tap_violations(stack, library)
 	if axis == "x":
@@ -489,6 +504,8 @@ static func validate_warp_assignment(stack: GSTStack, layer_id: StringName, axis
 		layer.coord.warp_x = previous
 	else:
 		layer.coord.warp_y = previous
+	if temporary_block:
+		layer.coord = null
 	return violation
 
 
@@ -534,6 +551,8 @@ static func validate_add_below(stack: GSTStack, anchor_id: StringName, entry_id:
 		added.slots = inherited_previous
 	var copy_anchor: GSTLayer = find_layer(copy, anchor_id)
 	if is_warp:
+		if is_null_block_source(copy_anchor):
+			copy_anchor.coord = GSTCoordBlock.new()
 		if copy_anchor.coord != null:
 			if slot_or_axis == "x":
 				copy_anchor.coord.warp_x = added.id

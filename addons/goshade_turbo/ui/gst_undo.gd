@@ -57,6 +57,7 @@ func _create_action(name: String) -> void:
 func add_layer(entry_id: String, kind_out: GSTLayer.Kind, is_generator: bool) -> GSTLayer:
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, kind_out, is_generator)
 	layer.manifest = _library.get_entry(entry_id)
+	_write_coord_default(layer, layer.manifest)
 	_write_unit_default(layer, layer.manifest)
 	_create_action("GST: add %s" % entry_id)
 	_undo_redo.add_do_method(_redo_add.bind(layer))
@@ -105,6 +106,14 @@ static func _write_texture_defaults(layer: GSTLayer, entry: GSTManifestEntry) ->
 		var value: Variant = GSTManifestEntry.param_default(param)
 		if value != null:
 			layer.params[String(param["name"])] = value
+
+
+## A new layer of an entry that declares a coord block starts with an identity
+## block, so source/texture and source/screen layers created after v0.3 store
+## one (V0_3 decision 44). Loaded layers keep their stored block, null included.
+static func _write_coord_default(layer: GSTLayer, entry: GSTManifestEntry) -> void:
+	if layer.coord == null and entry != null and entry.coord:
+		layer.coord = GSTCoordBlock.new()
 
 
 ## A new layer of a filter whose template uses `GST_TEXEL` starts in `texel`
@@ -379,12 +388,17 @@ func _raw_set_slot(layer_id: StringName, slot_name: String, target_id: StringNam
 ## Assigns target_id to a generator's coord.warp_x or coord.warp_y. Warp
 ## slots expect fields; color targets are legal through automatic luminance
 ## conversion. Refused, with a reason and no mutation, per
-## GSTStackOps.validate_warp_assignment.
+## GSTStackOps.validate_warp_assignment. A null-block source/texture or
+## source/screen gets a new block carrying the warp, in one action.
 func assign_warp(layer_id: StringName, axis: String, target_id: StringName) -> Dictionary:
 	var check: Dictionary = GSTStackOps.validate_warp_assignment(_stack, layer_id, axis, target_id, _library)
 	if not check["ok"]:
 		return check
 	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer.coord == null:
+		if target_id == &"":
+			return {"ok": true, "reason": ""}
+		return commit_null_block_edit(layer_id, GSTCoordBlock.new(), &"warp_x" if axis == "x" else &"warp_y", &"", target_id)
 	var old_target: StringName = layer.coord.warp_x if axis == "x" else layer.coord.warp_y
 
 	_raw_set_warp(layer_id, axis, target_id)
@@ -396,6 +410,39 @@ func assign_warp(layer_id: StringName, axis: String, target_id: StringName) -> D
 	_undo_redo.commit_action(false)
 	_notify()
 	return {"ok": true, "reason": ""}
+
+
+## Stores `block`, with property_name set to new_value, as the coord block of
+## a layer whose block is null (V0_3 decision 44), as one action; undo sets
+## the property back to old_value and returns the layer's block to null. The
+## inspector column passes the detached identity block its rows were bound to,
+## so the rows keep editing the stored block. Refused with no mutation when the
+## layer is gone or already holds another block.
+func commit_null_block_edit(layer_id: StringName, block: GSTCoordBlock, property_name: StringName, old_value: Variant, new_value: Variant) -> Dictionary:
+	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "This layer no longer exists."}
+	if layer.coord != null and layer.coord != block:
+		return {"ok": false, "reason": "%s already has a coord block." % GSTStackOps.display_name(layer, _library)}
+	_raw_store_block(layer_id, block, property_name, new_value)
+	_create_action("GST: edit %s" % property_name)
+	_undo_redo.add_do_method(_raw_store_block.bind(layer_id, block, property_name, new_value))
+	_undo_redo.add_undo_method(_raw_store_block.bind(layer_id, null, property_name, old_value, block))
+	_undo_redo.add_do_method(_notify)
+	_undo_redo.add_undo_method(_notify)
+	_undo_redo.commit_action(false)
+	_notify()
+	return {"ok": true, "reason": ""}
+
+
+## `block` null means undo: `restored` is the block to reset and detach.
+func _raw_store_block(layer_id: StringName, block: GSTCoordBlock, property_name: StringName, value: Variant, restored: GSTCoordBlock = null) -> void:
+	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer == null:
+		return
+	var target: GSTCoordBlock = block if block != null else restored
+	target.set(property_name, value)
+	layer.coord = block
 
 
 func _raw_set_warp(layer_id: StringName, axis: String, target_id: StringName) -> void:
@@ -665,7 +712,7 @@ func _notify() -> void:
 ## Adds and connects a distortion source in one action, retaining output.
 func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis: String) -> Dictionary:
 	var anchor: GSTLayer = GSTStackOps.find_layer(_stack, anchor_id)
-	if anchor == null or anchor.coord == null or axis not in ["x", "y"]:
+	if anchor == null or (anchor.coord == null and not GSTStackOps.is_null_block_source(anchor)) or axis not in ["x", "y"]:
 		return {"ok": false, "reason": "The distortion destination is unavailable."}
 	var entry: GSTManifestEntry = _library.get_entry(entry_id)
 	if entry == null:
@@ -674,17 +721,20 @@ func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis
 	if not predicted["ok"]:
 		return predicted
 	var index: int = GSTStackOps.find_index(_stack, anchor_id)
-	var old_target: StringName = anchor.coord.warp_x if axis == "x" else anchor.coord.warp_y
+	var created_block: GSTCoordBlock = GSTCoordBlock.new() if anchor.coord == null else null
+	var old_target: StringName = &"" if created_block != null else (anchor.coord.warp_x if axis == "x" else anchor.coord.warp_y)
 	var layer: GSTLayer = GSTStackOps.add_layer(_stack, entry_id, entry.kind_out, entry.coord)
 	layer.manifest = entry
 	_write_texture_defaults(layer, entry)
 	_write_unit_default(layer, entry)
 	_raw_reorder(layer.id, index)
 	GSTStackOps.initialize_inputs_from_immediate_below(_stack, layer.id, _library)
+	if created_block != null:
+		anchor.coord = created_block
 	_raw_set_warp(anchor_id, axis, layer.id)
 	_create_action("GST: add %s for distortion" % entry_id)
-	_undo_redo.add_do_method(_redo_add_warp.bind(layer, index, anchor_id, axis))
-	_undo_redo.add_undo_method(_undo_add_warp.bind(layer.id, anchor_id, axis, old_target))
+	_undo_redo.add_do_method(_redo_add_warp.bind(layer, index, anchor_id, axis, created_block))
+	_undo_redo.add_undo_method(_undo_add_warp.bind(layer.id, anchor_id, axis, old_target, created_block))
 	_undo_redo.add_do_method(_notify)
 	_undo_redo.add_undo_method(_notify)
 	_undo_redo.commit_action(false)
@@ -692,13 +742,21 @@ func add_layer_below_and_wire_warp(anchor_id: StringName, entry_id: String, axis
 	return {"ok": true, "reason": ""}
 
 
-func _redo_add_warp(layer: GSTLayer, index: int, anchor_id: StringName, axis: String) -> void:
+## created_block is the block a null-block source anchor gained with this
+## action, or null when the anchor already held one.
+func _redo_add_warp(layer: GSTLayer, index: int, anchor_id: StringName, axis: String, created_block: GSTCoordBlock) -> void:
 	_stack.layers.insert(index, layer)
+	var anchor: GSTLayer = GSTStackOps.find_layer(_stack, anchor_id)
+	if created_block != null and anchor != null:
+		anchor.coord = created_block
 	_raw_set_warp(anchor_id, axis, layer.id)
 
 
-func _undo_add_warp(layer_id: StringName, anchor_id: StringName, axis: String, old_target: StringName) -> void:
+func _undo_add_warp(layer_id: StringName, anchor_id: StringName, axis: String, old_target: StringName, created_block: GSTCoordBlock) -> void:
 	_raw_set_warp(anchor_id, axis, old_target)
+	var anchor: GSTLayer = GSTStackOps.find_layer(_stack, anchor_id)
+	if created_block != null and anchor != null:
+		anchor.coord = null
 	_undo_add(layer_id)
 
 

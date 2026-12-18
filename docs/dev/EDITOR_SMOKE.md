@@ -5510,3 +5510,19 @@ HEAD `291121a` plus the uncommitted phase 5 diff. Isolated `APPDATA`/`LOCALAPPDA
 - Harness on `4.7`, exit `0` on `--rendering-driver opengl3`, `--rendering-method mobile`, `--rendering-method forward_plus`, identical: `run_export_render_checks: PASS, 93 case(s)`, `0` `FAIL`.
 - `git status` after the `4.7` runs: no `project.godot` change, no `addons/goshade_turbo/library/` change beyond the five description edits.
 - Bundled recipes and `sandbox/stacks/` stay `uv`: no stack file changed.
+
+### v0.3 phase 6: source coord blocks in the editor (2026-12-18)
+
+HEAD `98c2165` plus the uncommitted phase 6 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. `source/texture` and `source/screen` carry `coord = true`; every `GSTUndo` add path creates an identity block; a null-block source shows identity rows and stores a block on its first edit through `GSTUndo.commit_null_block_edit` (one action, undo returns `coord` to `null`). Warp assignment and the warp "add new" path on a null-block source use the same action.
+
+- Unit baseline before the phase (phase 5 record): `GST tests: 35 file(s), 410 test method(s), 0 failure(s)`, `golden fixtures checked: 81`.
+- Red, `4.4` headless, tests written before implementation: `GST tests: 36 file(s), 426 test method(s), 21 failure(s)`, `golden fixtures checked: 81`.
+- After the change, before the helper fix, `4.4` and `4.7`: `GST tests: 36 file(s), 426 test method(s), 3 failure(s)`. The 3 failures were `tests/test_codegen_color.gd` (bypassed filter over `source/texture` and `source/screen`) and `tests/test_slope_light.gd` (`test_bypassed_with_a_source_input_emits_luma`): their helpers passed `entry.coord`, which is now `true` for sources, so the source gained a block.
+- Helper fix (owner approved 2026-12-18): both helpers pass `false` for coord on `source/texture` and `source/screen`, so the tests keep exercising the null-block sampling line.
+- Unit `4.4` after the fix, exit `0`: `GST tests: 36 file(s), 426 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7` after the fix, exit `0`: same three lines.
+- Editor smoke `GST_EDITOR_SMOKE=ui_source_coord` on `4.4`, `--editor --rendering-method gl_compatibility`, isolated project copy, exit `0`: `SMOKE SUMMARY pass=27 fail=0` (13 items per source plus `panel`). Covers: `ref_source_texture.tres` and `ref_source_screen.tres` open with `coord == null`; identity rows and both warp rows show; a grab and release with no change leaves `coord` null with no history action and an unchanged fingerprint; a drag attaches the block (`rotation` uniform `0.5`, preview declares `coord0`); the release is one action; undo restores `null` and the fingerprint; a typed `offset` edit is one action with undo and redo.
+- Regression smokes on `4.4`, same setup, exit `0` each: `ui_labels` `SMOKE SUMMARY pass=43 fail=0`, `ui_actions` `SMOKE SUMMARY pass=20 fail=0`, `tabs_native` `SMOKE SUMMARY pass=39 fail=0`.
+- Harness on `4.7`, `--rendering-driver opengl3`, exit `0`: `run_export_render_checks: PASS, 93 case(s)`, `93` `PASS` lines.
+- No golden fixture changed; no capture run. `project.godot` unchanged after the `4.7` runs.
+- Real-input check: `tests/test_source_coord_editor.gd` `test_ref_source_stacks_keep_null_blocks_and_todays_sampling_lines` loads the shipped `sandbox/stacks/ref_source_*.tres`: null blocks, no `coord<id>` local, header schema `2`.

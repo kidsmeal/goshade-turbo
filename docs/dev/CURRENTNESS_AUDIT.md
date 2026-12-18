@@ -54,6 +54,9 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/canon/testing.md: "Rendered checks" does not list `tests/run_tap_probe_render.gd`; same call as docs/TESTING.md (phase 1, Field taps) Cleared by phase 12.
 - [ ] docs/canon/testing.md:19-23: GPU runner list lacks `tests/run_export_render_checks.gd`; phase 12 line item covers it (phase 1, v0.3)
 - [ ] docs/canon/codegen.md:46, docs/canon/glossary.md:31: schema rule and `schema` entry omit schema `4`; phase 12 (phase 2, v0.3)
+- [ ] docs/canon/glossary.md:9,15, docs/canon/stack-model.md Layer roles: generator and coord block entries say only generators carry a coord block; sources do too (phase 6, v0.3)
+- [ ] docs/canon/codegen.md:32: says a source input reads raw `UV`/`SCREEN_UV`; block sources read `coord<src>` (phase 6, v0.3)
+- [ ] docs/USAGE.md:19: says only generators have Position and movement; sources do too (phase 6, v0.3)
 
 ## Deferred review notes
 
@@ -91,6 +94,8 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [ ] tests/run_export_render_checks.gd:121-122: `fixed:outline_texel_32x64` measures a 1.5-texel band (window `[2, 4]` px); cause unverified (linear filtering suspected); document in `docs/USAGE.md` (phase 12), re-tune in phase 7 (phase 4, v0.3)
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
+- [ ] docs/canon/glossary.md:9,15, docs/canon/codegen.md:32, docs/canon/stack-model.md Layer roles: source coord blocks missing from canon: phase 12 owns canon (phase 6, v0.3)
+- [ ] docs/USAGE.md:19: generator-only Position and movement claim: added to phase 12 USAGE.md item (phase 6, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.

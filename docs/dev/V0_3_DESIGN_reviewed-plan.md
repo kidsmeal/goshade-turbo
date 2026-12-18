@@ -290,7 +290,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 6: Source coord blocks in the editor
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** `source/texture` and `source/screen` carry a coord block: new layers get an identity block, and a `null` block shows identity values and becomes a real block on its first edit.
 
@@ -301,6 +301,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/model/gst_stack_ops.gd` (`validate_warp_assignment` treats a `null` block on `source/texture` / `source/screen` as identity).
 - `addons/goshade_turbo/ui/gst_main_panel.gd` (warp row availability reason at `:2487` covers a `null`-block source).
 - `tests/test_source_coord_editor.gd` (new), `tests/gst_editor_ui_source_coord_smoke.gd` (new), `tests/gst_editor_smoke.gd` (selector `ui_source_coord`).
+- Added 2026-12-18 (owner, after build): `tests/test_codegen_color.gd`, `tests/test_slope_light.gd` (helpers pass `coord = false` for source entries so they keep testing the `null`-block line); `docs/dev/EDITOR_SMOKE.md` (evidence log).
 
 **Tests first:**
 - Every `GSTUndo` add path creates `source/texture` and `source/screen` layers with an identity block; the stack header becomes schema `4`.
@@ -458,7 +459,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 **Goal:** Record the v0.3 contracts in user docs, canon and the release-note draft.
 
 **Files:**
-- `docs/USAGE.md` (modulate, `ColorRect` color from P15's observation, texel units, export material, Apply and its `local` refusal, exposed names, older-version re-export).
+- `docs/USAGE.md` (modulate, `ColorRect` color from P15's observation, texel units, export material, Apply and its `local` refusal, exposed names, older-version re-export, source coord blocks: Position and movement on `source/texture` and `source/screen`).
 - `docs/LIBRARY.md` (five filter offset params in texels; `source/texture`, `source/screen` coord blocks).
 - `README.md`, `addons/goshade_turbo/README.md` (export writes a shader and a material; Apply; matching wording per `docs/canon/conventions.md`).
 - `docs/canon/codegen.md` (modulate varying and `vertex()`, `GST_TEXEL`, `gen` and `BODY_REVISION`, schema `4` rule, exposed uniform names, source coord blocks, golden scope).

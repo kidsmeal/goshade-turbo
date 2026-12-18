@@ -18,7 +18,7 @@ func _lib() -> GSTLibrary:
 
 func _add(stack: GSTStack, entry_id: String, lib: GSTLibrary) -> GSTLayer:
 	var entry: GSTManifestEntry = lib.get_entry(entry_id)
-	return GSTStackOps.add_layer(stack, entry_id, entry.kind_out, entry.coord)
+	return GSTStackOps.add_layer(stack, entry_id, entry.kind_out, entry.coord and entry_id != "source/texture" and entry_id != "source/screen")
 
 
 func _filter_over(stack: GSTStack, entry_id: String, target: GSTLayer, lib: GSTLibrary) -> GSTLayer:

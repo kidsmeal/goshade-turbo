@@ -58,6 +58,13 @@ var _link_amount_editors: Dictionary = {}
 ## param name -> refusal Label under a texture param's native Texture2D row
 ## (decision 27). Rebuilt with the parameter rows.
 var _texture_refusal_labels: Dictionary = {}
+## Identity block the coord rows bind to for a source/texture or source/screen
+## layer stored with a null block (V0_3 decision 44), and that layer. It joins
+## the layer when a gesture begins, so the preview follows the drag, and leaves
+## it again when the gesture changes nothing. The first committed edit routes
+## through GSTUndo.commit_null_block_edit, which stores it for good.
+var _detached_coord: GSTCoordBlock = null
+var _detached_layer: GSTLayer = null
 
 ## Shown beside a texture row when an assigned texture has no file of its own
 ## (owner decision open, recommendation applied 2026-10-11).
@@ -399,12 +406,20 @@ func _on_unlink_pressed(layer_id: StringName, param_name: String) -> void:
 ## Coord block whitelist (scale/offset/rotation/scroll/warp_strength).
 ## warp_x/warp_y stay button-based rows in _warp_box (_rebuild_slots), never
 ## native property rows: GSTCoordBlock._validate_property strips their
-## editor usage.
+## editor usage. A null-block source shows the identity values of
+## _detached_coord.
 func _rebuild_coord_rows() -> void:
 	_clear_rows(_coord_rows_box)
-	if _layer == null or _layer.coord == null:
+	_detached_coord = null
+	_detached_layer = null
+	if _layer == null:
 		return
-	var coord: GSTCoordBlock = _layer.coord
+	if _layer.coord == null and GSTStackOps.is_null_block_source(_layer):
+		_detached_coord = GSTCoordBlock.new()
+		_detached_layer = _layer
+	var coord: GSTCoordBlock = _row_coord()
+	if coord == null:
+		return
 	for property: Dictionary in coord.get_property_list():
 		if int(property.get("usage", 0)) & PROPERTY_USAGE_EDITOR == 0:
 			continue
@@ -413,6 +428,14 @@ func _rebuild_coord_rows() -> void:
 		if metadata.is_empty():
 			continue
 		_build_property_row(_coord_rows_box, "coord", coord, property, String(metadata["label"]), String(metadata["description"]))
+
+
+## The block the coord rows and warp rows read: the layer's own, or the
+## detached identity block of a null-block source.
+func _row_coord() -> GSTCoordBlock:
+	if _layer == null:
+		return null
+	return _layer.coord if _layer.coord != null else _detached_coord
 
 
 ## Link amount rows sit inside their param's row, so a row is matched by
@@ -577,6 +600,8 @@ func _begin_native_interaction(key: String, boundary: String) -> void:
 		return
 	var target: Object = entry["target"]
 	var property_name: StringName = entry["property"]
+	if target == _detached_coord and _detached_layer.coord == null:
+		_detached_layer.coord = _detached_coord
 	state["original"] = target.get(property_name)
 	state["original_present"] = _param_present(target, property_name)
 	state["final"] = state["original"]
@@ -770,6 +795,10 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 		state["final_present"] = _param_present(target, property_name)
 		state["original_present"] = state["final_present"]
 		_refresh_row(key)
+		if target == _detached_coord and _detached_layer.coord == _detached_coord:
+			_detached_layer.coord = null
+			if _undo != null:
+				_undo.notify_property_changed()
 		return
 	target.set(property_name, new_value)
 	state["final"] = new_value
@@ -778,6 +807,14 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 	state["original_present"] = true
 	if _undo == null:
 		_refresh_row(key)
+	elif target == _detached_coord:
+		var stored_layer_id: StringName = _detached_layer.id
+		var stored_block: GSTCoordBlock = _detached_coord
+		_detached_coord = null
+		_detached_layer = null
+		var stored: Dictionary = _undo.commit_null_block_edit(stored_layer_id, stored_block, property_name, old_value, new_value)
+		if not bool(stored["ok"]):
+			edit_refused.emit(String(stored["reason"]))
 	elif target is GSTLinkAmountProxy:
 		# set_link_amount is mutation-first and reads its undo value from the
 		# layer, which the live gesture already moved to new_value.
@@ -832,9 +869,9 @@ func _update_control_context() -> void:
 		var clamped: bool = float(_layer.get(&"edge1")) <= float(_layer.get(&"edge0"))
 		_set_control_context(find_editor_property(&"edge1", _layer), "Upper edge is at or below Lower edge. The shader uses a sharp threshold at Lower edge." if clamped else "")
 		_set_control_context(find_editor_property(&"edge0", _layer), "This threshold controls transparency. Input values at or below Lower edge disappear." if _threshold_controls_alpha() else "")
-	if _layer.coord == null:
+	var coord: GSTCoordBlock = _row_coord()
+	if coord == null:
 		return
-	var coord: GSTCoordBlock = _layer.coord
 	var no_warp: bool = coord.warp_x == &"" and coord.warp_y == &""
 	var x_axis_only: bool = _layer.entry in ["generative/linear_gradient", "generative/stripes"]
 	var inactive_warp: bool = no_warp or (x_axis_only and coord.warp_x == &"")
@@ -929,9 +966,10 @@ func _rebuild_slots() -> void:
 		return
 	for input: Dictionary in entry.inputs:
 		_add_slot_row(input)
-	if _layer.coord != null:
-		_add_warp_row("x", _layer.coord.warp_x)
-		_add_warp_row("y", _layer.coord.warp_y)
+	var coord: GSTCoordBlock = _row_coord()
+	if coord != null:
+		_add_warp_row("x", coord.warp_x)
+		_add_warp_row("y", coord.warp_y)
 
 
 func _add_slot_row(input: Dictionary) -> void:
@@ -1168,9 +1206,10 @@ func find_editor_property(property_name: StringName, edited_object: Object) -> E
 
 ## Wired-by: gst_editor_ui_labels_smoke.gd.
 func find_coord_editor_property(property_name: StringName) -> EditorProperty:
-	if _layer == null or _layer.coord == null:
+	var coord: GSTCoordBlock = _row_coord()
+	if coord == null:
 		return null
-	return find_editor_property_in(_coord_rows_box, property_name, _layer.coord)
+	return find_editor_property_in(_coord_rows_box, property_name, coord)
 
 
 ## Static so editor smoke can inspect any native EditorInspector tree.
