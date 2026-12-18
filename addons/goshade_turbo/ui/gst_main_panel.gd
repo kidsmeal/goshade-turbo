@@ -1993,7 +1993,12 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool) -> Dic
 		_set_operation_message_for(doc, "Export", result["reason"])
 		return result
 	_refresh_exported_shader(path, result["code"])
-	_set_operation_message_for(doc, "Export", "")
+	if result["material_ok"]:
+		if Engine.is_editor_hint():
+			EditorInterface.get_resource_filesystem().update_file(result["material_path"])
+		_set_operation_message_for(doc, "Export", "Wrote %s and %s." % [path.get_file(), String(result["material_path"]).get_file()])
+	else:
+		_set_operation_message_for(doc, "Export", "Wrote %s. Material not written: %s" % [path.get_file(), result["material_reason"]])
 	return result
 
 

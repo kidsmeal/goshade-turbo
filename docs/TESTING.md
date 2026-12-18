@@ -48,9 +48,10 @@ godot --path . --rendering-driver opengl3 -s res://tests/run_tap_probe_render.gd
 Export render harness (GPU runner). Renders every recipe and sandbox stack,
 plus the fixed cases `fixed:modulate`, `fixed:non_square`, `fixed:atlas`,
 `fixed:schema3_uv_regression`, `fixed:outline_texel_32x64`,
-`fixed:texel_colorrect` and `fixed:texel_in_tap`, and the `observe:pixel_size`
+`fixed:texel_colorrect`, `fixed:texel_in_tap` and `fixed:clouds_material`,
+and the `observe:pixel_size`
 and `observe:colorrect_color` lines,
-as an export on a plain `Sprite2D` and compares it to the `GSTPreview` render
+as an export loaded through its `_material.tres` on a plain `Sprite2D` and compares it to the `GSTPreview` render
 (tolerance `0.02` per channel). Prints one `EXPORT_RENDER <case>
 PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure:
 

@@ -396,7 +396,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 10: Export material
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Every export writes `<name>_material.tres` beside `<name>.gdshader`, holding texture params only, and re-export keeps the user's other params.
 
@@ -405,6 +405,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/io/gst_export.gd` (`write` calls the material writer after a successful shader write, P14; result carries `material_path`).
 - `addons/goshade_turbo/ui/gst_main_panel.gd` (export message names both files; `EditorFileSystem.update_file` for the material).
 - `tests/test_export_material.gd` (new), `tests/run_export_render_checks.gd` (P3 switch; new fixed case).
+- Added 2026-12-18 (phase 10 review): `tests/gst_editor_smoke.gd` (`_cleanup_phase6_files` also removes the `_material.tres`), `docs/TESTING.md` (fixed-case list).
 
 **Tests first:**
 - File name `<name>_material.tres` in the shader's folder; a stack named like a saved stack in the same folder does not overwrite it.

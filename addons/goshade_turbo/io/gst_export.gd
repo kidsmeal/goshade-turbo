@@ -13,8 +13,10 @@ static func build(stack: GSTStack, library: GSTLibrary) -> GSTCodegenResult:
 	return GSTCodegen.generate_result(stack, library)
 
 
-## `{ok, reason, needs_confirmation, older}` plus `code` (the written text) on
-## success. A codegen failure refuses with nothing written. When `path`
+## `{ok, reason, needs_confirmation, older}` plus `code` (the written text),
+## `material_path`, `material_ok` and `material_reason` on success: after the
+## shader write, GSTExportMaterial writes `<name>_material.tres` beside it, and
+## a material failure leaves `ok` true. A codegen failure refuses with nothing written. When `path`
 ## exists and `confirm_overwrite` is false, a body that differs from a fresh
 ## codegen of its own header, or an export from an older codegen revision
 ## (`older`), refuses with `needs_confirmation = true`.
@@ -38,7 +40,11 @@ static func write(stack: GSTStack, library: GSTLibrary, path: String, confirm_ov
 		}
 	file.store_string(result.code)
 	file.close()
-	return {"ok": true, "reason": "", "needs_confirmation": false, "older": false, "code": result.code}
+	var material_result: Dictionary = GSTExportMaterial.write(stack, library, path)
+	return {
+		"ok": true, "reason": "", "needs_confirmation": false, "older": false, "code": result.code,
+		"material_path": material_result["path"], "material_ok": material_result["ok"], "material_reason": material_result["reason"],
+	}
 
 
 ## Reopens a stack from an exported .gdshader's embedded header.

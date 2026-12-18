@@ -1,0 +1,222 @@
+extends GSTTestBase
+
+## GSTExportMaterial and GSTExport.write's material step (V0_3 plan phase 10,
+## decision 41). Writes only under user://, never into the repo.
+
+const CLOUDS_PATH: String = "res://addons/goshade_turbo/recipes/clouds.tres"
+const DIR: String = "user://gst_test_export_material"
+
+
+func _scanned_library() -> GSTLibrary:
+	var lib: GSTLibrary = GSTLibrary.new()
+	lib.scan()
+	return lib
+
+
+func _clouds(lib: GSTLibrary) -> GSTStack:
+	var loaded: Dictionary = GSTStackIO.load(CLOUDS_PATH, lib)
+	assert_true(loaded["ok"], "clouds recipe loads: %s" % loaded["reason"])
+	return loaded["stack"]
+
+
+func _shader_path(stem: String) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	return "%s/%s.gdshader" % [DIR, stem]
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _fresh(stem: String) -> String:
+	var shader_path: String = _shader_path(stem)
+	_remove(shader_path)
+	_remove(GSTExportMaterial.material_path(shader_path))
+	return shader_path
+
+
+func _load_material(path: String) -> ShaderMaterial:
+	return ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+
+
+## `{texture: [uniform names], slider: [uniform names]}` for every layer param.
+func _uniform_split(stack: GSTStack, lib: GSTLibrary) -> Dictionary:
+	var textures: Array[String] = []
+	var sliders: Array[String] = []
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = lib.get_entry(layer.entry)
+		for param: Dictionary in entry.params:
+			var uniform_name: String = GSTUniformNames.param_uniform(layer.id, entry.function, param["name"])
+			if GSTManifestEntry.is_texture_param(param):
+				textures.append(uniform_name)
+			else:
+				sliders.append(uniform_name)
+	return {"texture": textures, "slider": sliders}
+
+
+func test_material_path_sits_beside_the_shader() -> void:
+	assert_eq(GSTExportMaterial.material_path("res://fx/clouds.gdshader"), "res://fx/clouds_material.tres", "name and folder")
+	assert_eq(GSTExportMaterial.material_path("user://a/b.gdshader"), "user://a/b_material.tres", "user path")
+
+
+func test_material_name_does_not_collide_with_a_saved_stack() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var shader_path: String = _fresh("collide")
+	var stack_path: String = "%s/collide.tres" % DIR
+	var saved: Dictionary = GSTStackIO.save(_clouds(lib), stack_path)
+	assert_true(saved["ok"], "stack saved: %s" % saved["reason"])
+	var before: String = FileAccess.get_file_as_string(stack_path)
+	var result: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
+	assert_true(result["ok"], "export ok: %s" % result["reason"])
+	assert_ne_path(result["material_path"], stack_path, "material path differs from the saved stack")
+	assert_eq(FileAccess.get_file_as_string(stack_path), before, "saved stack file untouched")
+	assert_true(FileAccess.file_exists(result["material_path"]), "material written")
+
+
+func assert_ne_path(actual: String, other: String, message: String) -> void:
+	assert_true(actual != other, "%s (%s)" % [message, actual])
+
+
+func test_export_write_writes_the_material_beside_the_shader() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var shader_path: String = _fresh("beside")
+	var result: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
+	assert_true(result["ok"], "export ok: %s" % result["reason"])
+	assert_eq(result["material_path"], "%s/beside_material.tres" % DIR, "result carries material_path")
+	assert_true(FileAccess.file_exists(result["material_path"]), "material file exists")
+
+
+func test_material_shader_is_the_exported_gdshader_by_path() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var shader_path: String = _fresh("bypath")
+	GSTExport.write(_clouds(lib), lib, shader_path, true)
+	var material: ShaderMaterial = _load_material(GSTExportMaterial.material_path(shader_path))
+	assert_not_null(material, "material loads as a ShaderMaterial")
+	assert_eq(material.shader.resource_path, shader_path, "shader resource path")
+	var text: String = FileAccess.get_file_as_string(GSTExportMaterial.material_path(shader_path))
+	assert_true(text.contains("path=\"%s\"" % shader_path), "tres references the shader by path: %s" % text)
+
+
+func test_material_holds_texture_params_only() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("texonly")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material: ShaderMaterial = _load_material(GSTExportMaterial.material_path(shader_path))
+	var split: Dictionary = _uniform_split(stack, lib)
+	assert_false((split["texture"] as Array).is_empty(), "clouds has a texture param")
+	for uniform_name: String in split["texture"]:
+		assert_true(material.get_shader_parameter(uniform_name) is Texture2D, "texture param written: %s" % uniform_name)
+	for uniform_name: String in split["slider"]:
+		assert_null(material.get_shader_parameter(uniform_name), "slider param absent: %s" % uniform_name)
+
+
+func test_stack_without_a_texture_param_still_writes_the_material() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var layer: GSTLayer = GSTStackOps.add_layer(stack, "color/fill", GSTLayer.Kind.COLOR, false)
+	stack.output_color = layer.id
+	var shader_path: String = _fresh("notex")
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"], "export ok: %s" % result["reason"])
+	var material: ShaderMaterial = _load_material(result["material_path"])
+	assert_not_null(material, "material written and loads")
+	assert_eq(material.shader.resource_path, shader_path, "shader assigned")
+
+
+func test_re_export_keeps_a_user_param_and_rewrites_texture_params() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("reexport")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var split: Dictionary = _uniform_split(stack, lib)
+	var declared: String = FileAccess.get_file_as_string(shader_path)
+	var slider_uniform: String = ""
+	for candidate: String in split["slider"]:
+		if declared.contains("uniform float %s " % candidate):
+			slider_uniform = candidate
+			break
+	assert_false(slider_uniform.is_empty(), "clouds declares a slider uniform")
+	var texture_uniform: String = (split["texture"] as Array)[0]
+
+	var edited: ShaderMaterial = _load_material(material_path)
+	edited.set_shader_parameter(slider_uniform, 0.123)
+	edited.set_shader_parameter(texture_uniform, null)
+	assert_eq(ResourceSaver.save(edited, material_path), OK, "edited material saved")
+
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"], "re-export ok: %s" % result["reason"])
+	var reloaded: ShaderMaterial = _load_material(material_path)
+	assert_eq(reloaded.get_shader_parameter(slider_uniform), 0.123, "user slider param kept")
+	assert_true(reloaded.get_shader_parameter(texture_uniform) is Texture2D, "texture param rewritten from the stack")
+
+
+func test_re_export_drops_a_param_whose_uniform_no_longer_exists() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("stale")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+
+	var text: String = FileAccess.get_file_as_string(material_path)
+	var edited: FileAccess = FileAccess.open(material_path, FileAccess.WRITE)
+	edited.store_string(text.replace("[resource]\n", "[resource]\nshader_parameter/l999_gone_value = 0.5\n"))
+	edited.close()
+	assert_true(FileAccess.get_file_as_string(material_path).contains("l999_gone_value"), "stale param is on disk before re-export")
+
+	GSTExport.write(stack, lib, shader_path, true)
+	assert_false(FileAccess.get_file_as_string(material_path).contains("l999_gone_value"), "stale param dropped")
+
+
+func test_a_deleted_material_is_recreated_at_the_same_path() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("recreate")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	_remove(material_path)
+	assert_false(FileAccess.file_exists(material_path), "material deleted")
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"], "export ok: %s" % result["reason"])
+	assert_eq(result["material_path"], material_path, "same path")
+	assert_not_null(_load_material(material_path), "material back")
+
+
+func test_a_refused_shader_write_writes_no_material() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("refused")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var file: FileAccess = FileAccess.open(shader_path, FileAccess.READ)
+	var text: String = file.get_as_text()
+	file.close()
+	var edited: FileAccess = FileAccess.open(shader_path, FileAccess.WRITE)
+	edited.store_string(text.replace("void fragment() {", "void fragment() { // hand edit\n"))
+	edited.close()
+	_remove(material_path)
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, false)
+	assert_false(result["ok"], "differing body refuses without confirmation")
+	assert_false(FileAccess.file_exists(material_path), "no material written after a refusal")
+
+
+func test_write_reports_a_material_save_failure_without_failing_the_shader() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var shader_path: String = _fresh("matfail")
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(material_path))
+	var result: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(material_path))
+	assert_true(result["ok"], "the shader write still succeeds: %s" % result["reason"])
+	assert_true(FileAccess.file_exists(shader_path), "shader written")
+	assert_false(result["material_ok"], "material save fails onto a directory")
+	assert_false(String(result["material_reason"]).is_empty(), "material reason given")
+
+
+func test_material_write_refuses_a_missing_shader() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var result: Dictionary = GSTExportMaterial.write(_clouds(lib), lib, "%s/missing_dir/nothing.gdshader" % DIR)
+	assert_false(result["ok"], "a shader that does not exist refuses")
+	assert_false(String(result["reason"]).is_empty(), "reason given")

@@ -8,12 +8,15 @@ extends SceneTree
 ## user's scene does, and compares it to the same stack rendered through
 ## GSTPreview with the sprite preset. Both are drawn in the same frames so
 ## TIME is equal. Per stack, GSTExport.write puts the .gdshader under
-## user://gst_export_render/, it is loaded as a Shader resource, and texture
-## params are bound on a plain ShaderMaterial from the layer's params through
-## GSTUniformNames (the v0.2 manual inspector workflow, plan P3).
+## user://gst_export_render/ with its `<name>_material.tres`, and that material
+## is loaded onto the plain node with no manual param binding (plan P3 after
+## phase 10).
 ##
 ## Every .tres under addons/goshade_turbo/recipes/ and sandbox/stacks/ is one
 ## case (plan P1), plus the fixed cases:
+##   fixed:clouds_material   the clouds recipe's exported `_material.tres` on a
+##                    plain Sprite2D renders its ramp with no manual
+##                    assignment and matches the preview.
 ##   fixed:modulate   Sprite2D.modulate = (1, 0, 0, 0.5); expected is the
 ##                    preview render tinted by the modulate color (decision 40).
 ##   fixed:non_square a generated 32x64 texture.
@@ -44,6 +47,7 @@ const SETTLE_FRAMES: int = 5
 ## Per-channel tolerance (plan P2); same value as the field taps probe edge checks.
 const EXPORT_RENDER_TOLERANCE: float = 0.02
 
+const CLOUDS_STACK_PATH: String = "res://addons/goshade_turbo/recipes/clouds.tres"
 const MODULATE_STACK_PATH: String = "res://sandbox/stacks/ref_source_texture.tres"
 const UV_FILTER_STACK_PATH: String = "res://sandbox/stacks/ref_filter_pixelate.tres"
 const PRE_V0_3_CLOUDS_PATH: String = "res://tests/fixtures/pre_v0_3_exports/recipes__clouds.txt"
@@ -91,6 +95,9 @@ func _run() -> void:
 			all_passed = false
 
 	case_count += 1
+	if not await _run_case("fixed:clouds_material", CLOUDS_STACK_PATH, library, preview_image, Color.WHITE, false):
+		all_passed = false
+	case_count += 1
 	if not await _run_case("fixed:modulate", MODULATE_STACK_PATH, library, preview_image, MODULATE_COLOR, true):
 		all_passed = false
 	case_count += 1
@@ -135,14 +142,11 @@ func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprit
 	if not write_result["ok"]:
 		_print_case(case_name, false, -1.0, ["export write: %s" % write_result["reason"]])
 		return false
-	var shader: Shader = ResourceLoader.load(export_path, "Shader", ResourceLoader.CACHE_MODE_IGNORE) as Shader
-	if shader == null:
-		_print_case(case_name, false, -1.0, ["export load: %s did not load as a Shader" % export_path])
+	var load_reasons: Array[String] = []
+	var export_material: ShaderMaterial = _material_from_path(export_path, load_reasons)
+	if export_material == null:
+		_print_case(case_name, false, -1.0, load_reasons)
 		return false
-
-	var export_material: ShaderMaterial = ShaderMaterial.new()
-	export_material.shader = shader
-	_bind_texture_params(stack, library, export_material)
 
 	var preview_material: ShaderMaterial = ShaderMaterial.new()
 	var sync_result: GSTCodegenResult = GSTMaterialSync.sync(stack, library, preview_material, &"", Vector2(VIEWPORT_SIZE))
@@ -253,22 +257,6 @@ func _build_export_viewport(sprite_texture: Texture2D, material: ShaderMaterial,
 	return viewport
 
 
-## Binds every texture param a layer holds onto `material`, by its
-## GSTUniformNames name, as the inspector workflow does by hand.
-func _bind_texture_params(stack: GSTStack, library: GSTLibrary, material: ShaderMaterial) -> void:
-	for layer: GSTLayer in stack.layers:
-		var entry: GSTManifestEntry = library.get_entry(layer.entry)
-		if entry == null:
-			continue
-		for param: Dictionary in entry.params:
-			if not GSTManifestEntry.is_texture_param(param):
-				continue
-			var texture: Texture2D = layer.params.get(param["name"]) as Texture2D
-			if texture == null:
-				continue
-			material.set_shader_parameter(GSTUniformNames.param_uniform(layer.id, entry.function, param["name"]), texture)
-
-
 ## `image` with its premultiplied pixels tinted by `modulate`: unpremultiply,
 ## multiply each channel by the modulate color, premultiply again.
 func _tinted(image: Image, modulate: Color) -> Image:
@@ -308,17 +296,21 @@ func _export_material(stack: GSTStack, library: GSTLibrary, stem: String, reason
 	if not write_result["ok"]:
 		reasons.append("export write: %s" % write_result["reason"])
 		return null
-	return _material_from_path(export_path, stack, library, reasons)
+	return _material_from_path(export_path, reasons)
 
 
-func _material_from_path(shader_path: String, stack: GSTStack, library: GSTLibrary, reasons: Array[String]) -> ShaderMaterial:
-	var shader: Shader = ResourceLoader.load(shader_path, "Shader", ResourceLoader.CACHE_MODE_IGNORE) as Shader
-	if shader == null:
-		reasons.append("export load: %s did not load as a Shader" % shader_path)
+## Loads the `_material.tres` GSTExportMaterial wrote beside `shader_path`
+## (shader and texture params as exported, nothing bound by hand), or null
+## after appending a reason.
+func _material_from_path(shader_path: String, reasons: Array[String]) -> ShaderMaterial:
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var material: ShaderMaterial = ResourceLoader.load(material_path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+	if material == null:
+		reasons.append("export load: %s did not load as a ShaderMaterial" % material_path)
 		return null
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = shader
-	_bind_texture_params(stack, library, material)
+	if material.shader == null or material.shader.resource_path != shader_path:
+		reasons.append("export load: %s does not reference %s" % [material_path, shader_path])
+		return null
 	return material
 
 
@@ -484,8 +476,12 @@ func _run_schema3_regression_case(library: GSTLibrary, sprite_texture: Texture2D
 	if not write_result["ok"]:
 		_print_case(case_name, false, -1.0, ["re-export: %s" % write_result["reason"]])
 		return false
-	var old_material: ShaderMaterial = _material_from_path(old_path, stack, library, reasons)
-	var new_material: ShaderMaterial = _material_from_path(new_path, stack, library, reasons)
+	var old_material_result: Dictionary = GSTExportMaterial.write(stack, library, old_path)
+	if not old_material_result["ok"]:
+		_print_case(case_name, false, -1.0, ["old export material: %s" % old_material_result["reason"]])
+		return false
+	var old_material: ShaderMaterial = _material_from_path(old_path, reasons)
+	var new_material: ShaderMaterial = _material_from_path(new_path, reasons)
 	if old_material == null or new_material == null:
 		_print_case(case_name, false, -1.0, reasons)
 		return false
@@ -583,8 +579,12 @@ func _atlas_texture(source: Texture2D) -> AtlasTexture:
 	return atlas
 
 
+## A recipe and a sandbox stack can share a file name; the stem keeps their
+## exports apart, since a material's shader loads from the resource cache.
 func _case_stem(case_name: String) -> String:
-	return case_name.get_file().get_basename() if case_name.begins_with("res://") else case_name.replace(":", "_")
+	if not case_name.begins_with("res://"):
+		return case_name.replace(":", "_")
+	return "%s__%s" % [case_name.get_base_dir().get_file(), case_name.get_file().get_basename()]
 
 
 func _collect_stack_paths() -> Array[String]:

@@ -1640,6 +1640,10 @@ func _cleanup_phase6_files(paths: Array[String]) -> void:
 		var uid_path: String = path + ".uid"
 		if FileAccess.file_exists(uid_path):
 			DirAccess.remove_absolute(uid_path)
+		if path.ends_with(".gdshader"):
+			var material_file: String = GSTExportMaterial.material_path(path)
+			if FileAccess.file_exists(material_file):
+				DirAccess.remove_absolute(material_file)
 
 
 func _read_file(path: String) -> String:

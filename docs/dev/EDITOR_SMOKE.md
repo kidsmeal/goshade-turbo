@@ -5526,3 +5526,25 @@ HEAD `98c2165` plus the uncommitted phase 6 diff. Isolated `APPDATA`/`LOCALAPPDA
 - Harness on `4.7`, `--rendering-driver opengl3`, exit `0`: `run_export_render_checks: PASS, 93 case(s)`, `93` `PASS` lines.
 - No golden fixture changed; no capture run. `project.godot` unchanged after the `4.7` runs.
 - Real-input check: `tests/test_source_coord_editor.gd` `test_ref_source_stacks_keep_null_blocks_and_todays_sampling_lines` loads the shipped `sandbox/stacks/ref_source_*.tres`: null blocks, no `coord<id>` local, header schema `2`.
+
+### v0.3 phase 10: export material (2026-12-18)
+
+HEAD `a8bfa6d` plus the uncommitted phase 10 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. `GSTExport.write` calls `GSTExportMaterial.write` after a successful shader write and returns `material_path`, `material_ok` and `material_reason`; a material failure leaves `ok` true. `GSTExportMaterial` loads an existing `<name>_material.tres`, rewrites the stack's texture params, keeps other params whose uniform still exists, and saves; `ResourceSaver` omits a `shader_parameter` the shader no longer declares. The panel Export message names both files and calls `update_file` for the material. Harness `_case_stem` now includes the parent folder: `recipes/clouds.tres` and `sandbox/stacks/clouds.tres` shared the stem `clouds`, and a material loads its shader from the resource cache.
+
+- Unit baseline before the phase (phase 6 record): `GST tests: 36 file(s), 426 test method(s), 0 failure(s)`, `golden fixtures checked: 81`.
+- Red, `4.4` headless, tests written before implementation, with a `GSTExportMaterial` stub returning empty values (a missing class makes the runner hang): `GST tests: 37 file(s), 437 test method(s), 3 failure(s)` plus `SCRIPT ERROR` lines for the missing `material_path` key.
+- Unit `4.4` after the change, exit `0`: `GST tests: 37 file(s), 437 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7` after the change, exit `0`: same three lines.
+- Harness on `4.7`, exit `0` on `--rendering-driver opengl3`, `--rendering-method mobile`, `--rendering-method forward_plus`, identical: `run_export_render_checks: PASS, 94 case(s)`, `94` `PASS` lines. The per-stack loop loads each `_material.tres` with no manual binding; `EXPORT_RENDER fixed:clouds_material PASS max_delta=0.0000`.
+- Editor smoke selector `6` on `4.4`, `--editor --rendering-method gl_compatibility`, isolated project copy imported on `4.4`, exit `0`: `SMOKE SUMMARY pass=19 fail=0`. The export items wrote `gst_editor_smoke_phase6_material.tres` and `gst_editor_smoke_phase6_older_material.tres` with an editor-assigned `uid`.
+- Decision 41 unverified item, headless on `4.4` in the isolated copy (throwaway script, not committed): a `Sprite2D` scene whose `ext_resource` carries an unregistered `uid` for `clouds_material.tres`, after the material file was deleted and re-exported, loads with `WARNING: ext_resource, invalid UID: uid://bogus0deadbeef - using text path instead: res://sandbox/exports/uidchk_material.tres`, and the loaded material has the ramp param set. Not checked: the editor's own uid reassignment on a recreated file; owner hand-check.
+- No golden fixture changed; no capture run. `project.godot` unchanged after the `4.7` runs.
+
+Phase 10 review fixes (2026-12-18):
+- `tests/test_export_material.gd`: `test_write_reports_a_material_save_failure_without_failing_the_shader` creates a directory at `matfail_material.tres`, calls `GSTExport.write`, and asserts `ok == true`, `material_ok == false`, non-empty `material_reason`. The missing-shader case is now `test_material_write_refuses_a_missing_shader`.
+- `GSTExportMaterial.write` probes the material path with `FileAccess.open` before `ResourceSaver.save`: without it the engine prints `ERROR: Cannot save file`, which the wrapper treats as a failure. An existing file is opened `READ_WRITE` so it is not truncated.
+- `tests/gst_editor_smoke.gd` `_cleanup_phase6_files` removes `GSTExportMaterial.material_path(path)` for each `.gdshader` path.
+- Unit `4.4`, exit `0`: `GST tests: 37 file(s), 438 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7`, exit `0`: same three lines.
+- Editor smoke selector `6` on `4.4`, isolated copy, exit `0`: `SMOKE SUMMARY pass=19 fail=0`; `0` `_material.tres` files under `sandbox/exports/` afterward.
+- Review round 2 fix (2026-12-18): a failed material save removes the empty file the writability probe created. Unit `4.4` and `4.7`, exit `0`: `GST tests: 37 file(s), 438 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS`.

@@ -57,6 +57,7 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [ ] docs/canon/glossary.md:9,15, docs/canon/stack-model.md Layer roles: generator and coord block entries say only generators carry a coord block; sources do too (phase 6, v0.3)
 - [ ] docs/canon/codegen.md:32: says a source input reads raw `UV`/`SCREEN_UV`; block sources read `coord<src>` (phase 6, v0.3)
 - [ ] docs/USAGE.md:19: says only generators have Position and movement; sources do too (phase 6, v0.3)
+- [ ] README.md:10,35,79, docs/USAGE.md:119-128: say export writes one `.gdshader` assigned to a `ShaderMaterial` by hand; export also writes `<name>_material.tres` (phase 10, v0.3)
 
 ## Deferred review notes
 
@@ -96,6 +97,8 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
 - [ ] docs/canon/glossary.md:9,15, docs/canon/codegen.md:32, docs/canon/stack-model.md Layer roles: source coord blocks missing from canon: phase 12 owns canon (phase 6, v0.3)
 - [ ] docs/USAGE.md:19: generator-only Position and movement claim: added to phase 12 USAGE.md item (phase 6, v0.3)
+- [ ] addons/goshade_turbo/io/gst_export_material.gd:26,32: loads with `CACHE_MODE_IGNORE` and saves a fresh instance; an editor-cached material keeps old texture params after re-export, unverified: phase 11 Apply assigns the material, write through the cached instance or verify `update_file` reloads it (phase 10, v0.3)
+- [ ] README.md:35,79, docs/USAGE.md:119: export writes two files: phase 12 owns user docs (phase 10, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.
