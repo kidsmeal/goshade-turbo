@@ -821,7 +821,8 @@ static func _manifest_has_input(entry: GSTManifestEntry, slot_name: String) -> b
 ## int, color or vec3; a name that is not a GLSL identifier, contains `__` or
 ## starts with `gst_`; a Godot shader keyword or built-in; `l<digits>`,
 ## `coord<digits>`, `space_coord`, `local_pos`; `luma`, any `luma_` prefixed
-## name or any library function; the local of a filter template; a name another
+## name or any library function; a parameter or local declared inside a
+## library function body; the local of a filter template; a name another
 ## exposed param already holds; and a name that collides with another exposed
 ## name's `_amount` uniform. Re-committing a param's own current name is
 ## accepted. Never mutates `stack`.
@@ -852,6 +853,27 @@ static func set_exposed(stack: GSTStack, layer_id: StringName, param_name: Strin
 		return verdict
 	find_layer(stack, layer_id).exposed[param_name] = name
 	return verdict
+
+
+## The name the inspector prefills when `param_name` is exposed: `<function>_<param>`
+## in snake case (a `gst_` function prefix dropped, since `gst_` names are
+## refused), then `_2`, `_3`, ... until validate_exposed_name accepts one.
+## Returns `{ok, name, reason}`; `ok` is false, with the last refusal, when none
+## of the first 50 candidates is accepted. Never mutates `stack`.
+##
+## Wired-by: gst_inspector_column.gd (Expose toggle).
+static func suggest_exposed_name(stack: GSTStack, layer_id: StringName, param_name: String, library: GSTLibrary) -> Dictionary:
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	var entry: GSTManifestEntry = library.get_entry(layer.entry) if layer != null and library != null else null
+	var function_name: String = entry.function if entry != null else (layer.entry if layer != null else "")
+	var base_name: String = ("%s_%s" % [function_name.trim_prefix("gst_"), param_name]).to_snake_case()
+	var verdict: Dictionary = {"ok": false, "reason": ""}
+	for attempt: int in range(1, 51):
+		var candidate: String = base_name if attempt == 1 else "%s_%d" % [base_name, attempt]
+		verdict = validate_exposed_name(stack, layer_id, param_name, candidate, library)
+		if verdict["ok"]:
+			return {"ok": true, "name": candidate, "reason": ""}
+	return {"ok": false, "name": "", "reason": verdict["reason"]}
 
 
 ## Removes the exposed entry of `param_name`, returning the param to its
@@ -893,6 +915,7 @@ static func _exposed_context(library: GSTLibrary) -> Dictionary:
 	return {
 		"functions": GSTReservedNames.library_function_names(library),
 		"locals": GSTReservedNames.filter_template_locals(library),
+		"scope_names": GSTReservedNames.library_function_scope_names(library),
 	}
 
 
@@ -939,6 +962,12 @@ static func _exposed_refusal(stack: GSTStack, layer: GSTLayer, entry: GSTManifes
 		return "\"%s\" is reserved: coord<digits> names are coord blocks." % name
 	if GSTReservedNames.is_codegen_identifier(name):
 		return "\"%s\" is reserved by GoShade Turbo codegen." % name
+	var scope_names: Dictionary = context["scope_names"]
+	if scope_names.has(name):
+		var scope: Dictionary = scope_names[name]
+		if String(scope["kind"]) == "parameter":
+			return "\"%s\" is a parameter of the %s function." % [name, String(scope["function"])]
+		return "\"%s\" is a local in the %s function." % [name, String(scope["function"])]
 	if GSTReservedNames.is_luma_name(name) or (context["functions"] as Dictionary).has(name):
 		return "\"%s\" is a library function name." % name
 	var locals: Dictionary = context["locals"]

@@ -4,8 +4,8 @@ extends RefCounted
 
 ## Wraps a standalone UndoRedo for every stack edit: structural edits (add,
 ## duplicate, remove, reorder, rename, bypass, slot change, warp slot change,
-## param link, unlink and link amount, output color change, output alpha
-## change), coord-space edits, Randomize,
+## param link, unlink and link amount, exposed name, output color change,
+## output alpha change), coord-space edits, Randomize,
 ## and native property
 ## edits (gst_inspector_column.gd finishes each native gesture and routes the
 ## result here).
@@ -571,6 +571,48 @@ func _raw_set_link_amount(layer_id: StringName, param_name: String, amount: floa
 	var link: Variant = layer.param_links.get(param_name, null)
 	if link is Dictionary:
 		(link as Dictionary)["amount"] = amount
+
+
+## Sets the exposed uniform name of param_name on layer_id as one action
+## (V0_3 decision 43); an empty name un-exposes the param. A refused name
+## returns GSTStackOps.validate_exposed_name's reason with no mutation and no
+## action. An unchanged name, or an empty name on a param that is not exposed,
+## registers no action.
+##
+## Wired-by: gst_inspector_column.gd (Expose toggle and Name field).
+func set_exposed(layer_id: StringName, param_name: String, exposed_name: String) -> Dictionary:
+	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "This layer no longer exists."}
+	var old_name: String = String(layer.exposed.get(param_name, ""))
+	if old_name == exposed_name:
+		return {"ok": true, "reason": ""}
+	var result: Dictionary
+	if exposed_name.is_empty():
+		result = GSTStackOps.clear_exposed(_stack, layer_id, param_name)
+	else:
+		result = GSTStackOps.set_exposed(_stack, layer_id, param_name, exposed_name, _library)
+	if not result["ok"]:
+		return result
+	_create_action("GST: expose %s.%s" % [String(layer_id), param_name])
+	_undo_redo.add_do_method(_raw_set_exposed.bind(layer_id, param_name, exposed_name))
+	_undo_redo.add_undo_method(_raw_set_exposed.bind(layer_id, param_name, old_name))
+	_undo_redo.add_do_method(_notify)
+	_undo_redo.add_undo_method(_notify)
+	_undo_redo.commit_action(false)
+	_notify()
+	return {"ok": true, "reason": ""}
+
+
+## An empty name erases the param's entry.
+func _raw_set_exposed(layer_id: StringName, param_name: String, exposed_name: String) -> void:
+	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer == null:
+		return
+	if exposed_name.is_empty():
+		layer.exposed.erase(param_name)
+	else:
+		layer.exposed[param_name] = exposed_name
 
 
 ## Sets stack.output_color. Any layer is a legal target; a field layer

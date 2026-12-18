@@ -55,6 +55,17 @@ var _link_buttons: Dictionary = {}
 var _link_refusal_labels: Dictionary = {}
 var _unlink_buttons: Dictionary = {}
 var _link_amount_editors: Dictionary = {}
+## param name -> Button / VBoxContainer / LineEdit / Label for the exposed-name
+## controls of the edited layer (decision 43): the Expose toggle on the slider
+## line, the block under it (Name line and refusal label), the name field, the
+## refusal label. Rebuilt with the parameter rows.
+var _expose_buttons: Dictionary = {}
+var _exposed_blocks: Dictionary = {}
+var _exposed_name_fields: Dictionary = {}
+var _exposed_refusal_labels: Dictionary = {}
+## _refusal_key(layer, param, "expose") -> the refused text the Name field
+## keeps while its refusal shows, also across a row rebuild.
+var _exposed_drafts: Dictionary = {}
 ## param name -> refusal Label under a texture param's native Texture2D row
 ## (decision 27). Rebuilt with the parameter rows.
 var _texture_refusal_labels: Dictionary = {}
@@ -304,6 +315,10 @@ func _rebuild_parameter_rows() -> void:
 	_link_refusal_labels.clear()
 	_unlink_buttons.clear()
 	_link_amount_editors.clear()
+	_expose_buttons.clear()
+	_exposed_blocks.clear()
+	_exposed_name_fields.clear()
+	_exposed_refusal_labels.clear()
 	_texture_refusal_labels.clear()
 	if _layer == null:
 		return
@@ -317,12 +332,15 @@ func _rebuild_parameter_rows() -> void:
 		var editor: EditorProperty = _build_property_row(_parameter_rows_box, "param", _layer, property, String(metadata["label"]), String(metadata["description"]))
 		if editor == null:
 			continue
-		if String(metadata.get("type", "")) in GSTStackOps.LINKABLE_PARAM_TYPES:
+		var param_type: String = String(metadata.get("type", ""))
+		if param_type in GSTStackOps.LINKABLE_PARAM_TYPES:
 			_add_link_controls(editor, String(property_name), String(metadata["label"]))
 		elif GSTManifestEntry.is_texture_param(metadata):
 			var refusal: Label = _build_refusal_label(_layer.id, String(property_name), "texture")
 			(editor.get_parent().get_parent() as VBoxContainer).add_child(refusal)
 			_texture_refusal_labels[String(property_name)] = refusal
+		if param_type in GSTStackOps.EXPOSABLE_PARAM_TYPES:
+			_add_expose_controls(editor, String(property_name), String(metadata["label"]))
 
 
 ## Reason a texture cannot be assigned to a texture param, or "" when it can.
@@ -363,7 +381,10 @@ func _add_link_controls(editor: EditorProperty, param_name: String, param_label:
 		return
 	var target_text: String = _link_target_text(StringName((link as Dictionary).get("target", &"")))
 	var proxy: GSTLinkAmountProxy = GSTLinkAmountProxy.new(_layer, param_name)
-	var amount_editor: EditorProperty = _build_property_row(row, "link_amount", proxy, proxy.get_property_info(), target_text, "How strongly %s moves %s. 0 leaves the slider value unchanged; negative values invert." % [target_text, param_label])
+	var amount_description: String = "How strongly %s moves %s. 0 leaves the slider value unchanged; negative values invert." % [target_text, param_label]
+	if _layer.exposed.has(param_name):
+		amount_description += " Uniform: `%s`." % GSTUniformNames.layer_param_amount_uniform(_layer, _layer_function_name(), param_name)
+	var amount_editor: EditorProperty = _build_property_row(row, "link_amount", proxy, proxy.get_property_info(), target_text, amount_description)
 	if amount_editor == null:
 		return
 	_link_amount_editors[param_name] = amount_editor
@@ -374,6 +395,131 @@ func _add_link_controls(editor: EditorProperty, param_name: String, param_label:
 	unlink_button.pressed.connect(_on_unlink_pressed.bind(captured_layer_id, param_name))
 	(amount_editor.get_parent() as HBoxContainer).add_child(unlink_button)
 	_unlink_buttons[param_name] = unlink_button
+
+
+func _layer_function_name() -> String:
+	var entry: GSTManifestEntry = _library.get_entry(_layer.entry)
+	return entry.function if entry != null else _layer.entry
+
+
+## Expose toggle at the end of a float, int, color or vec3 param's slider line
+## (decision 43, B6 mockup) and, directly under that line, the block holding
+## the Name line (shown while the param is exposed) and its refusal label.
+## Toggling on prefills `<function>_<param>`, then `_2`, `_3`, ... when refused.
+func _add_expose_controls(editor: EditorProperty, param_name: String, param_label: String) -> void:
+	var line: HBoxContainer = editor.get_parent() as HBoxContainer
+	var row: VBoxContainer = line.get_parent() as VBoxContainer
+	var captured_layer_id: StringName = _layer.id
+	var is_exposed: bool = _layer.exposed.has(param_name)
+	var toggle: Button = Button.new()
+	toggle.text = "Expose"
+	toggle.toggle_mode = true
+	toggle.set_pressed_no_signal(is_exposed)
+	toggle.tooltip_text = "Uniform: `%s`. Give it a name game code can read." % GSTUniformNames.layer_param_uniform(_layer, _layer_function_name(), param_name)
+	toggle.disabled = _mutations_blocked
+	toggle.toggled.connect(_on_expose_toggled.bind(captured_layer_id, param_name, toggle))
+	line.add_child(toggle)
+	_expose_buttons[param_name] = toggle
+
+	var block: VBoxContainer = VBoxContainer.new()
+	block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_line: HBoxContainer = HBoxContainer.new()
+	name_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label: Label = Label.new()
+	name_label.text = "Name"
+	name_line.add_child(name_label)
+	var field: LineEdit = LineEdit.new()
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.editable = not _mutations_blocked
+	field.tooltip_text = "Name of the %s uniform. Enter or leaving the field applies it; Esc restores the stored name." % param_label
+	var refusal: Label = _build_refusal_label(captured_layer_id, param_name, "expose")
+	var draft_key: String = _refusal_key(captured_layer_id, param_name, "expose")
+	if refusal.visible and _exposed_drafts.has(draft_key):
+		field.text = String(_exposed_drafts[draft_key])
+	else:
+		field.text = String(_layer.exposed.get(param_name, ""))
+	field.text_submitted.connect(_on_exposed_name_submitted.bind(captured_layer_id, param_name, field))
+	field.focus_exited.connect(_on_exposed_name_focus_exited.bind(captured_layer_id, param_name, field))
+	field.gui_input.connect(_on_exposed_name_gui_input.bind(captured_layer_id, param_name, field))
+	name_line.add_child(field)
+	name_line.visible = is_exposed
+	block.add_child(name_line)
+	block.add_child(refusal)
+	block.visible = is_exposed or refusal.visible
+	row.add_child(block)
+	row.move_child(block, line.get_index() + 1)
+	_exposed_blocks[param_name] = block
+	_exposed_name_fields[param_name] = field
+	_exposed_refusal_labels[param_name] = refusal
+
+
+func _on_expose_toggled(pressed: bool, layer_id: StringName, param_name: String, button: Button) -> void:
+	if _mutations_blocked or _undo == null:
+		button.set_pressed_no_signal(not pressed)
+		return
+	await finish_pending_edits()
+	var result: Dictionary
+	if pressed:
+		result = _expose_with_default_name(layer_id, param_name)
+	else:
+		result = _undo.set_exposed(layer_id, param_name, "")
+	if not result["ok"] and is_instance_valid(button):
+		button.set_pressed_no_signal(not pressed)
+	set_refusal(layer_id, param_name, "expose", "" if result["ok"] else String(result["reason"]))
+
+
+## Exposes under GSTStackOps.suggest_exposed_name's candidate, or returns its
+## refusal when no candidate is accepted.
+func _expose_with_default_name(layer_id: StringName, param_name: String) -> Dictionary:
+	var suggestion: Dictionary = GSTStackOps.suggest_exposed_name(_stack, layer_id, param_name, _library)
+	if not suggestion["ok"]:
+		return {"ok": false, "reason": suggestion["reason"]}
+	return _undo.set_exposed(layer_id, param_name, String(suggestion["name"]))
+
+
+func _on_exposed_name_submitted(_text: String, layer_id: StringName, param_name: String, field: LineEdit) -> void:
+	_commit_exposed_name(layer_id, param_name, field)
+
+
+func _on_exposed_name_focus_exited(layer_id: StringName, param_name: String, field: LineEdit) -> void:
+	_commit_exposed_name(layer_id, param_name, field)
+
+
+## Esc puts the stored name back and drops the refusal; the focus release that
+## follows commits the stored name, which changes nothing.
+func _on_exposed_name_gui_input(event: InputEvent, layer_id: StringName, param_name: String, field: LineEdit) -> void:
+	var key_event: InputEventKey = event as InputEventKey
+	if key_event == null or not key_event.pressed or key_event.keycode != KEY_ESCAPE:
+		return
+	if _layer == null or _layer.id != layer_id:
+		return
+	field.text = String(_layer.exposed.get(param_name, ""))
+	set_refusal(layer_id, param_name, "expose", "")
+	field.release_focus()
+	field.accept_event()
+
+
+## Commits the Name field as one undo action. An empty or unchanged text only
+## restores the stored name and drops the refusal. A refused name stays typed
+## and shows its reason under the field; the stored name and history keep.
+func _commit_exposed_name(layer_id: StringName, param_name: String, field: LineEdit) -> void:
+	if _mutations_blocked or _undo == null or _layer == null or _layer.id != layer_id or not is_instance_valid(field):
+		return
+	var stored: String = String(_layer.exposed.get(param_name, ""))
+	var typed: String = field.text.strip_edges()
+	if typed.is_empty() or typed == stored:
+		field.text = stored
+		set_refusal(layer_id, param_name, "expose", "")
+		return
+	await finish_pending_edits()
+	if _layer == null or _layer.id != layer_id:
+		return
+	var result: Dictionary = _undo.set_exposed(layer_id, param_name, typed)
+	if result["ok"]:
+		set_refusal(layer_id, param_name, "expose", "")
+		return
+	_exposed_drafts[_refusal_key(layer_id, param_name, "expose")] = typed
+	set_refusal(layer_id, param_name, "expose", String(result["reason"]))
 
 
 ## "l<id> <label> <function>", label omitted when empty (decision 25 row
@@ -1061,6 +1207,10 @@ func set_mutations_blocked(blocked: bool) -> void:
 		(button as Button).disabled = blocked
 	for button: Variant in _unlink_buttons.values():
 		(button as Button).disabled = blocked
+	for button: Variant in _expose_buttons.values():
+		(button as Button).disabled = blocked
+	for field: Variant in _exposed_name_fields.values():
+		(field as LineEdit).editable = not blocked
 
 
 func get_input_button(slot_name: String) -> Button:
@@ -1089,6 +1239,22 @@ func get_link_refusal_label(param_name: String) -> Label:
 	return _link_refusal_labels.get(param_name) as Label
 
 
+## The Expose toggle on a float, int, color or vec3 param's slider line, or null.
+## Wired-by: none (editor smoke seam)
+func get_expose_button(param_name: String) -> Button:
+	return _expose_buttons.get(param_name) as Button
+
+
+## Wired-by: none (editor smoke seam)
+func get_exposed_name_field(param_name: String) -> LineEdit:
+	return _exposed_name_fields.get(param_name) as LineEdit
+
+
+## Wired-by: none (editor smoke seam)
+func get_exposed_refusal_label(param_name: String) -> Label:
+	return _exposed_refusal_labels.get(param_name) as Label
+
+
 ## Wired-by: tests/gst_editor_ui_texture_param_smoke.gd.
 func get_texture_refusal_label(param_name: String) -> Label:
 	return _texture_refusal_labels.get(param_name) as Label
@@ -1102,6 +1268,7 @@ func set_refusal(layer_id: StringName, slot_name: String, purpose: String, reaso
 	var key: String = _refusal_key(layer_id, slot_name, purpose)
 	if reason.is_empty():
 		_refusals.erase(key)
+		_exposed_drafts.erase(key)
 	else:
 		_refusals[key] = {
 			"layer_id": layer_id,
@@ -1111,20 +1278,39 @@ func set_refusal(layer_id: StringName, slot_name: String, purpose: String, reaso
 		}
 	if _layer == null or _layer.id != layer_id:
 		return
-	if purpose == "link" or purpose == "texture":
+	if purpose == "link" or purpose == "texture" or purpose == "expose":
 		# Writes the label in place: rebuilding the parameter rows would free
 		# native rows that may hold a gesture.
-		var labels: Dictionary = _link_refusal_labels if purpose == "link" else _texture_refusal_labels
+		var labels: Dictionary = _texture_refusal_labels
+		if purpose == "link":
+			labels = _link_refusal_labels
+		elif purpose == "expose":
+			labels = _exposed_refusal_labels
 		var label: Label = labels.get(slot_name) as Label
 		if label != null:
 			label.text = reason
 			label.visible = not reason.is_empty()
+		if purpose == "expose":
+			_sync_exposed_block(slot_name)
 	else:
 		_rebuild_slots()
 
 
+## The Name line shows while the param is exposed; the block shows while
+## either the line or a refusal does.
+func _sync_exposed_block(param_name: String) -> void:
+	var block: VBoxContainer = _exposed_blocks.get(param_name) as VBoxContainer
+	var label: Label = _exposed_refusal_labels.get(param_name) as Label
+	if block == null or label == null or not is_instance_valid(block):
+		return
+	var name_line: Control = block.get_child(0) as Control
+	name_line.visible = _layer != null and _layer.exposed.has(param_name)
+	block.visible = name_line.visible or label.visible
+
+
 func clear_refusals() -> void:
 	_refusals.clear()
+	_exposed_drafts.clear()
 	if _inputs_box != null and _warp_box != null:
 		_rebuild_slots()
 

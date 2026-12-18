@@ -5589,3 +5589,29 @@ Phase 8 review fixes (2026-12-18):
 - `test_reserved_name_probe_confirms_the_list_on_this_engine` appends only the probe's `RESERVED_NAME_FAIL` lines to its assert messages.
 - Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 38 file(s), 468 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
 - Unit `4.7`, exit `0`: same three lines.
+
+### v0.3 phase 9: exposed param names, inspector control and undo (2026-12-18)
+
+HEAD `7be440a` plus the uncommitted phase 9 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`; isolated project copies `p9proj44` and `p9proj47` (tar of the working tree without `.git`, `.godot`, `.now`, `.gantry`, `sandbox/video`, `sandbox/logo`), `--import` once per engine. `GSTUndo.set_exposed(layer_id, param_name, name)` is one action per expose, rename and un-expose; `GSTInspectorColumn` adds the `Expose` toggle on float, int, color and vec3 rows, the `Name` line below the slider line, and the refusal label below the field.
+
+- Red, `4.4` headless, tests written before `GSTUndo.set_exposed`: `run_codegen_tests: FAIL, output contains "SCRIPT ERROR", output contains "ERROR:"`; 10 `SCRIPT ERROR: Invalid call. Nonexistent function 'set_exposed' in base 'RefCounted (GSTUndo)'` lines from `tests/test_exposed_undo.gd`. The runner's own summary read `GST tests: 39 file(s), 477 test method(s), 0 failure(s)` because a script error aborts a method before an assertion records.
+- Unit `4.4` after the change, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 477 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7`, exit `0`: same three lines.
+- `GST_EDITOR_SMOKE=ui_exposed_names`, `--editor --rendering-method gl_compatibility`: `4.4` exit `0`, `SMOKE SUMMARY pass=32 fail=0`; `4.7` exit `0`, `SMOKE SUMMARY pass=32 fail=0`. No `SCRIPT ERROR`, `Parse Error` line.
+- Regression `4.4`: `GST_EDITOR_SMOKE=ui_labels` exit `0`, `SMOKE SUMMARY pass=49 fail=0`. `GST_EDITOR_SMOKE=ui_param_links` exit `1`, `SMOKE SUMMARY pass=18 fail=1`: `link_button_absent_on_color_rows` asserts `line_children == 1` on a color row; the row now holds the `Expose` toggle (`line_children=2`, `no_buttons=true`). The file is outside the phase 9 list; not edited.
+- Row screenshots from the `4.4` smoke (`GST_UI_SCREENSHOT_PATH`), full editor viewport, saved outside the repo in `C:/Users/atk67/AppData/Local/Temp/gst-v0-3/p9_rows/`: `row-default.png`, `row-exposed.png`, `row-refused.png`, `row-linked_exposed.png`, `row-color_row.png`.
+- `project.godot`, `addons/goshade_turbo/library/` and `tests/fixtures/` unchanged.
+- Finding: the preview log of `ui_exposed_names` shows `SHADER ERROR: Redefinition of 'gain'` (also `octaves`, `color_a`) when a param is exposed under its own name. `GSTCodegen` emits library functions with their parameter names (`float fbm(vec2 p, int octaves, float gain)`), so a global uniform of the same name redefines the function parameter. `GSTStackOps.validate_exposed_name` accepts these names. The B6 prefill (param name) hits this on every non-filter layer.
+
+Phase 9 widening (2026-12-18, owner approved):
+- `GSTReservedNames.library_function_scope_names` scans every parameter and local declared in a non-template library function (entries ordered by function name). `GSTStackOps` refuses them: `"gain" is a parameter of the fbm function.`, `"luma_value" is a local in the saturation function.` The check sits before the `luma`/library function check, so `luma_value` returns the local message.
+- `GSTStackOps.suggest_exposed_name` prefills `<function>_<param>` in snake case (`fbm_gain`), then `_2`, `_3`; a `gst_` function prefix is dropped (`gst_pow` gives `pow_exponent`) because `gst_` names are refused. The inspector calls it.
+- `test_every_library_param_compiles_under_its_prefill_name` exposes every float/int/color/vec3 param of every shipped entry under its prefill name and compiles the codegen result.
+- `tests/gst_editor_ui_param_links_smoke.gd`: `line_children == 2` for color rows; the no-Link assertion is kept.
+- `ui_exposed_names` asserts the preview shader compiled (`get_shader_uniform_list().size() > 0`) after expose, rename, link and color expose.
+- Black preview in the row screenshots: not a defect. The stack's `Final output` is `l4 image` (`source/image` with no texture assigned); the generated shader ends `vec4 l4 = texture(l4_image_image, coord4); COLOR = vec4(l4.rgb, 1.0);`. The re-captured screenshots still show it, now with no `SHADER ERROR` in the log.
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 480 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit `4.7`: same three lines.
+- `ui_exposed_names`: `4.4` `SMOKE SUMMARY pass=36 fail=0`; `4.7` `SMOKE SUMMARY pass=36 fail=0`. `ui_param_links` `4.4`: `SMOKE SUMMARY pass=19 fail=0`. `ui_labels` `4.4`: `SMOKE SUMMARY pass=49 fail=0`.
+- Screenshots re-captured (4.4 `row-*.png`, 4.7 `v47-*.png`) in `C:/Users/atk67/AppData/Local/Temp/gst-v0-3/p9_rows/`.
+
+Owner row check: passed 2026-12-18 (screenshots default, exposed, refused, linked + exposed, color row; `Name` label flush left and field left of the slider column accepted as is).

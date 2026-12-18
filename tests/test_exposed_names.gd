@@ -87,6 +87,8 @@ func test_b6_refusal_strings_word_for_word() -> void:
 	_assert_refused(ctx, lib, "local_pos", "\"local_pos\" is reserved by GoShade Turbo codegen.")
 	_assert_refused(ctx, lib, "luma", "\"luma\" is a library function name.")
 	_assert_refused(ctx, lib, "center_a", "\"center_a\" is a local in the outline filter.")
+	_assert_refused(ctx, lib, "gain", "\"gain\" is a parameter of the fbm function.")
+	_assert_refused(ctx, lib, "luma_value", "\"luma_value\" is a local in the saturation function.")
 
 
 func test_each_planned_refusal_case_is_refused() -> void:
@@ -113,6 +115,87 @@ func test_template_locals_are_scanned_from_every_filter() -> void:
 	assert_eq(locals.get("center_a"), "outline", "center_a belongs to the outline filter")
 	assert_eq(locals.get("snapped"), "pixelate", "snapped belongs to the pixelate filter")
 	assert_false(locals.has("fbm"), "a generator function name is not a template local")
+
+
+func test_function_scope_names_are_scanned_from_every_function_body() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var scope: Dictionary = GSTReservedNames.library_function_scope_names(lib)
+	assert_eq((scope.get("gain", {}) as Dictionary).get("function", ""), "fbm", "gain belongs to fbm")
+	assert_eq((scope.get("gain", {}) as Dictionary).get("kind", ""), "parameter", "gain is a parameter")
+	assert_true(scope.has("octaves"), "octaves is found")
+	assert_eq((scope.get("luma_value", {}) as Dictionary).get("kind", ""), "local", "luma_value is a local")
+	assert_eq((scope.get("luma_value", {}) as Dictionary).get("function", ""), "saturation", "luma_value belongs to saturation")
+	assert_false(scope.has("center_a"), "a filter template local is left to filter_template_locals")
+	assert_false(scope.has("glow"), "glow is not declared in any function body")
+
+
+func test_suggested_name_is_function_then_param_with_a_numeric_fallback() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var ctx: Dictionary = _build(lib)
+	var stack: GSTStack = ctx["stack"]
+	var base: GSTLayer = ctx["base"]
+	var top: GSTLayer = ctx["top"]
+	var first: Dictionary = GSTStackOps.suggest_exposed_name(stack, base.id, "gain", lib)
+	assert_true(first["ok"], "a name is suggested: %s" % first["reason"])
+	assert_eq(first["name"], "fbm_gain", "the prefill is <function>_<param>")
+	assert_true(GSTStackOps.set_exposed(stack, base.id, "gain", "fbm_gain", lib)["ok"], "fbm_gain is exposed")
+	var second: Dictionary = GSTStackOps.suggest_exposed_name(stack, top.id, "gain", lib)
+	assert_eq(second["name"], "fbm_gain_2", "a taken name falls back to _2")
+	assert_true(GSTStackOps.set_exposed(stack, top.id, "gain", "fbm_gain_2", lib)["ok"], "fbm_gain_2 is exposed")
+	assert_eq(GSTStackOps.suggest_exposed_name(stack, (ctx["tex"] as GSTLayer).id, "image", lib)["ok"], false, "a texture param has no suggestion")
+
+
+## Every float, int, color and vec3 param of every shipped library entry,
+## exposed under its prefill name on a stack that wires the entry's inputs,
+## must still compile: a name that redefines a function parameter fails here.
+func test_every_library_param_compiles_under_its_prefill_name() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var entry_ids: Array = lib.entries.keys()
+	entry_ids.sort()
+	var compiled: int = 0
+	var exposed_total: int = 0
+	for entry_id: String in entry_ids:
+		var entry: GSTManifestEntry = lib.get_entry(entry_id)
+		var stack: GSTStack = GSTStack.new()
+		var layer: GSTLayer = _wired_layer(stack, lib, entry)
+		var exposed_here: int = 0
+		for param: Dictionary in entry.params:
+			if String(param["type"]) not in GSTStackOps.EXPOSABLE_PARAM_TYPES:
+				continue
+			var suggestion: Dictionary = GSTStackOps.suggest_exposed_name(stack, layer.id, String(param["name"]), lib)
+			assert_true(suggestion["ok"], "%s.%s has a prefill name: %s" % [entry_id, param["name"], suggestion["reason"]])
+			if not suggestion["ok"]:
+				continue
+			assert_true(GSTStackOps.set_exposed(stack, layer.id, String(param["name"]), String(suggestion["name"]), lib)["ok"], "%s.%s exposes as %s" % [entry_id, param["name"], suggestion["name"]])
+			exposed_here += 1
+		if exposed_here == 0:
+			continue
+		stack.output_color = layer.id
+		var result: GSTCodegenResult = GSTCodegen.generate_result(stack, lib)
+		assert_true(result.ok(), "%s codegen succeeds: %s" % [entry_id, result.error])
+		assert_true(GSTShaderCompile.compiles(result.code), "%s compiles with %d exposed params" % [entry_id, exposed_here])
+		compiled += 1
+		exposed_total += exposed_here
+	assert_true(compiled > 20 and exposed_total > 50, "the shipped library was exercised (%d entries, %d params)" % [compiled, exposed_total])
+
+
+## The entry's layer, over one input layer per slot: a texture source for a
+## filter template, a generator for a field input, a fill for a color input.
+func _wired_layer(stack: GSTStack, lib: GSTLibrary, entry: GSTManifestEntry) -> GSTLayer:
+	var feeds: Array[Dictionary] = []
+	for input: Dictionary in entry.inputs:
+		var feed: GSTLayer
+		if entry.samples_source:
+			feed = GSTStackOps.add_layer(stack, "source/texture", GSTLayer.Kind.COLOR, false)
+		elif int(input["kind"]) == GSTLayer.Kind.FIELD:
+			feed = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+		else:
+			feed = GSTStackOps.add_layer(stack, "color/fill", GSTLayer.Kind.COLOR, false)
+		feeds.append({"slot": String(input["name"]), "layer": feed})
+	var layer: GSTLayer = GSTStackOps.add_layer(stack, entry.id, entry.kind_out, entry.coord)
+	for feed: Dictionary in feeds:
+		GSTStackOps.assign_slot(stack, layer.id, String(feed["slot"]), (feed["layer"] as GSTLayer).id, lib)
+	return layer
 
 
 func test_library_function_names_include_helpers_and_entry_functions() -> void:

@@ -64,7 +64,7 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
    Name      [tint______________]
 ```
   - `Expose` is a toggle on `float`, `int`, `color`, `vec3` rows only. Tooltip: "Uniform: `<current uniform>`. Give it a name game code can read."
-  - Toggle on: name field prefilled with the param name in snake case; on refusal, `_2`, `_3`, ... One undo action.
+  - Toggle on: name field prefilled with `<function>_<param>` in snake case (e.g. `fbm_gain`; amended 2026-12-18, owner, from the bare param name); on refusal, `_2`, `_3`, ... One undo action.
   - Name commits on Enter or focus exit, one undo action. Esc restores the stored name.
   - Refused name: typed text stays, reason in the refusal label style below the field, stored name and history unchanged.
   - Toggle off: removes the name line and the `exposed` entry, one undo action.
@@ -73,6 +73,7 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
     - `"5a" is not a valid name: use letters, digits and _, not starting with a digit.`
     - `"a__b" cannot contain __.`
     - `"glow_" cannot end with _.` (added phase 8 review, 2026-12-18)
+    - `"gain" is a parameter of the fbm function.` and `"luma_value" is a local in the saturation function.` (added 2026-12-18, owner, after phase 9 build: a uniform named like a library function parameter or local fails with `Redefinition`)
     - `"gst_x" cannot start with gst_.`
     - `"TIME" is a Godot shader keyword or built-in.`
     - `"l5" is reserved: names starting with l<digits> are layer uniforms.`
@@ -406,7 +407,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 9: Exposed param names: inspector control and undo
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** The `Parameters` row exposes a param under a user-given name through the approved mockup, one undo action per change.
 
@@ -415,6 +416,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/ui/gst_inspector_column.gd` (row control per the B6 mockup; refusal text below the control).
 - `addons/goshade_turbo/ui/gst_main_panel.gd` (refusal routing, only if the mockup places the message outside the inspector).
 - `tests/test_exposed_undo.gd` (new), `tests/gst_editor_ui_exposed_names_smoke.gd` (new), `tests/gst_editor_smoke.gd` (selector `ui_exposed_names`).
+- Added 2026-12-18 (owner, after build): `addons/goshade_turbo/model/gst_stack_ops.gd`, `addons/goshade_turbo/codegen/gst_reserved_names.gd`, `tests/test_exposed_names.gd` (reserve library function parameter and local names); `tests/gst_editor_ui_param_links_smoke.gd` (color row line holds `Expose`).
 
 **Tests first:**
 - Expose, rename and un-expose are one undo action each; undo restores the prior `exposed` and the fingerprint.

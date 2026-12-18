@@ -60,6 +60,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [ ] README.md:10,35,79, docs/USAGE.md:119-128: say export writes one `.gdshader` assigned to a `ShaderMaterial` by hand; export also writes `<name>_material.tres` (phase 10, v0.3)
 - [ ] docs/canon/codegen.md:15,19: param uniform `l<id>_<function>_<param>` and "Uniform naming is frozen" stale; exposed params use the user name (phase 8, v0.3)
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 says "prefixed by any identifier codegen declares"; code refuses exact matches plus prefixes `l<digits>`, `coord<digits>`, `gst_`, `luma_`, and any trailing `_` (phase 8, v0.3)
+- [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 validation omits library function parameter and local names (plan B6 amendment 2026-12-18) (phase 9, v0.3)
+- [ ] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3)
 
 ## Deferred review notes
 
@@ -105,6 +107,7 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] addons/goshade_turbo/io/gst_export_material.gd:30-41: harness `_material.tres` files hold non-texture `shader_parameter/` values (`l1_outline_thickness`), kept on re-export and overriding new shader defaults; writer only sets texture params, source of the values unverified: fix before phase 11, owner call on decision 41 keep-user-params rule (phase 7, v0.3)
 - [ ] docs/canon/codegen.md:15,19: stale uniform-naming canon: phase 12 rewrites it (phase 8, v0.3)
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 prefix wording vs exact-match rule, and the trailing `_` rule (`gst_stack_ops.gd:930-931`): owner amends the design text before phase 12 (phase 8, v0.3)
+- [ ] addons/goshade_turbo/codegen/gst_reserved_names.gd:92: `_LOCAL_DECLARATION_PATTERN` misses a second declarator (`float a, b;`) and array locals (`vec2 o[4];`); none in the shipped library: extend the pattern when the first entry uses either (phase 9, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.

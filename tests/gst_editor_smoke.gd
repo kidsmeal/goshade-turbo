@@ -59,6 +59,9 @@ func run(plugin: EditorPlugin) -> void:
 	elif flag == "ui_param_links":
 		var param_links_smoke: RefCounted = load("res://tests/gst_editor_ui_param_links_smoke.gd").new()
 		await param_links_smoke.run(plugin)
+	elif flag == "ui_exposed_names":
+		var exposed_names_smoke: RefCounted = load("res://tests/gst_editor_ui_exposed_names_smoke.gd").new()
+		await exposed_names_smoke.run(plugin)
 	elif flag == "ui_source_coord":
 		var source_coord_smoke: RefCounted = load("res://tests/gst_editor_ui_source_coord_smoke.gd").new()
 		await source_coord_smoke.run(plugin)

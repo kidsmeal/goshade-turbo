@@ -69,7 +69,7 @@ func _run_link_buttons(plugin: EditorPlugin, panel: GSTMainPanel, gradient: GSTL
 	var color_row: EditorProperty = inspector.find_editor_property(&"color_a", gradient)
 	var no_buttons: bool = inspector.get_link_button("color_a") == null and inspector.get_link_button("color_b") == null
 	var line_children: int = color_row.get_parent().get_child_count() if color_row != null else -1
-	_check("link_button_absent_on_color_rows", color_row != null and no_buttons and line_children == 1, "color_row=%s no_buttons=%s line_children=%d" % [color_row != null, no_buttons, line_children])
+	_check("link_button_absent_on_color_rows", color_row != null and no_buttons and line_children == 2, "color_row=%s no_buttons=%s line_children=%d" % [color_row != null, no_buttons, line_children])
 
 
 ## The link picker on the lower fbm lists only fill; cancel changes nothing.

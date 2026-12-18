@@ -87,6 +87,8 @@ const CODEGEN_IDENTIFIERS: Array[String] = ["space_coord", "local_pos"]
 const LUMA_FUNCTION: String = "luma"
 
 const _FUNCTION_DEFINITION_PATTERN: String = "(?m)^(?:void|bool|int|uint|float|vec[234]|ivec[234]|mat[234])\\s+(\\w+)\\s*\\("
+const _FUNCTION_SIGNATURE_PATTERN: String = "(?m)^(?:void|bool|int|uint|float|vec[234]|ivec[234]|mat[234])\\s+\\w+\\s*\\(([^)]*)\\)"
+const _PARAMETER_QUALIFIERS: Array[String] = ["in", "out", "inout", "const", "highp", "mediump", "lowp"]
 const _LOCAL_DECLARATION_PATTERN: String = "\\b(?:bool|int|uint|float|vec[234]|ivec[234]|mat[234])\\s+(\\w+)\\s*[=;]"
 
 
@@ -157,6 +159,43 @@ static func filter_template_locals(library: GSTLibrary) -> Dictionary:
 			var local_name: String = found.get_string(1)
 			if not out.has(local_name):
 				out[local_name] = entry.function
+	return out
+
+
+## Name -> `{"kind": "parameter" | "local", "function": entry function}` for
+## every parameter and local declared inside a function body of a library entry
+## that is not a filter template (those are filter_template_locals). A generated
+## global uniform of the same name redefines the parameter or is shadowed by the
+## local inside that function. Entries are scanned in function-name order; the first
+## declaration of a name wins, parameters before locals within an entry.
+static func library_function_scope_names(library: GSTLibrary) -> Dictionary:
+	var out: Dictionary = {}
+	if library == null:
+		return out
+	var signature_regex: RegEx = RegEx.create_from_string(_FUNCTION_SIGNATURE_PATTERN)
+	var local_regex: RegEx = RegEx.create_from_string(_LOCAL_DECLARATION_PATTERN)
+	var scanned: Array[GSTManifestEntry] = []
+	for entry_id: Variant in library.entries.keys():
+		scanned.append(library.entries[entry_id])
+	scanned.sort_custom(func(left: GSTManifestEntry, right: GSTManifestEntry) -> bool:
+		if left.function != right.function:
+			return left.function < right.function
+		return left.id < right.id)
+	for entry: GSTManifestEntry in scanned:
+		if entry.samples_source:
+			continue
+		for found: RegExMatch in signature_regex.search_all(entry.code):
+			for declaration: String in found.get_string(1).split(","):
+				var tokens: PackedStringArray = declaration.strip_edges().split(" ", false)
+				if tokens.is_empty():
+					continue
+				var parameter_name: String = tokens[tokens.size() - 1]
+				if not _PARAMETER_QUALIFIERS.has(parameter_name) and not out.has(parameter_name):
+					out[parameter_name] = {"kind": "parameter", "function": entry.function}
+		for found: RegExMatch in local_regex.search_all(entry.code):
+			var local_name: String = found.get_string(1)
+			if not out.has(local_name):
+				out[local_name] = {"kind": "local", "function": entry.function}
 	return out
 
 
