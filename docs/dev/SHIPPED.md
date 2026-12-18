@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- drop material values equal to the replaced shader default
 - keep shader defaults out of exported material files
 - add an Expose control to the Parameters row
 - emit exposed param names as uniform names

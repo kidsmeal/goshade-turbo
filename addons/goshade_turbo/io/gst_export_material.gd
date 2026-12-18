@@ -7,14 +7,20 @@ extends RefCounted
 ## nothing else (V0_3 decision 41). ResourceSaver writes one `shader_parameter/`
 ## line per declared uniform (the shader default under a renderer, `null`
 ## headless), so the saved text is filtered: only texture params and non-texture
-## params found with a non-null value on disk before the export survive. A
-## default is never written as if the user had set it, so a later shader
-## default change reaches the material. A param whose uniform is no longer in
+## params found on disk before the export survive, and only when the value
+## differs from that uniform's default in the shader being replaced
+## (`old_defaults`, from `shader_defaults`). A value equal to the old default is
+## dropped, so the new default applies; a value the user set equal to the old
+## default is dropped too. A uniform absent from `old_defaults` (first export,
+## or not in the old shader) keeps any non-null disk value. A param whose uniform is no longer in
 ## the shader is dropped (ResourceSaver does not write it). A material already
 ## in the resource cache is reloaded in place after the save.
 
 const MATERIAL_SUFFIX: String = "_material.tres"
 const PARAM_PREFIX: String = "shader_parameter/"
+## Relative above magnitude 1: a float32-rounded renderer-saved value of 33.1 differs from the text default by 1.5e-6.
+const FLOAT_TOLERANCE: float = 1e-6
+const _UNIFORM_PATTERN: String = "^\\s*uniform\\s+(\\w+)\\s+(\\w+)\\s*(?::[^=;]*)?=\\s*([^;]+);"
 
 
 ## `res://fx/clouds.gdshader` -> `res://fx/clouds_material.tres`.
@@ -24,7 +30,8 @@ static func material_path(shader_path: String) -> String:
 
 ## `{ok, reason, path}`. `shader_path` must already hold the exported shader.
 ## A missing or unparsable shader, or a failed save, refuses with `ok = false`.
-static func write(stack: GSTStack, library: GSTLibrary, shader_path: String) -> Dictionary:
+## `old_defaults` is `shader_defaults` of the shader text the export replaced.
+static func write(stack: GSTStack, library: GSTLibrary, shader_path: String, old_defaults: Dictionary = {}) -> Dictionary:
 	var path: String = material_path(shader_path)
 	if not FileAccess.file_exists(shader_path):
 		return {"ok": false, "reason": "%s does not exist" % shader_path, "path": path}
@@ -32,7 +39,7 @@ static func write(stack: GSTStack, library: GSTLibrary, shader_path: String) -> 
 	if shader == null:
 		return {"ok": false, "reason": "%s did not load as a Shader" % shader_path, "path": path}
 
-	var found_on_disk: Dictionary = _user_params_on_disk(path)
+	var found_on_disk: Dictionary = _user_params_on_disk(path, old_defaults)
 	var material: ShaderMaterial = null
 	if FileAccess.file_exists(path):
 		material = ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
@@ -73,17 +80,91 @@ static func write(stack: GSTStack, library: GSTLibrary, shader_path: String) -> 
 	return {"ok": true, "reason": "", "path": path}
 
 
+## Uniform name -> default Variant (float, int, bool, Vector2, Vector3, Color)
+## for every `uniform <type> <name> ... = <literal>;` line of `shader_text`.
+## A text parse: `RenderingServer.shader_get_parameter_default` returns null
+## under the headless dummy renderer, so it cannot serve a unit test or a
+## headless export. A uniform without a literal default is absent.
+static func shader_defaults(shader_text: String) -> Dictionary:
+	var pattern: RegEx = RegEx.create_from_string(_UNIFORM_PATTERN)
+	var defaults: Dictionary = {}
+	for line: String in shader_text.split("\n"):
+		var found: RegExMatch = pattern.search(line)
+		if found == null:
+			continue
+		var value: Variant = _parse_literal(found.get_string(1), found.get_string(3).strip_edges())
+		if value != null:
+			defaults[found.get_string(2)] = value
+	return defaults
+
+
+static func _parse_literal(type_name: String, literal: String) -> Variant:
+	match type_name:
+		"float":
+			return literal.to_float()
+		"int":
+			return literal.to_int()
+		"bool":
+			return literal == "true"
+	var open: int = literal.find("(")
+	if open < 0 or not literal.begins_with(type_name) or not literal.ends_with(")"):
+		return null
+	var args: PackedFloat64Array = PackedFloat64Array()
+	for part: String in literal.substr(open + 1, literal.length() - open - 2).split(","):
+		args.append(part.strip_edges().to_float())
+	var size: int = {"vec2": 2, "vec3": 3, "vec4": 4}.get(type_name, 0)
+	if size == 0 or args.is_empty():
+		return null
+	while args.size() < size:
+		args.append(args[0])
+	match size:
+		2:
+			return Vector2(args[0], args[1])
+		3:
+			return Vector3(args[0], args[1], args[2])
+	return Color(args[0], args[1], args[2], args[3])
+
+
 ## Uniform name -> true for every `shader_parameter/` line at `path` whose value
-## is not `null`. Empty when the file is missing.
-static func _user_params_on_disk(path: String) -> Dictionary:
+## is not `null` and not equal to the uniform's entry in `old_defaults`.
+## Empty when the file is missing.
+static func _user_params_on_disk(path: String, old_defaults: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
 	if not FileAccess.file_exists(path):
 		return found
 	for line: String in FileAccess.get_file_as_string(path).split("\n"):
 		var split: Dictionary = _split_param_line(line)
-		if not split.is_empty() and split["value"] != "null":
-			found[split["name"]] = true
+		if split.is_empty() or split["value"] == "null":
+			continue
+		if old_defaults.has(split["name"]) and _equals_default(str_to_var(split["value"]), old_defaults[split["name"]]):
+			continue
+		found[split["name"]] = true
 	return found
+
+
+static func _equals_default(value: Variant, default: Variant) -> bool:
+	var value_parts: Array = _components(value)
+	var default_parts: Array = _components(default)
+	if value_parts.is_empty() or value_parts.size() != default_parts.size():
+		return false
+	for index: int in value_parts.size():
+		if absf(float(value_parts[index]) - float(default_parts[index])) > FLOAT_TOLERANCE * maxf(1.0, absf(float(default_parts[index]))):
+			return false
+	return true
+
+
+static func _components(value: Variant) -> Array:
+	if value is float or value is int or value is bool:
+		return [float(value)]
+	if value is Vector2:
+		return [value.x, value.y]
+	if value is Vector3:
+		return [value.x, value.y, value.z]
+	if value is Vector4:
+		return [value.x, value.y, value.z, value.w]
+	if value is Color:
+		return [value.r, value.g, value.b, value.a]
+	return []
 
 
 ## Rewrites the .tres at `path` without any `shader_parameter/` line whose

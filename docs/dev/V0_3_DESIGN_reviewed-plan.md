@@ -450,7 +450,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 **Goal:** Every export writes `<name>_material.tres` beside `<name>.gdshader`, holding texture params only, and re-export keeps the user's other params.
 
 **Files:**
-- `addons/goshade_turbo/io/gst_export_material.gd` (new `GSTExportMaterial`: `material_path(shader_path)`, `write(stack, library, shader_path) -> {ok, reason, path}`).
+- `addons/goshade_turbo/io/gst_export_material.gd` (new `GSTExportMaterial`: `material_path(shader_path)`, `write(stack, library, shader_path, old_defaults = {}) -> {ok, reason, path}`; `shader_defaults(text)`, fix pass 2).
 - `addons/goshade_turbo/io/gst_export.gd` (`write` calls the material writer after a successful shader write, P14; result carries `material_path`).
 - `addons/goshade_turbo/ui/gst_main_panel.gd` (export message names both files; `EditorFileSystem.update_file` for the material).
 - `tests/test_export_material.gd` (new), `tests/run_export_render_checks.gd` (P3 switch; new fixed case).

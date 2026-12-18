@@ -94,6 +94,7 @@ Each line was checked against `main` at `d2d3a17`.
 - Material file name: `<name>_material.tres` beside `<name>.gdshader`. Rejected: `<name>.tres`, which overwrites a stack saved under the same name in the same folder (owner 2026-12-14).
 - The material stores texture params only. Slider values stay shader defaults, so a re-export changes every node that uses the shader without a stale override.
 - Re-export loads an existing material, rewrites its texture params and keeps any other param the user set on it.
+- "Set by the user" means a non-texture value on disk that differs from that uniform's default in the shader being replaced. `ResourceSaver` and an editor save write every uniform, so a value equal to the old default is dropped and the new default applies. Limit: a value the user set equal to the old default is dropped too (owner 2026-12-18, option 2).
 - Re-export drops material params whose uniform no longer exists in the shader, e.g. after decision 43 renames a uniform. Coherence flag from the 2026-12-14 review, owner-accepted.
 - A stack with no texture param still gets the material file: Apply (decision 42) needs one resource to assign.
 - Rejected: storing slider values in the material, which leaves a stale override on every node after a re-export.

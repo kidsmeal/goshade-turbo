@@ -5635,3 +5635,26 @@ Review fix-now note (same section):
 - `GSTExportMaterial.write` removes the probe's 0-byte `_material.tres` right after `probe.close()` when the file did not exist, before `ResourceSaver.save`. The unwritable-folder refusal is unchanged (`test_write_reports_a_material_save_failure_without_failing_the_shader` passes).
 - Unit `4.4` and `4.7`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 484 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
 - Smoke selector `6` on `4.4`, isolated copy synced from the repo, `0` `Parse Error` lines in three runs. Runs 2 and 3: `SMOKE SUMMARY pass=19 fail=0`, exit `0`. Run 1 (first launch after the sync): `SMOKE SUMMARY pass=18 fail=1`, `SMOKE 4 FAIL ... preview_nonuniform=false`; not reproduced in runs 2 and 3, cause not isolated.
+
+### phase 10 fix pass 2: default comparison (2026-12-18)
+
+HEAD `e2a7475` plus the uncommitted fix. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Owner decision 2026-12-18, option 2 (V0_3 decision 41 amendment).
+
+- Rule: `GSTExportMaterial` keeps a non-texture value from disk only when it differs from that uniform's default in the shader being replaced. A value equal to the old default (tolerance `1e-6`, per component for vectors and colors) is dropped. A uniform absent from the old shader, or no old shader, keeps any non-null disk value.
+- Old defaults: `GSTExport.write` reads the existing `.gdshader` before overwriting it and passes `GSTExportMaterial.shader_defaults(text)` to `GSTExportMaterial.write(..., old_defaults)`. `shader_defaults` is a text parse of `uniform <type> <name> [: hints] = <literal>;` lines (float, int, bool, vec2, vec3, vec4 to Color).
+- Why a text parse: `RenderingServer.shader_get_parameter_default` and `ShaderMaterial.get_shader_parameter` return null under the `--headless` dummy renderer (fix pass 1 probe), so unit tests and headless exports could not read defaults. The codegen emits one literal form per type, so the parse is exact on `4.4` and `4.7`.
+- Disk values: `str_to_var` on the `.tres` value text, run only for a uniform that has an old default.
+- Red, `4.4` headless, `GSTExport.write` plumbing reverted to HEAD: `GST tests: 39 file(s), 491 test method(s), 4 failure(s)`, e.g. `only the differing value stays (expected ["l2_fbm_gain"], got [... 49 uniform names])`, `material leaves the uniform to the shader default (got 0.6)`.
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 491 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit `4.7`: same three lines.
+- Harness `4.7`, `--rendering-driver opengl3 --rendering-method gl_compatibility`, `gst_export_render` kept between runs, two runs: `run_export_render_checks: PASS, 94 case(s)` twice, exit `0`. `0` non-texture `shader_parameter/` lines with a value in the folder's `_material.tres` files.
+- Smoke selector `6` on `4.4`, isolated copy synced from the repo (`addons/goshade_turbo/io/gst_export.gd` identical), `--editor --rendering-method gl_compatibility`, exit `0`: `SMOKE SUMMARY pass=19 fail=0`, `0` `Parse Error` or `SCRIPT ERROR` lines, `0` `_material.tres` files left under `sandbox/exports/`.
+- Golden fixtures unchanged: `golden fixtures checked: 81`. `project.godot` untouched (`git status`).
+- Limit: a value the user set equal to the old default is dropped on re-export.
+
+### phase 10 fix pass 2: relative tolerance (2026-12-18)
+
+- Review fix-now note: `GSTExportMaterial._equals_default` compared with absolute `1e-6`; a renderer-saved float32 value `>= 16` (`33.09999847` against text default `33.1`, difference `1.5e-6`) did not match and stayed pinned.
+- Now `absf(a - b) <= FLOAT_TOLERANCE * maxf(1.0, absf(default))`, `FLOAT_TOLERANCE = 1e-6`.
+- Test `test_default_comparison_tolerance_is_relative_for_large_values`: `33.09999847` against `33.1` is dropped; `33.2` is kept.
+- Red, `4.4` headless: `GST tests: 39 file(s), 492 test method(s), 1 failure(s)`, `assert_false failed: float32-rounded 33.1 equals the text default and is dropped`.
+- Green `4.4` and `4.7`, exit `0`: `golden fixtures checked: 81`, `GST tests: 39 file(s), 492 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.

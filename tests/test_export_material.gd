@@ -312,3 +312,149 @@ func test_material_write_refuses_a_missing_shader() -> void:
 	var result: Dictionary = GSTExportMaterial.write(_clouds(lib), lib, "%s/missing_dir/nothing.gdshader" % DIR)
 	assert_false(result["ok"], "a shader that does not exist refuses")
 	assert_false(String(result["reason"]).is_empty(), "reason given")
+
+
+## First float slider uniform the stack declares, with its old default.
+func _first_float_slider(stack: GSTStack, lib: GSTLibrary, shader_path: String) -> Dictionary:
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(shader_path))
+	for uniform_name: String in _uniform_split(stack, lib)["slider"]:
+		if defaults.get(uniform_name) is float:
+			return {"name": uniform_name, "default": defaults[uniform_name]}
+	return {}
+
+
+## Saves a material the way the editor does: every non-texture uniform of the
+## shader at `shader_path` with a value, `overrides` replacing the default.
+func _save_editor_material(shader_path: String, overrides: Dictionary) -> void:
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var material: ShaderMaterial = _load_material(material_path)
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(shader_path))
+	for uniform_name: String in defaults:
+		material.set_shader_parameter(uniform_name, overrides.get(uniform_name, defaults[uniform_name]))
+	assert_eq(ResourceSaver.save(material, material_path), OK, "editor-style material saved")
+
+
+func _non_texture_lines(path: String, texture_uniforms: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for uniform_name: String in _param_lines(path):
+		if not texture_uniforms.has(uniform_name):
+			lines.append(uniform_name)
+	return lines
+
+
+func test_shader_defaults_parses_the_literal_forms() -> void:
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults(
+		"uniform float a : hint_range(-1.0, 1.0) = 0.25;\nuniform int b : hint_range(1, 8) = 3;\n"
+		+ "uniform vec2 c = vec2(1.2, 0.0);\nuniform vec3 d = vec3(0.5);\n"
+		+ "uniform vec4 e : source_color = vec4(0.1, 0.2, 0.3, 1.0);\nuniform sampler2D f : source_color;\n")
+	assert_eq(defaults["a"], 0.25, "float")
+	assert_eq(defaults["b"], 3, "int")
+	assert_eq(defaults["c"], Vector2(1.2, 0.0), "vec2")
+	assert_eq(defaults["d"], Vector3(0.5, 0.5, 0.5), "single-argument vec3")
+	assert_eq(defaults["e"], Color(0.1, 0.2, 0.3, 1.0), "vec4")
+	assert_false(defaults.has("f"), "sampler has no default")
+
+
+func test_shader_defaults_reads_the_real_clouds_export() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("realdefaults")
+	GSTExport.write(stack, lib, shader_path, true)
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(shader_path))
+	for uniform_name: String in _uniform_split(stack, lib)["slider"]:
+		assert_true(defaults.has(uniform_name), "default parsed for %s" % uniform_name)
+
+
+func test_editor_saved_defaults_do_not_pin_a_later_stack_change() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("editordefaults")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	assert_false(slider.is_empty(), "clouds has a float slider uniform")
+	_save_editor_material(shader_path, {})
+	assert_false(_non_texture_lines(material_path, _uniform_split(stack, lib)["texture"]).is_empty(), "editor-style material lists non-texture uniforms")
+	var changed: float = float(slider["default"]) + 0.25
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = lib.get_entry(layer.entry)
+		for param: Dictionary in entry.params:
+			if GSTUniformNames.param_uniform(layer.id, entry.function, param["name"]) == slider["name"]:
+				layer.params[param["name"]] = changed
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"] and result["material_ok"], "re-export ok: %s" % result["material_reason"])
+	assert_eq(_non_texture_lines(material_path, _uniform_split(stack, lib)["texture"]), [] as Array[String], "no non-texture line remains")
+	var new_defaults: Dictionary = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(shader_path))
+	assert_true(absf(float(new_defaults[slider["name"]]) - changed) < 1e-6, "new shader default is the stack change")
+	assert_null(_load_material(material_path).get_shader_parameter(slider["name"]), "material leaves the uniform to the shader default")
+
+
+func test_a_value_differing_from_the_old_default_is_kept() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("differs")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	var user_value: float = float(slider["default"]) + 0.37
+	_save_editor_material(shader_path, {slider["name"]: user_value})
+	GSTExport.write(stack, lib, shader_path, true)
+	var kept: Array[String] = _non_texture_lines(material_path, _uniform_split(stack, lib)["texture"])
+	assert_eq(kept, [slider["name"]] as Array[String], "only the differing value stays")
+	assert_true(absf(float(_load_material(material_path).get_shader_parameter(slider["name"])) - user_value) < 1e-6, "its value is the user's")
+
+
+func test_a_value_equal_to_the_old_default_is_dropped() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("equals")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	_save_editor_material(shader_path, {slider["name"]: float(slider["default"]) + 4e-7})
+	GSTExport.write(stack, lib, shader_path, true)
+	assert_eq(_non_texture_lines(material_path, _uniform_split(stack, lib)["texture"]), [] as Array[String], "equal within 1e-6 is dropped (documented limit)")
+
+
+func test_a_uniform_removed_from_the_shader_is_dropped_even_when_it_differed() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("removed")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	_save_editor_material(shader_path, {slider["name"]: float(slider["default"]) + 0.37})
+	var fill: GSTStack = GSTStack.new()
+	var layer: GSTLayer = GSTStackOps.add_layer(fill, "color/fill", GSTLayer.Kind.COLOR, false)
+	fill.output_color = layer.id
+	var result: Dictionary = GSTExport.write(fill, lib, shader_path, true)
+	assert_true(result["ok"] and result["material_ok"], "export of the smaller stack ok: %s" % result["material_reason"])
+	assert_false(FileAccess.get_file_as_string(material_path).contains(String(slider["name"])), "removed uniform gone from the material")
+
+
+func test_first_export_keeps_a_non_null_value_when_no_shader_was_replaced() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("firstexport")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	_save_editor_material(shader_path, {slider["name"]: float(slider["default"])})
+	_remove(shader_path)
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result["ok"] and result["material_ok"], "export ok: %s" % result["material_reason"])
+	var kept: Array[String] = _non_texture_lines(material_path, _uniform_split(stack, lib)["texture"])
+	assert_true(kept.has(slider["name"]), "no old shader: a non-null disk value is user-set")
+
+
+func test_default_comparison_tolerance_is_relative_for_large_values() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	var path: String = "%s/relative_tolerance_material.tres" % DIR
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[gd_resource type=\"ShaderMaterial\" format=3]\n\n[resource]\nshader_parameter/a = 33.09999847\nshader_parameter/b = 33.2\n")
+	file.close()
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults("uniform float a = 33.1;\nuniform float b = 33.1;\n")
+	var found: Dictionary = GSTExportMaterial._user_params_on_disk(path, defaults)
+	_remove(path)
+	assert_false(found.has("a"), "float32-rounded 33.1 equals the text default and is dropped")
+	assert_true(found.has("b"), "33.2 differs from 33.1 and is kept")

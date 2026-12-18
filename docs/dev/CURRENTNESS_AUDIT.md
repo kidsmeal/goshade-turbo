@@ -108,8 +108,9 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] docs/canon/codegen.md:15,19: stale uniform-naming canon: phase 12 rewrites it (phase 8, v0.3)
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 prefix wording vs exact-match rule, and the trailing `_` rule (`gst_stack_ops.gd:930-931`): owner amends the design text before phase 12 (phase 8, v0.3)
 - [ ] addons/goshade_turbo/codegen/gst_reserved_names.gd:92: `_LOCAL_DECLARATION_PATTERN` misses a second declarator (`float a, b;`) and array locals (`vec2 o[4];`); none in the shipped library: extend the pattern when the first entry uses either (phase 9, v0.3)
-- [ ] addons/goshade_turbo/io/gst_export_material.gd:82: an editor-saved material lists every uniform, so after one inspector edit every slider default counts as user-set and later stack changes stop reaching it: owner call before phase 11 (record the limit, or keep only values differing from the previous shader default) (phase 10 fix pass, v0.3)
+- [ ] addons/goshade_turbo/io/gst_export_material.gd:82: an editor-saved material lists every uniform, so after one inspector edit every slider default counts as user-set and later stack changes stop reaching it: owner call before phase 11 (record the limit, or keep only values differing from the previous shader default) (phase 10 fix pass, v0.3) -> owner 2026-12-18: option 2, keep only values differing from the previous shader default; decision 41 amended
 - [ ] tests/gst_editor_smoke.gd SMOKE 4: `preview_nonuniform=false` failed once on the first 4.4 editor launch after syncing an isolated copy, passed on the next 2 runs; cause unverified, suspected first-launch import timing (phase 10 fix pass, v0.3)
+- [ ] tests/test_export_material.gd:328: `_save_editor_material` fills editor values from `shader_defaults()` itself, so unit tests cannot catch a renderer-vs-text default mismatch; reviewer's real-input run (14 recipes, 4.7 opengl3) was clean: port it into `tests/run_export_render_checks.gd` in phase 13 (phase 10 fix pass 2, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.

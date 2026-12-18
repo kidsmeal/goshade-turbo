@@ -16,7 +16,8 @@ static func build(stack: GSTStack, library: GSTLibrary) -> GSTCodegenResult:
 ## `{ok, reason, needs_confirmation, older}` plus `code` (the written text),
 ## `material_path`, `material_ok` and `material_reason` on success: after the
 ## shader write, GSTExportMaterial writes `<name>_material.tres` beside it, and
-## a material failure leaves `ok` true. A codegen failure refuses with nothing written. When `path`
+## a material failure leaves `ok` true. The replaced shader's uniform defaults
+## are read first and passed along (decision 41). A codegen failure refuses with nothing written. When `path`
 ## exists and `confirm_overwrite` is false, a body that differs from a fresh
 ## codegen of its own header, or an export from an older codegen revision
 ## (`older`), refuses with `needs_confirmation = true`.
@@ -30,6 +31,9 @@ static func write(stack: GSTStack, library: GSTLibrary, path: String, confirm_ov
 		if check_result["differs"] or check_result["older"]:
 			return {"ok": false, "reason": check_result["reason"], "needs_confirmation": true, "older": check_result["older"]}
 
+	var old_defaults: Dictionary = {}
+	if FileAccess.file_exists(path):
+		old_defaults = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(path))
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return {
@@ -40,7 +44,7 @@ static func write(stack: GSTStack, library: GSTLibrary, path: String, confirm_ov
 		}
 	file.store_string(result.code)
 	file.close()
-	var material_result: Dictionary = GSTExportMaterial.write(stack, library, path)
+	var material_result: Dictionary = GSTExportMaterial.write(stack, library, path, old_defaults)
 	return {
 		"ok": true, "reason": "", "needs_confirmation": false, "older": false, "code": result.code,
 		"material_path": material_result["path"], "material_ok": material_result["ok"], "material_reason": material_result["reason"],
