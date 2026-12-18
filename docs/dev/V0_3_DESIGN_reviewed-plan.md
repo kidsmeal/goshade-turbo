@@ -526,11 +526,12 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 13: Version matrix
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Prove the v0.3 release checklist on `4.4`, `4.6.2`, `4.7`.
 
 **Files:** `docs/dev/EDITOR_SMOKE.md` (evidence).
+- Addendum 2026-12-18: `tests/gst_editor_apply_smoke.gd` (teardown clears selection), `tests/run_export_render_checks.gd` (`editor_save:<recipe>` cases), `addons/goshade_turbo/io/gst_export_material.gd` + `tests/test_export_material.gd` (`FLOAT_TOLERANCE` `1e-5` for 4.4 six-digit `.tres` floats), `docs/dev/CURRENTNESS_AUDIT.md`.
 
 **Verification:**
 - Unit wrapper on `4.4`, `4.6.2`, `4.7`.

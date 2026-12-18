@@ -181,22 +181,22 @@ v0.3.1:
 
 ## Release checklist (v0.3)
 
-- [ ] `run_export_render_checks` passes for every bundled recipe on opengl3, mobile and forward_plus.
-- [ ] A sprite with modulate `(1, 0, 0, 0.5)` renders tinted at half alpha through an export.
-- [ ] `outline` at thickness `1` with `unit = texel` covers 1 texel on both axes of a 32x64 sprite.
-- [ ] A `texel`-unit filter nested inside a tap closure compiles and renders on all three renderers.
-- [ ] A schema 3 stack with a UV-unit filter renders byte-identical to its v0.2.2 export after reopen.
-- [ ] `clouds` exported and applied to a node renders its ramp with no manual assignment.
-- [ ] Re-export keeps a non-texture param the user set on the material.
-- [ ] Apply assigns to a selected `Sprite2D`, `TextureRect` and `Label`; one editor undo reverts each.
-- [ ] Apply is disabled with its reason on a `local` stack.
-- [ ] A v0.2.2 export reopens, reports "older version", and re-exports without a hand-edit warning.
-- [ ] Schema 1, 2 and 3 headers and `.tres` files reopen with every v0.3 field at its default.
-- [ ] An exposed param keeps its uniform name across a layer rename, a reorder and a save/reopen.
-- [ ] An exposed name equal to `l5`, `coord5`, `luma` or a Godot built-in is refused with a reason.
-- [ ] `tests/test_document_fingerprint.gd` passes with the v0.3 model fields.
-- [ ] Every bundled recipe passes the rendered and motion checks.
-- [ ] Runs on `4.4`, `4.6`, `4.7`.
+- [x] `run_export_render_checks` passes for every bundled recipe on opengl3, mobile and forward_plus.
+- [x] A sprite with modulate `(1, 0, 0, 0.5)` renders tinted at half alpha through an export.
+- [x] `outline` at thickness `1` with `unit = texel` covers 1 texel on both axes of a 32x64 sprite.
+- [x] A `texel`-unit filter nested inside a tap closure compiles and renders on all three renderers.
+- [x] A schema 3 stack with a UV-unit filter renders byte-identical to its v0.2.2 export after reopen.
+- [x] `clouds` exported and applied to a node renders its ramp with no manual assignment.
+- [x] Re-export keeps a non-texture param the user set on the material.
+- [x] Apply assigns to a selected `Sprite2D`, `TextureRect` and `Label`; one editor undo reverts each.
+- [x] Apply is disabled with its reason on a `local` stack.
+- [x] A v0.2.2 export reopens, reports "older version", and re-exports without a hand-edit warning.
+- [x] Schema 1, 2 and 3 headers and `.tres` files reopen with every v0.3 field at its default.
+- [x] An exposed param keeps its uniform name across a layer rename, a reorder and a save/reopen.
+- [x] An exposed name equal to `l5`, `coord5`, `luma` or a Godot built-in is refused with a reason.
+- [x] `tests/test_document_fingerprint.gd` passes with the v0.3 model fields.
+- [x] Every bundled recipe passes the rendered and motion checks.
+- [x] Runs on `4.4`, `4.6`, `4.7`.
 
 ## Deferred to v0.3.1
 

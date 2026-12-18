@@ -68,8 +68,9 @@ func run(plugin: EditorPlugin) -> void:
 		await _run_mixed_selection(plugin, panel, nodes)
 		await _run_document_switch(plugin, panel, nodes)
 
+	EditorInterface.get_selection().clear()
+	await _frames(plugin, 3)
 	for node: Node in nodes.values():
-		EditorInterface.get_selection().remove_node(node)
 		host.remove_child(node)
 		node.free()
 	_cleanup()

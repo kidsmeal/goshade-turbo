@@ -17,7 +17,6 @@ The intent the active thread is currently serving (usually one, sometimes none).
 Committed and ordered, on-deck after Now. Each is a real intent you mean to build, not a someday-maybe. Carry a one-line "done" so it is ready to activate when its turn comes, not re-litigated.
 
 - [x] Release v0.2.3 with field taps, before any v0.3 code - done: v0.2.3 tag and zip published on GitHub `r-1214-2`
-- [ ] GoShade Turbo v0.3 - export matches preview on a real node, material export plus Apply, display names and thumbnails, exposed param names, source coord blocks, game-effect recipes - done: `docs/dev/V0_3_DESIGN.md` release checklist all ticked `r-1214-1`
 
 ## Later
 
@@ -27,6 +26,7 @@ Committed but not soon. Things you know you will do, just not next. Promote to N
 
 ## Shipped
 
+- GoShade Turbo v0.3 - export matches preview on a real node, material export plus Apply, display names and thumbnails, exposed param names, source coord blocks, game-effect recipes - done: `docs/dev/V0_3_DESIGN.md` release checklist all ticked `r-1214-1`
 Delivered, newest first. Move an intent here when its work lands, with a one-line note of what shipped.
 
 - Field taps: neighbor-sampling filters read generated layers (`docs/dev/FIELD_TAPS_reviewed.md`), 13 phases `1413200`..`e609ad8`, 2026-12-12; unreleased, ships in the next release `r-1213-1`

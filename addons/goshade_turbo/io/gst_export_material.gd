@@ -18,8 +18,8 @@ extends RefCounted
 
 const MATERIAL_SUFFIX: String = "_material.tres"
 const PARAM_PREFIX: String = "shader_parameter/"
-## Relative above magnitude 1: a float32-rounded renderer-saved value of 33.1 differs from the text default by 1.5e-6.
-const FLOAT_TOLERANCE: float = 1e-6
+## Relative above magnitude 1. Two causes need it: float32 rounding (a renderer-saved 33.1 differs from the text default by 1.5e-6) and Godot 4.4 writing `.tres` floats at 6 significant digits (-1.5707963 reads back as -1.5708).
+const FLOAT_TOLERANCE: float = 1e-5
 const _UNIFORM_PATTERN: String = "^\\s*uniform\\s+(\\w+)\\s+(\\w+)\\s*(?::[^=;]*)?=\\s*([^;]+);"
 
 

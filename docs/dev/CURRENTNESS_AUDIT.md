@@ -62,6 +62,7 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 says "prefixed by any identifier codegen declares"; code refuses exact matches plus prefixes `l<digits>`, `coord<digits>`, `gst_`, `luma_`, and any trailing `_` (phase 8, v0.3)
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 validation omits library function parameter and local names (plan B6 amendment 2026-12-18) (phase 9, v0.3)
 - [x] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3) -> fixed in phase 12
+- [ ] docs/canon/codegen.md:71, docs/USAGE.md:250-252, docs/dev/V0_3_DESIGN_reviewed.md decision 41: say a value "equal to" the old default is dropped; code drops values within relative `1e-5` (phase 13, v0.3)
 
 ## Deferred review notes
 
@@ -110,9 +111,10 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] addons/goshade_turbo/codegen/gst_reserved_names.gd:92: `_LOCAL_DECLARATION_PATTERN` misses a second declarator (`float a, b;`) and array locals (`vec2 o[4];`); none in the shipped library: extend the pattern when the first entry uses either (phase 9, v0.3)
 - [x] addons/goshade_turbo/io/gst_export_material.gd:82: an editor-saved material lists every uniform, so after one inspector edit every slider default counts as user-set and later stack changes stop reaching it: owner call before phase 11 (record the limit, or keep only values differing from the previous shader default) (phase 10 fix pass, v0.3) -> owner 2026-12-18: option 2, keep only values differing from the previous shader default; decision 41 amended
 - [ ] tests/gst_editor_smoke.gd SMOKE 4: `preview_nonuniform=false` failed once on the first 4.4 editor launch after syncing an isolated copy, passed on the next 2 runs; cause unverified, suspected first-launch import timing (phase 10 fix pass, v0.3)
-- [ ] tests/test_export_material.gd:328: `_save_editor_material` fills editor values from `shader_defaults()` itself, so unit tests cannot catch a renderer-vs-text default mismatch; reviewer's real-input run (14 recipes, 4.7 opengl3) was clean: port it into `tests/run_export_render_checks.gd` in phase 13 (phase 10 fix pass 2, v0.3)
+- [x] tests/test_export_material.gd:328: `_save_editor_material` fills editor values from `shader_defaults()` itself, so unit tests cannot catch a renderer-vs-text default mismatch; reviewer's real-input run (14 recipes, 4.7 opengl3) was clean: port it into `tests/run_export_render_checks.gd` in phase 13 (phase 10 fix pass 2, v0.3) -> fixed in phase 13
 - [x] addons/goshade_turbo/ui/gst_main_panel.tscn:75-82: `%ApplyStatus` uses `clip_text` with ellipsis; below about `600px` panel width the `local` reason truncates and only the tooltip carries it: record in `docs/canon/editor-ui.md` Apply entry, or revisit wrapping once the selector 6 check 4 flake is isolated (phase 11, v0.3) -> fixed in phase 12
-- [ ] tests/gst_editor_apply_smoke.gd:70-73: 4.7 prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` at exit after teardown frees a selected Sprite2D; isolate in phase 13, whose exit criterion bans `ERROR:` lines (phase 11, v0.3)
+- [x] tests/gst_editor_apply_smoke.gd:70-73: 4.7 prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` at exit after teardown frees a selected Sprite2D; isolate in phase 13, whose exit criterion bans `ERROR:` lines (phase 11, v0.3) -> fixed in phase 13
+- [ ] docs/dev/EDITOR_SMOKE.md phase 13 section: "No run prints `ERROR:`" omits the 8 documented Godot 4.4.0 progress-dialog `ERROR:` lines in the `--import` setup log `p13_imp44.txt`; add one line at the next append (phase 13, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.

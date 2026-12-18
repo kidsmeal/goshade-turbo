@@ -458,3 +458,16 @@ func test_default_comparison_tolerance_is_relative_for_large_values() -> void:
 	_remove(path)
 	assert_false(found.has("a"), "float32-rounded 33.1 equals the text default and is dropped")
 	assert_true(found.has("b"), "33.2 differs from 33.1 and is kept")
+
+
+func test_default_comparison_covers_six_significant_digit_text() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	var path: String = "%s/six_digit_material.tres" % DIR
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[gd_resource type=\"ShaderMaterial\" format=3]\n\n[resource]\nshader_parameter/a = -1.5708\nshader_parameter/b = -1.5700\n")
+	file.close()
+	var defaults: Dictionary = GSTExportMaterial.shader_defaults("uniform float a = -1.5707963;\nuniform float b = -1.5707963;\n")
+	var found: Dictionary = GSTExportMaterial._user_params_on_disk(path, defaults)
+	_remove(path)
+	assert_false(found.has("a"), "4.4 six-digit -1.5708 equals the text default -1.5707963 and is dropped")
+	assert_true(found.has("b"), "-1.5700 differs from -1.5707963 and is kept")

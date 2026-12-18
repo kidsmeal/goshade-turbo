@@ -49,6 +49,8 @@ Export render harness (GPU runner). Renders every recipe and sandbox stack,
 plus the fixed cases `fixed:modulate`, `fixed:non_square`, `fixed:atlas`,
 `fixed:schema3_uv_regression`, `fixed:outline_texel_32x64`,
 `fixed:texel_colorrect`, `fixed:texel_in_tap` and `fixed:clouds_material`,
+the `editor_save:<recipe>` cases (an editor-style material save followed by a
+re-export must leave no non-texture `shader_parameter/` line),
 and the `observe:pixel_size`
 and `observe:colorrect_color` lines,
 as an export loaded through its `_material.tres` on a plain `Sprite2D` and compares it to the `GSTPreview` render

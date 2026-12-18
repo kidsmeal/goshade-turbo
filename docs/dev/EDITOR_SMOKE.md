@@ -5693,3 +5693,77 @@ Owner toolbar check: passed (owner 2026-12-18)
 - The `Applied ... to 1 nodes.` wording is unchanged.
 
 Owner toolbar check: passed (owner 2026-12-18)
+
+### v0.3 phase 13: version matrix (2026-12-18)
+
+HEAD `f86f2bf` plus the uncommitted phase 13 diff (`tests/run_export_render_checks.gd`, `tests/gst_editor_apply_smoke.gd`, `docs/dev/CURRENTNESS_AUDIT.md`). Local Windows 11, NVIDIA GeForce RTX 5070 Ti Laptop GPU. Engines `4.4` (`4c311cbee`), `4.6.2` (`71f334935`), `4.7` (`5b4e0cb0f`). Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. Unit wrapper in the repo root; every other run in isolated copies synced from the repo (`p13proj44`, `p13proj46`, `p13proj47`), `--import` once per copy, `.recovery_mode_lock` removed, `gst_export_render` in the isolated user dir deleted before each engine's first harness run. Harness, render, motion and probe runs used the non-editor console binaries; editor smokes used `--editor --screen 0 --rendering-method gl_compatibility` after one `--editor --quit-after 120` warm-up launch per sync. `project.godot` unchanged (`config/features` reads `"4.4"`); no manifest churn.
+
+Deferred items:
+
+- `tests/gst_editor_apply_smoke.gd` exit `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` on `4.7`: the trigger is freeing a Sprite2D while it is still selected in the editor (the inspector and Sprite2D editor plugin still hold it). Teardown now calls `EditorInterface.get_selection().clear()` and waits `3` frames before `remove_child` and `free`. Red (HEAD smoke, `4.7`): `SMOKE SUMMARY pass=41 fail=0` followed by `ERROR: Nonexistent signal: '_editor_region_rect_enabled'.` in `2` of `2` runs. Green (fixed smoke, `4.7`): `SMOKE SUMMARY pass=41 fail=0`, `0` `ERROR:` lines in `3` of `3` runs, and in the matrix run below. `4.4`: `0` `ERROR:` lines.
+- `tests/run_export_render_checks.gd` case `editor_save:<recipe>` per shipped recipe (`14`): export, fill every null non-texture uniform of the saved material from `RenderingServer.shader_get_parameter_default`, `ResourceSaver.save`, re-export, require `0` non-texture `shader_parameter/` lines. Total cases `94` -> `108`. Red (`4.7` opengl3, `GSTExport.write` `old_defaults` assignment replaced with `pass` in a throwaway isolated copy): all `14` `editor_save` cases FAIL, e.g. `EXPORT_RENDER editor_save:recipes__clouds FAIL filled=50 saved_lines=50 remaining=50 [...]`, `run_export_render_checks: FAIL, 108 case(s)`, exit `1`. Green: `4.6.2` and `4.7` below. `4.4` fails (see Failures).
+
+Commands: unit `--headless --path . -s res://tests/run_codegen_tests.gd`; `--rendering-driver opengl3` (Compatibility), `--rendering-method mobile`, `--rendering-method forward_plus` with `-s res://tests/<runner>.gd`.
+
+| Engine | Unit | Export Compat | Export Mobile | Export Forward+ |
+|---|---|---|---|---|
+| `4.4` | `GST tests: 40 file(s), 501 test method(s), 0 failure(s)` | `run_export_render_checks: FAIL, 108 case(s)` exit `1` | same, exit `1` | same, exit `1` |
+| `4.6.2` | `GST tests: 40 file(s), 501 test method(s), 0 failure(s)` | `run_export_render_checks: PASS, 108 case(s)` | `PASS, 108 case(s)` | `PASS, 108 case(s)` |
+| `4.7` | `GST tests: 40 file(s), 501 test method(s), 0 failure(s)` | `PASS, 108 case(s)` | `PASS, 108 case(s)` | `PASS, 108 case(s)` |
+
+Unit lines also read `golden fixtures checked: 81` and `run_codegen_tests: PASS, child exit 0 and no error markers in output`, exit `0` on all three engines.
+
+| Engine | Render Compat / Mobile / Forward+ | Motion Compat / Mobile / Forward+ | Probe Compat / Forward+ |
+|---|---|---|---|
+| `4.4` | `run_render_checks: PASS, 86 stack(s) checked` x3 | `RECIPE_MOTION SUMMARY PASS` x3 | `run_tap_probe_render: PASS, child exit 0 and no error markers in output` x2 |
+| `4.6.2` | same x3 | same x3 | same x2 |
+| `4.7` | same x3 | same x3 | same x2 |
+
+All render, motion and probe runs exit `0`. No run prints `ERROR:`, `SCRIPT ERROR` or `Parse error`.
+
+Editor smokes (`--editor --screen 0`, one run each, first launch after warm-up):
+
+| Selector | `4.4` | `4.7` |
+|---|---|---|
+| `6` | `SMOKE SUMMARY pass=19 fail=0` | `SMOKE SUMMARY pass=19 fail=0` |
+| `8` | `SMOKE SUMMARY pass=16 fail=0` | `SMOKE SUMMARY pass=16 fail=0` |
+| `ui_source_coord` | `SMOKE SUMMARY pass=27 fail=0` | `SMOKE SUMMARY pass=27 fail=0` |
+| `ui_exposed_names` | `SMOKE SUMMARY pass=36 fail=0` | `SMOKE SUMMARY pass=36 fail=0` |
+| `ui_apply` | `SMOKE SUMMARY pass=41 fail=0` | `SMOKE SUMMARY pass=41 fail=0` |
+
+Exit `0`, `0` `ERROR:`, `SCRIPT ERROR` or `Parse error` lines each. Selector `6` check `4` (`preview_nonuniform`) passed on every counted run.
+
+Failures:
+
+- `4.4` `run_export_render_checks.gd`, all three renderers: `EXPORT_RENDER editor_save:recipes__fire FAIL filled=26 saved_lines=26 remaining=1` and `EXPORT_RENDER editor_save:recipes__hologram FAIL filled=6 saved_lines=6 remaining=1`. The remaining lines are `shader_parameter/l1_rotation = -1.5708` (fire) and `= 1.5708` (hologram). The shader text default is `-1.5707963`. `4.4` writes floats to `.tres` at 5 significant digits; the difference `3.7e-6` exceeds `GSTExportMaterial.FLOAT_TOLERANCE * maxf(1.0, absf(default))` (`1e-6 * 1.5707963`), so the value counts as user-set and stays pinned after an editor save on `4.4`. All other `12` recipes and every other case pass. Fix target: `addons/goshade_turbo/io/gst_export_material.gd` `_equals_default` (outside the phase 13 file list; open).
+
+Release checklist:
+
+| Checklist item | Covered by | Result |
+|---|---|---|
+| harness passes on three renderers | export harness x3 renderers | `4.6.2`, `4.7` pass; `4.4` fails `editor_save` (above) |
+| modulate `(1, 0, 0, 0.5)` tinted at half alpha | `fixed:modulate` | pass on all `9` runs |
+| `outline` 1 texel on 32x64 | `fixed:outline_texel_32x64` | pass on all `9` runs |
+| texel filter in a tap closure | `fixed:texel_in_tap` | pass on all `9` runs |
+| schema 3 uv-filter stack byte-identical | `fixed:schema3_uv_regression` | pass on all `9` runs |
+| `clouds` ramp with no manual assignment | `fixed:clouds_material` | pass on all `9` runs |
+| re-export keeps a user-set non-texture param | `tests/test_export_material.gd` | pass (unit x3) |
+| Apply on `Sprite2D`, `TextureRect`, `Label`; undo | `ui_apply` smoke | pass (`4.4`, `4.7`) |
+| Apply disabled with reason on `local` | `tests/test_apply_refusal.gd`, `ui_apply` | pass |
+| v0.2.2 export reports older, no hand-edit warning | `tests/test_overwrite_check.gd` | pass (unit x3) |
+| schema 1 to 3 headers and `.tres` reopen | `tests/test_schema_4.gd` | pass (unit x3) |
+| exposed name survives rename, reorder, save/reopen | `tests/test_exposed_names.gd` | pass (unit x3) |
+| exposed `l5`, `coord5`, `luma`, built-in refused | `tests/test_exposed_names.gd` | pass (unit x3) |
+| `test_document_fingerprint.gd` passes | unit wrapper | pass (unit x3) |
+| every recipe passes rendered and motion checks | render and motion runs | pass (`9` runs each) |
+| runs on `4.4`, `4.6`, `4.7` | this phase | `4.4` export harness fails |
+
+#### 4.4 tolerance fix (2026-12-18)
+
+- Cause: Godot `4.4` writes `.tres` floats at 6 significant digits (`-1.5707963` reads back `-1.5708`; the failure analysis above says 5, the correct count is 6). `GSTExportMaterial.FLOAT_TOLERANCE` `1e-6` did not cover that rounding.
+- Fix: `FLOAT_TOLERANCE` `1e-6` -> `1e-5` in `addons/goshade_turbo/io/gst_export_material.gd`, still relative (`absf(a - b) <= FLOAT_TOLERANCE * maxf(1.0, absf(default))`); the `##` comment cites float32 rounding and the `4.4` 6-significant-digit text. Limit (decision 41): a user value within `1e-5` relative of the old default is dropped on re-export.
+- Test `test_default_comparison_covers_six_significant_digit_text` (`tests/test_export_material.gd`): disk `-1.5708` against default `-1.5707963` is dropped, `-1.5700` is kept.
+- Red, `4.4` unit: `GST tests: 40 file(s), 502 test method(s), 1 failure(s)`, `assert_false failed: 4.4 six-digit -1.5708 equals the text default -1.5707963 and is dropped`.
+- Green unit, exit `0`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`: `4.4`, `4.6.2`, `4.7` each `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`.
+- `run_export_render_checks.gd` (`--screen 0`, fresh `gst_export_render`, isolated copies synced from the repo): `4.4` Compatibility, Mobile, Forward+ each `run_export_render_checks: PASS, 108 case(s)`, exit `0`; `4.7` Compatibility `run_export_render_checks: PASS, 108 case(s)`, exit `0`. `0` `ERROR:`, `SCRIPT ERROR`, `Parse error` or `FAIL` lines in all four.
+- Release checklist, appended result: "harness passes on three renderers" pass after the fix (`4.4`, `4.6.2`, `4.7`); "runs on `4.4`, `4.6`, `4.7`" pass after the fix. Render, motion, probe and editor smoke runs were not re-run (no code they exercise changed besides the tolerance).

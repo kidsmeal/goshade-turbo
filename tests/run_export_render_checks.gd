@@ -31,6 +31,10 @@ extends SceneTree
 ##                    unverified).
 ##   fixed:schema3_uv_regression   the pre-v0.3 clouds export and its v0.3
 ##                    re-export render byte-identical with white modulate.
+##   editor_save:<recipe>   per shipped recipe: export, fill every null
+##                    non-texture uniform on the saved material from
+##                    RenderingServer.shader_get_parameter_default, save it,
+##                    re-export; no non-texture shader_parameter/ line remains.
 ##   observe:colorrect_color, observe:pixel_size   printed, never fail the
 ##                    run (plan P15, C1 measurements).
 ## Output: one "EXPORT_RENDER <case> PASS|FAIL max_delta=<v> <reasons>" line
@@ -119,6 +123,10 @@ func _run() -> void:
 	case_count += 1
 	if not await _run_schema3_regression_case(library, preview_image):
 		all_passed = false
+	for path: String in _tres_paths_in(RECIPE_DIR):
+		case_count += 1
+		if not _run_editor_save_case(path, library):
+			all_passed = false
 	await _observe_colorrect_color(library)
 	await _observe_pixel_size()
 
@@ -188,6 +196,79 @@ func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprit
 
 	_print_case(case_name, reasons.is_empty(), float(comparison["max_delta"]), reasons)
 	return reasons.is_empty()
+
+
+## Simulates an editor save on a recipe's export (real input, plan phase 13):
+## export, fill every null non-texture uniform on the saved material with the
+## renderer's own default (`RenderingServer.shader_get_parameter_default`),
+## `ResourceSaver.save`, re-export, and require no non-texture
+## `shader_parameter/` line afterwards. The renderer default and the shader
+## text default must agree for GSTExportMaterial to drop the value. Needs a
+## renderer: the dummy driver returns null defaults.
+func _run_editor_save_case(stack_path: String, library: GSTLibrary) -> bool:
+	var case_name: String = "editor_save:%s" % _case_stem(stack_path)
+	var load_result: Dictionary = GSTStackIO.load(stack_path, library)
+	if not load_result["ok"]:
+		print("EXPORT_RENDER %s FAIL load: %s" % [case_name, load_result["reason"]])
+		return false
+	var stack: GSTStack = load_result["stack"]
+	var export_path: String = "%s/%s.gdshader" % [EXPORT_DIR, _case_stem(case_name)]
+	var material_path: String = GSTExportMaterial.material_path(export_path)
+	for stale: String in [export_path, material_path]:
+		if FileAccess.file_exists(stale):
+			DirAccess.remove_absolute(stale)
+	var first: Dictionary = GSTExport.write(stack, library, export_path, true)
+	if not first["ok"]:
+		print("EXPORT_RENDER %s FAIL export write: %s" % [case_name, first["reason"]])
+		return false
+	var material: ShaderMaterial = ResourceLoader.load(material_path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+	if material == null or material.shader == null:
+		print("EXPORT_RENDER %s FAIL material did not load" % case_name)
+		return false
+	var filled: int = 0
+	var unfillable: Array[String] = []
+	var texture_uniforms: Array[String] = []
+	for uniform: Dictionary in material.shader.get_shader_uniform_list():
+		var uniform_name: String = String(uniform["name"])
+		if int(uniform["type"]) == TYPE_OBJECT:
+			texture_uniforms.append(uniform_name)
+			continue
+		if material.get_shader_parameter(uniform_name) != null:
+			continue
+		var default: Variant = RenderingServer.shader_get_parameter_default(material.shader.get_rid(), uniform_name)
+		if default == null:
+			unfillable.append(uniform_name)
+			continue
+		material.set_shader_parameter(uniform_name, default)
+		filled += 1
+	var save_error: Error = ResourceSaver.save(material, material_path)
+	var saved_lines: int = _non_texture_param_lines(material_path, texture_uniforms)
+	var second: Dictionary = GSTExport.write(stack, library, export_path, true)
+	var remaining: int = _non_texture_param_lines(material_path, texture_uniforms)
+	var reasons: Array[String] = []
+	if save_error != OK:
+		reasons.append("editor-style save failed: %s" % error_string(save_error))
+	if not second["ok"]:
+		reasons.append("re-export: %s" % second["reason"])
+	if not unfillable.is_empty():
+		reasons.append("renderer returned no default for %s" % [unfillable])
+	if saved_lines < filled:
+		reasons.append("editor-style save wrote %d non-texture line(s) for %d filled uniform(s)" % [saved_lines, filled])
+	if remaining != 0:
+		reasons.append("%d non-texture shader_parameter/ line(s) remain after re-export" % remaining)
+	print("EXPORT_RENDER %s %s filled=%d saved_lines=%d remaining=%d %s" % [case_name, "PASS" if reasons.is_empty() else "FAIL", filled, saved_lines, remaining, reasons])
+	return reasons.is_empty()
+
+
+func _non_texture_param_lines(material_path: String, texture_uniforms: Array[String]) -> int:
+	var count: int = 0
+	for line: String in FileAccess.get_file_as_string(material_path).split("\n"):
+		if not line.begins_with(GSTExportMaterial.PARAM_PREFIX):
+			continue
+		var uniform_name: String = line.trim_prefix(GSTExportMaterial.PARAM_PREFIX).split(" = ")[0]
+		if not texture_uniforms.has(uniform_name):
+			count += 1
+	return count
 
 
 func _print_case(case_name: String, passed: bool, max_delta: float, reasons: Array[String]) -> void:
