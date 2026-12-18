@@ -188,13 +188,14 @@ func test_every_stored_param_stays_inside_its_manifest_range() -> void:
 				if param_type != "float" and param_type != "int":
 					continue
 				var value: Variant = layer.params[param_name]
-				var min_v: float = float(param["min"])
-				var max_v: float = float(param["max"])
+				var bounds: Dictionary = GSTManifestEntry.param_range(param, layer.unit)
+				var min_v: float = float(bounds["min"])
+				var max_v: float = float(bounds["max"])
 				var value_f: float = float(value)
 				if value_f < min_v or value_f > max_v:
-					violations.append("%s layer %s (%s) param '%s' = %s outside manifest [%s, %s]" % [path, String(layer.id), layer.entry, param_name, value, min_v, max_v])
+					violations.append("%s layer %s (%s) param '%s' = %s outside %s range [%s, %s]" % [path, String(layer.id), layer.entry, param_name, value, layer.unit, min_v, max_v])
 
-	assert_true(violations.is_empty(), "every stored param inside its manifest range and every param name known (%d violations): %s" % [violations.size(), violations])
+	assert_true(violations.is_empty(), "every stored param inside its range for the layer unit and every param name known (%d violations): %s" % [violations.size(), violations])
 
 
 func _read_text(path: String) -> String:

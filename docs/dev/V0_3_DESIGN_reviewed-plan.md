@@ -318,7 +318,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 7: Recipe re-tune to texel
 
-**Status:** pending
+**Status:** committed (2026-12-18) (owner visual approval pending)
 
 **Goal:** Re-tune the bundled recipes that use the five filters to `unit = texel` and set the final texel ranges.
 
@@ -326,6 +326,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/recipes/outline.tres`, `addons/goshade_turbo/recipes/clouds.tres` (filter layers to `unit = texel`, values tuned).
 - Five filter manifests (`texel_*` adjustments, owner).
 - `tests/fixtures/codegen_golden/recipes__outline.txt`, `recipes__clouds.txt` (re-captured, P8).
+- Added 2026-12-18 (after build, same rule as the phase 6 helper fix): `tests/test_randomize_range.gd`, `tests/test_recipe_roundtrip.gd` (range assertions read `GSTManifestEntry.param_range(param, layer.unit)`).
 
 **Implementation:**
 - Render both recipes with `run_render_checks.gd -- --write-screenshots`; the owner compares against the pre-tune screenshots and approves.

@@ -140,10 +140,11 @@ slots = {
 "source": &"20"
 }
 params = {
-"radius": 0.06,
+"radius": 15.36,
 "angle": -2.3,
 "strength": 0.03
 }
+unit = &"texel"
 label = "Shading: slope toward the sun"
 
 [sub_resource type="Resource" id="Resource_layer10"]

@@ -65,22 +65,24 @@ func test_every_recipe_randomize_stays_inside_manifest_range() -> void:
 						continue
 					assert_true(layer_changes.has(param_name), "%s layer %s param %s was randomized" % [path, String(layer.id), param_name])
 					checked_values += 1
-					_assert_in_range(path, layer.entry, param, layer_changes.get(param_name))
+					_assert_in_range(path, layer.entry, param, layer_changes.get(param_name), layer.unit)
 
 	assert_true(checked_values > 0, "at least one param value was checked across %d recipes x %d runs" % [recipe_paths.size(), RUNS_PER_RECIPE])
 
 
-func _assert_in_range(path: String, entry_id: String, param: Dictionary, value: Variant) -> void:
+func _assert_in_range(path: String, entry_id: String, param: Dictionary, value: Variant, unit: StringName) -> void:
 	var param_type: String = String(param["type"])
 	var param_name: String = String(param["name"])
 	var label: String = "%s %s.%s" % [path, entry_id, param_name]
 	match param_type:
 		"int":
+			var bounds: Dictionary = GSTManifestEntry.param_range(param, unit)
 			assert_true(typeof(value) == TYPE_INT, "%s value %s is int" % [label, value])
-			assert_true(int(value) >= int(param["min"]) and int(value) <= int(param["max"]), "%s value %s inside [%s, %s]" % [label, value, param["min"], param["max"]])
+			assert_true(int(value) >= int(bounds["min"]) and int(value) <= int(bounds["max"]), "%s value %s inside [%s, %s]" % [label, value, bounds["min"], bounds["max"]])
 		"float":
+			var bounds: Dictionary = GSTManifestEntry.param_range(param, unit)
 			assert_true(typeof(value) == TYPE_FLOAT, "%s value %s is float" % [label, value])
-			assert_true(float(value) >= float(param["min"]) and float(value) <= float(param["max"]), "%s value %s inside [%s, %s]" % [label, value, param["min"], param["max"]])
+			assert_true(float(value) >= float(bounds["min"]) and float(value) <= float(bounds["max"]), "%s value %s inside [%s, %s]" % [label, value, bounds["min"], bounds["max"]])
 		"color":
 			assert_true(typeof(value) == TYPE_COLOR, "%s value %s is Color" % [label, value])
 			var c: Color = value

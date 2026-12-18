@@ -17,6 +17,10 @@ kind_out = 1
 slots = {
 "source": &"0"
 }
+params = {
+"thickness": 0.77
+}
+unit = &"texel"
 
 [sub_resource type="Resource" id="Resource_6nhw4"]
 script = ExtResource("1_0vtru")

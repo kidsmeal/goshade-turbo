@@ -99,6 +99,8 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] docs/USAGE.md:19: generator-only Position and movement claim: added to phase 12 USAGE.md item (phase 6, v0.3)
 - [ ] addons/goshade_turbo/io/gst_export_material.gd:26,32: loads with `CACHE_MODE_IGNORE` and saves a fresh instance; an editor-cached material keeps old texture params after re-export, unverified: phase 11 Apply assigns the material, write through the cached instance or verify `update_file` reloads it (phase 10, v0.3)
 - [ ] README.md:35,79, docs/USAGE.md:119: export writes two files: phase 12 owns user docs (phase 10, v0.3)
+- [ ] docs/USAGE.md texel section: say bundled recipes are tuned on the `256 x 256` preview sprite (clouds `slope_light.radius` `15.36` texel = `0.06` UV only at 256 px): phase 12 owns user docs (phase 7, v0.3)
+- [ ] addons/goshade_turbo/io/gst_export_material.gd:30-41: harness `_material.tres` files hold non-texture `shader_parameter/` values (`l1_outline_thickness`), kept on re-export and overriding new shader defaults; writer only sets texture params, source of the values unverified: fix before phase 11, owner call on decision 41 keep-user-params rule (phase 7, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.
