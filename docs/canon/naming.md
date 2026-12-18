@@ -7,8 +7,9 @@
 
 ## Code
 - Script file `gst_<name>.gd`, class `GST<Name>`, e.g. `gst_stack_ops.gd` / `GSTStackOps`. (verified by glob of `addons/goshade_turbo/**/*.gd`)
-- Shader-side identifiers the plugin owns start with `gst_`: `gst_rect_size`, `gst_screen_texture`. (`gst_codegen.gd:60`, `:65`)
-- Filter template tokens start with `GST_`. (`PLAN.md B10`)
+- Shader-side identifiers the plugin owns start with `gst_`: `gst_rect_size`, `gst_screen_texture`, `gst_modulate`, `gst_texel`, `gst_transform`, `gst_tap_l<id>`. (`gst_codegen.gd`, `GSTUniformNames`)
+- Filter template tokens start with `GST_`: `GST_SAMPLE`, `GST_UV`, `GST_OUT`, `GST_PARAM`, `GST_TEXEL`. (`PLAN.md B10`, `V0_3 d38`)
+- An exposed uniform name is the user's own; it never starts with `gst_` or `l<digits>`. (`V0_3 d43`)
 - Uniform, local and group names: see `codegen.md`.
 
 ## Library
@@ -18,12 +19,16 @@
 - Blend modes: `blend_<mode>`. Shapes: `sdf_<shape>`. Sources: `gst_source_<name>`. (`docs/LIBRARY.md`)
 - Variants of one entry share its stem: `cell_borders`, `cell_borders_round`, `cell_borders_round_varied`, `cell_borders_edge_warp`. (`docs/LIBRARY.md`)
 
+## Export files
+- Shader: `<name>.gdshader`. Material beside it: `<name>_material.tres`. `<name>.tres` is not used because it would overwrite a stack saved under the same name. (`V0_3 d41`, `GSTExportMaterial.material_path`)
+
 ## Recipes
 - File stem is `snake_case`. Sprite finishes are `sprite_<finish>`. (verified by glob of `addons/goshade_turbo/recipes/`)
 
 ## UI terms (canonical spelling)
 - Panels: `Layers`, `Layer settings`, `Preview`, `Final output`. (`EDITOR_UI d15`)
-- Commands: `Add Layer`, `Create Empty Stack`, `Recipes`, `Randomize`, `Save`, `Export`, `File` menu with `New`, `Open`, `Save As`, `Reopen Shader`. (`EDITOR_UI d2`, `d27`)
+- Commands: `Add Layer`, `Create Empty Stack`, `Recipes`, `Randomize`, `Save`, `Export...`, `Apply`, `File` menu with `New`, `Open`, `Save As`, `Reopen Shader`. (`EDITOR_UI d2`, `d27`, `V0_3` plan B10)
+- Param row controls: `Link`, `Unlink`, `Expose`, and the `Name` field of an exposed param. (`V0_2 d29`, `V0_3` plan B6)
 - Picker tabs: `Existing layers`, `Add new`. (`EDITOR_UI d3`)
 - Layer menu item: `Preview this layer`; back control: `Return to finished effect`. (`EDITOR_UI d14`, `d26`)
 - States: `No effect yet`, `Showing last successful preview`. (`EDITOR_UI d6`, `d29`)

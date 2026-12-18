@@ -59,6 +59,25 @@ PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure:
 godot --path . --rendering-driver opengl3 -s res://tests/run_export_render_checks.gd
 ```
 
+Reserved-name probe. Compiles `uniform float <name>;` for every Godot name
+an exposed uniform may not take, on the running engine. It prints an engine
+`ERROR: Shader compilation failed.` line by design, so it runs apart from the
+unit wrapper:
+
+```bash
+godot --headless --path . -s res://tests/run_reserved_name_checks.gd
+```
+
+Editor smoke for the v0.3 panel controls. Each selector runs inside a real
+editor, prints `SMOKE <item> PASS|FAIL` lines and quits:
+`ui_source_coord` (Position and movement on `source/texture` and
+`source/screen`), `ui_exposed_names` (the Expose toggle and Name field) and
+`ui_apply` (the Apply button and its disabled reasons).
+
+```bash
+GST_EDITOR_SMOKE=ui_apply godot --editor --path .
+```
+
 `godot` is whatever resolves to a Godot 4.4+ binary on your system.
 
 Render and motion checks on the Mobile and Forward+ renderers (Vulkan):

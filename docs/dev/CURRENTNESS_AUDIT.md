@@ -52,16 +52,16 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/dev/SHADER_TABS_reviewed.md:25 (decision 10 rewritten 2026-09-15): decision 10 lists "dirty shader documents" and says shutdown cannot be vetoed; code lists `needs_shutdown_attention()` documents and the engine re-gates the quit (phase 7, Multiple shader tabs)
 - [x] docs/TESTING.md: does not list the GPU probe runner `tests/run_tap_probe_render.gd`; open whether a phase-1 probe runner belongs in user docs (phase 1, Field taps) Cleared by phase 12.
 - [x] docs/canon/testing.md: "Rendered checks" does not list `tests/run_tap_probe_render.gd`; same call as docs/TESTING.md (phase 1, Field taps) Cleared by phase 12.
-- [ ] docs/canon/testing.md:19-23: GPU runner list lacks `tests/run_export_render_checks.gd`; phase 12 line item covers it (phase 1, v0.3)
-- [ ] docs/canon/codegen.md:46, docs/canon/glossary.md:31: schema rule and `schema` entry omit schema `4`; phase 12 (phase 2, v0.3)
-- [ ] docs/canon/glossary.md:9,15, docs/canon/stack-model.md Layer roles: generator and coord block entries say only generators carry a coord block; sources do too (phase 6, v0.3)
-- [ ] docs/canon/codegen.md:32: says a source input reads raw `UV`/`SCREEN_UV`; block sources read `coord<src>` (phase 6, v0.3)
-- [ ] docs/USAGE.md:19: says only generators have Position and movement; sources do too (phase 6, v0.3)
-- [ ] README.md:10,35,79, docs/USAGE.md:119-128: say export writes one `.gdshader` assigned to a `ShaderMaterial` by hand; export also writes `<name>_material.tres` (phase 10, v0.3)
-- [ ] docs/canon/codegen.md:15,19: param uniform `l<id>_<function>_<param>` and "Uniform naming is frozen" stale; exposed params use the user name (phase 8, v0.3)
+- [x] docs/canon/testing.md:19-23: GPU runner list lacks `tests/run_export_render_checks.gd`; phase 12 line item covers it (phase 1, v0.3) -> fixed in phase 12
+- [x] docs/canon/codegen.md:46, docs/canon/glossary.md:31: schema rule and `schema` entry omit schema `4`; phase 12 (phase 2, v0.3) -> fixed in phase 12
+- [x] docs/canon/glossary.md:9,15, docs/canon/stack-model.md Layer roles: generator and coord block entries say only generators carry a coord block; sources do too (phase 6, v0.3) -> fixed in phase 12
+- [x] docs/canon/codegen.md:32: says a source input reads raw `UV`/`SCREEN_UV`; block sources read `coord<src>` (phase 6, v0.3) -> fixed in phase 12
+- [x] docs/USAGE.md:19: says only generators have Position and movement; sources do too (phase 6, v0.3) -> fixed in phase 12
+- [x] README.md:10,35,79, docs/USAGE.md:119-128: say export writes one `.gdshader` assigned to a `ShaderMaterial` by hand; export also writes `<name>_material.tres` (phase 10, v0.3) -> fixed in phase 12
+- [x] docs/canon/codegen.md:15,19: param uniform `l<id>_<function>_<param>` and "Uniform naming is frozen" stale; exposed params use the user name (phase 8, v0.3) -> fixed in phase 12
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 says "prefixed by any identifier codegen declares"; code refuses exact matches plus prefixes `l<digits>`, `coord<digits>`, `gst_`, `luma_`, and any trailing `_` (phase 8, v0.3)
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 validation omits library function parameter and local names (plan B6 amendment 2026-12-18) (phase 9, v0.3)
-- [ ] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3)
+- [x] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3) -> fixed in phase 12
 
 ## Deferred review notes
 
@@ -89,29 +89,29 @@ Format: `- [ ] <note, with file:line>: <why deferred> (phase N, <feature or plan
 - [x] addons/goshade_turbo/ui/gst_material_sync.gd:136-138: comment says a texture param carries no default key; `color/ramp_texture` has one. Behavior correct (early return before the default lookup). Edited together with the `docs/canon/library.md` texture `default` entry (phase 9, Field taps) Cleared by phase 12.
 - [x] docs/canon/conventions.md:14: addon layout list has no `ramps/` (phase 9, Field taps) Cleared by phase 12.
 - [x] tests/run_export_render_checks.gd:221-229: `_tinted` modulate expectation checked only against a render that ignores modulate; phase 4 exit `fixed:modulate` passes clears it; a `1/255`..`0.02` edge miss there points at `_tinted` first (phase 1, v0.3) -> cleared: phase 4 harness `fixed:modulate` PASS at `0.0078`
-- [ ] docs/canon/testing.md:19-23: new GPU runner missing from canon; phase 12 line item (phase 1, v0.3)
-- [ ] docs/canon/codegen.md:46: schema rule omits the schema `4` condition; waits for phase 12 (plan `:463`) (phase 2, v0.3)
+- [x] docs/canon/testing.md:19-23: new GPU runner missing from canon; phase 12 line item (phase 1, v0.3) -> fixed in phase 12
+- [x] docs/canon/codegen.md:46: schema rule omits the schema `4` condition; waits for phase 12 (plan `:463`) (phase 2, v0.3) -> fixed in phase 12
 - [ ] addons/goshade_turbo/ui/gst_main_panel.gd:1982-1985,2073-2074: no smoke item asserts the older-export overwrite prompt or reopen message; add a selector-6 item on a P5 fixture once `BODY_REVISION = 2` (phase 3, v0.3) -> phase 4
 - [ ] tests/test_overwrite_check.gd:528-529: fixture test branches on `GSTCodegen.BODY_REVISION`; replace with fixed `older = true` assertions when phase 4 sets it to `2` (phase 3, v0.3) -> phase 4
-- [ ] docs/canon/codegen.md:48, docs/canon/glossary.md:32, docs/canon/design-rules.md:23, docs/USAGE.md:128-131: lack `gen`, `BODY_REVISION`, `older` (phase 3, v0.3) -> phase 12
+- [x] docs/canon/codegen.md:48, docs/canon/glossary.md:32, docs/canon/design-rules.md:23, docs/USAGE.md:128-131: lack `gen`, `BODY_REVISION`, `older` (phase 3, v0.3) -> fixed in phase 12
 - [x] addons/goshade_turbo/ui/gst_material_sync.gd:153: unset param on a `texel` layer previews at the `uv` default; route through `GSTManifestEntry.param_range` (phase 4, v0.3) -> phase 5, added to its Files -> fixed in phase 5, reviewer verified
-- [ ] docs/canon/codegen.md:31-32: `GST_TEXEL` token and block-source `GST_UV` mapping (`coord<src>`) missing (phase 4, v0.3) -> phase 12
-- [ ] tests/run_export_render_checks.gd:121-122: `fixed:outline_texel_32x64` measures a 1.5-texel band (window `[2, 4]` px); cause unverified (linear filtering suspected); document in `docs/USAGE.md` (phase 12), re-tune in phase 7 (phase 4, v0.3)
+- [x] docs/canon/codegen.md:31-32: `GST_TEXEL` token and block-source `GST_UV` mapping (`coord<src>`) missing (phase 4, v0.3) -> fixed in phase 12
+- [x] tests/run_export_render_checks.gd:121-122: `fixed:outline_texel_32x64` measures a 1.5-texel band (window `[2, 4]` px); cause unverified (linear filtering suspected); document in `docs/USAGE.md` (phase 12), re-tune in phase 7 (phase 4, v0.3) -> documented in docs/USAGE.md Filter units (phase 12)
 
 Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequisite (v0.1 phase 8); cellular_edges description (v0.1 phase 2, then superseded by quick fix `6980a5a`, which dropped `width` and returns raw F2 - F1); 4.6.2 launcher exit codes (shader tabs phase 8); `hide_export_dialog` pending-export clear and closed-target Save As and Export feedback (shader tabs phase 6); both `tabs_recovery` stage exit codes (shader tabs phase 8); the two paragraph-length ledger lines, compacted above.
-- [ ] docs/canon/glossary.md:9,15, docs/canon/codegen.md:32, docs/canon/stack-model.md Layer roles: source coord blocks missing from canon: phase 12 owns canon (phase 6, v0.3)
-- [ ] docs/USAGE.md:19: generator-only Position and movement claim: added to phase 12 USAGE.md item (phase 6, v0.3)
+- [x] docs/canon/glossary.md:9,15, docs/canon/codegen.md:32, docs/canon/stack-model.md Layer roles: source coord blocks missing from canon: phase 12 owns canon (phase 6, v0.3) -> fixed in phase 12
+- [x] docs/USAGE.md:19: generator-only Position and movement claim: added to phase 12 USAGE.md item (phase 6, v0.3) -> fixed in phase 12
 - [x] addons/goshade_turbo/io/gst_export_material.gd:26,32: loads with `CACHE_MODE_IGNORE` and saves a fresh instance; an editor-cached material keeps old texture params after re-export, unverified: phase 11 Apply assigns the material, write through the cached instance or verify `update_file` reloads it (phase 10, v0.3) -> fixed in phase 10 fix pass: `CACHE_MODE_REPLACE` reload, test `test_re_export_updates_a_cached_material_instance`; editor-side check in phase 11 `ui_apply`
-- [ ] README.md:35,79, docs/USAGE.md:119: export writes two files: phase 12 owns user docs (phase 10, v0.3)
-- [ ] docs/USAGE.md texel section: say bundled recipes are tuned on the `256 x 256` preview sprite (clouds `slope_light.radius` `15.36` texel = `0.06` UV only at 256 px): phase 12 owns user docs (phase 7, v0.3)
+- [x] README.md:35,79, docs/USAGE.md:119: export writes two files: phase 12 owns user docs (phase 10, v0.3) -> fixed in phase 12
+- [x] docs/USAGE.md texel section: say bundled recipes are tuned on the `256 x 256` preview sprite (clouds `slope_light.radius` `15.36` texel = `0.06` UV only at 256 px): phase 12 owns user docs (phase 7, v0.3) -> fixed in phase 12
 - [x] addons/goshade_turbo/io/gst_export_material.gd:30-41: harness `_material.tres` files hold non-texture `shader_parameter/` values (`l1_outline_thickness`), kept on re-export and overriding new shader defaults; writer only sets texture params, source of the values unverified: fix before phase 11, owner call on decision 41 keep-user-params rule (phase 7, v0.3) -> source: `ResourceSaver` writes every uniform; fixed in phase 10 fix pass by filtering saved lines
-- [ ] docs/canon/codegen.md:15,19: stale uniform-naming canon: phase 12 rewrites it (phase 8, v0.3)
+- [x] docs/canon/codegen.md:15,19: stale uniform-naming canon: phase 12 rewrites it (phase 8, v0.3) -> fixed in phase 12
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 prefix wording vs exact-match rule, and the trailing `_` rule (`gst_stack_ops.gd:930-931`): owner amends the design text before phase 12 (phase 8, v0.3)
 - [ ] addons/goshade_turbo/codegen/gst_reserved_names.gd:92: `_LOCAL_DECLARATION_PATTERN` misses a second declarator (`float a, b;`) and array locals (`vec2 o[4];`); none in the shipped library: extend the pattern when the first entry uses either (phase 9, v0.3)
-- [ ] addons/goshade_turbo/io/gst_export_material.gd:82: an editor-saved material lists every uniform, so after one inspector edit every slider default counts as user-set and later stack changes stop reaching it: owner call before phase 11 (record the limit, or keep only values differing from the previous shader default) (phase 10 fix pass, v0.3) -> owner 2026-12-18: option 2, keep only values differing from the previous shader default; decision 41 amended
+- [x] addons/goshade_turbo/io/gst_export_material.gd:82: an editor-saved material lists every uniform, so after one inspector edit every slider default counts as user-set and later stack changes stop reaching it: owner call before phase 11 (record the limit, or keep only values differing from the previous shader default) (phase 10 fix pass, v0.3) -> owner 2026-12-18: option 2, keep only values differing from the previous shader default; decision 41 amended
 - [ ] tests/gst_editor_smoke.gd SMOKE 4: `preview_nonuniform=false` failed once on the first 4.4 editor launch after syncing an isolated copy, passed on the next 2 runs; cause unverified, suspected first-launch import timing (phase 10 fix pass, v0.3)
 - [ ] tests/test_export_material.gd:328: `_save_editor_material` fills editor values from `shader_defaults()` itself, so unit tests cannot catch a renderer-vs-text default mismatch; reviewer's real-input run (14 recipes, 4.7 opengl3) was clean: port it into `tests/run_export_render_checks.gd` in phase 13 (phase 10 fix pass 2, v0.3)
-- [ ] addons/goshade_turbo/ui/gst_main_panel.tscn:75-82: `%ApplyStatus` uses `clip_text` with ellipsis; below about `600px` panel width the `local` reason truncates and only the tooltip carries it: record in `docs/canon/editor-ui.md` Apply entry, or revisit wrapping once the selector 6 check 4 flake is isolated (phase 11, v0.3)
+- [x] addons/goshade_turbo/ui/gst_main_panel.tscn:75-82: `%ApplyStatus` uses `clip_text` with ellipsis; below about `600px` panel width the `local` reason truncates and only the tooltip carries it: record in `docs/canon/editor-ui.md` Apply entry, or revisit wrapping once the selector 6 check 4 flake is isolated (phase 11, v0.3) -> fixed in phase 12
 - [ ] tests/gst_editor_apply_smoke.gd:70-73: 4.7 prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` at exit after teardown frees a selected Sprite2D; isolate in phase 13, whose exit criterion bans `ERROR:` lines (phase 11, v0.3)
 
 ## Rule of thumb

@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License MIT">
 </p>
 
-Godot editor plugin for 2D shaders on sprites, UI and any other `CanvasItem`, built without a node graph or shader code. Stack layers in a list, tune sliders against a live preview, export a plain `.gdshader`.
+Godot editor plugin for 2D shaders on sprites, UI and any other `CanvasItem`, built without a node graph or shader code. Stack layers in a list, tune sliders against a live preview, export a plain `.gdshader` with a material, or apply it to a node.
 
 <table>
 <tr>
@@ -32,7 +32,9 @@ Some of the 14 bundled recipes, rendered by the plugin on its default preview sp
 - Connects layers through dropdowns. An input lists the layers below it; field and color mismatches convert automatically.
 - Updates a live preview on a sprite, a text label or a full rect while you drag sliders.
 - Randomize rerolls every layer's sliders within their ranges, for exploring variations of a recipe.
-- Exports one `.gdshader`. A one-line header comment carries the whole stack, so opening the file restores the layers.
+- Exports a `.gdshader` and a `<name>_material.tres`. A one-line header comment carries the whole stack, so opening the file restores the layers.
+- Applies the exported material to the selected nodes with Apply, as one scene undo action.
+- Gives a param a name game code can read with Expose, in place of `l<id>_<function>_<param>`.
 - Routes every edit through the editor's undo history.
 - Duplicates, renames or bypasses any layer from the Layer menu beside Layer settings, or from a right-click on the layer's row.
 - Takes a texture param on an entry like `source/image`, assigned through the native `Texture2D` field.
@@ -47,7 +49,7 @@ Some of the 14 bundled recipes, rendered by the plugin on its default preview sp
 | Connecting | drag wires between ports | pick an input from a dropdown |
 | Starting point | empty graph | 14 recipes |
 | Building blocks | engine nodes | 65 functions, one slider per parameter |
-| Output | `VisualShader` resource | plain `.gdshader` text file |
+| Output | `VisualShader` resource | plain `.gdshader` text file and a material |
 | Shader types | `canvas_item`, `spatial`, `particles`, `sky`, `fog` | `canvas_item` only |
 
 ## Requirements
@@ -70,13 +72,13 @@ Every layer outputs one of two types:
 - `field`: one number per pixel, usually `0` to `1`. Noise, gradients and shapes are fields. Fields drive masks, blends and transparency.
 - `color`: an RGBA color per pixel. Fills, color ramps, blends and the sprite's own texture are colors.
 
-Layers that draw a pattern (noise, gradients, shapes) have a Position and movement group: scale, position, rotation, movement speed, and two distortion inputs that take another field.
+Layers that draw a pattern (noise, gradients, shapes) and the source layers have a Position and movement group: scale, position, rotation, movement speed, and two distortion inputs that take another field.
 
 Start from a recipe:
 1. Open the GoShade Turbo tab next to 2D, 3D and Script.
 2. Recipes > pick one, e.g. `sprite_holographic`.
 3. Select a layer in Layers and drag its sliders in Layer settings. Press Randomize to reroll every slider.
-4. Export. Assign the `.gdshader` to a `ShaderMaterial` on any `CanvasItem`.
+4. Export, then assign `<name>_material.tres` to the node's Material. Or save the stack, select nodes in the scene and click Apply to write the material beside the shader and assign it.
 
 Build from empty:
 1. Pick Create Empty Stack.
@@ -89,7 +91,7 @@ An exported shader works on any `CanvasItem`, including a `Sprite2D` that displa
 
 ![Left: soft white GPUParticles2D blobs orbiting. Right: the same particles through the portal shader, merged into a black shape with a red and blue rim and white specks](docs/media/vortex_portal.gif)
 
-Panel, picker, coordinate spaces, export header: `docs/USAGE.md`. Writing a new library entry, step by step: `docs/TUTORIAL_CELL_BORDERS.md`.
+Panel, picker, coordinate spaces, export, Apply, exposed names: `docs/USAGE.md`. Writing a new library entry, step by step: `docs/TUTORIAL_CELL_BORDERS.md`.
 
 ## Configuration
 | Key | Type | Default | Effect |

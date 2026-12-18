@@ -14,12 +14,16 @@ Commands: `docs/TESTING.md`.
 - Every generated shader in a test is compiled, not only text-compared. (`PLAN.md` phase 2 verification)
 - The headless dummy driver compiles shaders: `Shader.get_shader_uniform_list().size()` is `0` on a failed compile. (`PLAN.md` verified engine facts)
 - Golden-text assertions depend on `GSTUniformNames`; a naming change breaks them. (`PLAN.md cross-cutting`)
+- Golden scope: every stack under `addons/goshade_turbo/recipes/` and `sandbox/stacks/`, tapped stacks included (`recipes__clouds.txt`, `stacks__ref_filter_slope_light.txt`). Fixtures hold the full codegen text, header line included, so a `GSTCodegen.BODY_REVISION` change re-freezes every one. Capture with `tests/capture_codegen_golden.gd`. (`V0_3` plan P7, P8, `tests/test_untapped_codegen_golden.gd`)
+- Reserved-name probe: `tests/run_reserved_name_checks.gd` compiles `uniform float <name>;` for each `GSTReservedNames` Godot name on the running engine. It runs apart from the unit wrapper because a failing compile prints an engine `ERROR:` line; `tests/test_exposed_names.gd` runs it as a child process. (`tests/run_reserved_name_checks.gd`)
+- Pre-v0.3 exports in `tests/fixtures/pre_v0_3_exports/*.txt` are the real input for the older-export and schema `3` byte-identical checks. (plan P5)
 
 ## Rendered checks
 - Runner: `tests/run_render_checks.gd`, needs a GPU and display session. `--headless` cannot read back pixels. (`docs/TESTING.md`, `PLAN.md` verified engine facts)
 - Pass criteria per stack: no NaN or inf pixel, alpha within `[0, 1]`, output not uniformly one value. (`DESIGN.md` release checklist, `tests/gst_render_assert.gd`)
 - Covers every reference stack and every recipe. (`DESIGN.md` release checklist)
 - `-- --write-screenshots` writes `sandbox/screenshots/<stack>.png`, gitignored. (`docs/TESTING.md`)
+- Export render harness: `tests/run_export_render_checks.gd`, GPU session, prints one `EXPORT_RENDER <case> PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure. It exports every `.tres` under `addons/goshade_turbo/recipes/` and `sandbox/stacks/` through `GSTExport.write`, loads the `_material.tres` on a plain `Sprite2D` with no `GSTPreview`, and compares it to the `GSTPreview` render within `EXPORT_RENDER_TOLERANCE` (`0.02` per channel). Fixed cases: `fixed:modulate`, `fixed:non_square`, `fixed:atlas`, `fixed:schema3_uv_regression`, `fixed:outline_texel_32x64`, `fixed:texel_colorrect`, `fixed:texel_in_tap`, `fixed:clouds_material`. `observe:*` lines print without a verdict. (`docs/TESTING.md`, `V0_3 d40`, plan P1, P2)
 - GPU probe runner: `tests/run_tap_probe_render.gd`, renders the tap probe shaders and checks ramp edge texels. Needs a GPU and display session. (`docs/TESTING.md`, `FIELD_TAPS s10`)
 - Recipe motion checks run at `1`, `30` and `120` seconds: `tests/run_recipe_motion_checks.gd`. (`docs/TESTING.md`)
 

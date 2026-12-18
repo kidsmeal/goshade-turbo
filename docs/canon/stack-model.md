@@ -12,6 +12,7 @@
 
 ## Layer roles
 - Generator: has a coord block, no input slots. (`DESIGN.md d4`, `d14`)
+- A source carries a coord block when its entry declares `coord = true`: `source/image`, `source/texture` and `source/screen`. A layer of `source/texture` or `source/screen` created in v0.3 or later starts with an identity block; a layer loaded with `coord == null` keeps its plain sampling line and gains no uniforms. The inspector shows identity values for a null block and stores a block at the first edit. (`V0_3 d44`, `GSTUndo._write_coord_default`)
 - Operator: typed input slots plus sliders, no coord block. (`DESIGN.md d4`, `d14`)
 - Source: `source/texture` reads `TEXTURE`; `source/screen` reads the screen texture; `source/image` reads a chosen image. Kind `color`. (`DESIGN.md d10`, `V0_2 d28`, `GSTStackOps.SOURCE_ENTRIES`)
 - Filter (`samples_source: true`): samples its input at neighbor offsets. (`DESIGN.md d21`, `FIELD_TAPS s1`)
@@ -19,11 +20,15 @@
 - Filter-of-filter is allowed. The product of `taps` along any nested path stays at or below `GSTStackOps.TAP_PRODUCT_CAP` (`16`). (`FIELD_TAPS s5`)
 - `taps` is a manifest integer, default `1`: the samples a filter takes per pixel. `fragment_only: true` bars a filter from any tap closure. (`FIELD_TAPS s5`)
 - A filter's output kind is its manifest `kind_out`. (`FIELD_TAPS s4`)
+- `unit`: `GSTLayer.unit`, `uv` or `texel`, default `uv`, omitted at default. It applies to a filter whose template contains `GST_TEXEL`: `box_blur`, `chromatic_split`, `outline`, `pixelate`, `slope_light`. A new layer of those filters is `texel`; a loaded or duplicated layer keeps its own unit. The editor has no control for it. In `texel` the offset param range is `texel_min`, `texel_max`, `texel_default`, read through `GSTManifestEntry.param_range`; Randomize reads the same range. (`V0_3 d38`, plan P10, P11, `GSTUndo._write_unit_default`)
+- `exposed`: `GSTLayer.exposed`, param name to uniform name, default empty, omitted at default. See `codegen.md` Exposed names. (`V0_3 d43`)
 - A refused tap edit names the tapping filter and the offending layer as `<function> (l<id>)`. (`FIELD_TAPS s6`)
 - A filter input left unwired produces a codegen error naming the filter layer. (`PLAN.md cross-cutting`, unwired filter rule)
 
 ## Coord block
 - Fields: `scale`, `offset`, `rotation`, `scroll`, `warp_x`, `warp_y`, `warp_strength`. (`DESIGN.md d4`, Data model)
+- Layers with a coord block: generators and the three sources. `gst_transform` scales and rotates around `(0, 0)` of its input coordinate. (`V0_3 d44`, `GSTCodegen._gst_transform_function`)
+- Output alpha `texture` keeps reading `texture(TEXTURE, UV).a`, so a transformed source keeps the sprite's silhouette. (`V0_3 d44`)
 - `warp_x` and `warp_y` are optional field inputs applied after the transform, with one strength. (`DESIGN.md d4`)
 - `TIME` enters a shader only through scroll. (`DESIGN.md d4`)
 
@@ -48,6 +53,7 @@
 - Stack-level `coord_space`: `uv` (default), `screen_uv`, `local`. (`DESIGN.md d11`)
 - `local` is `VERTEX / gst_rect_size`, computed in `vertex()` and passed through a varying, because `VERTEX` in `fragment()` is screen space. (`DESIGN.md d11`, `PLAN.md B5`)
 - `gst_rect_size` defaults to `vec2(1.0)` in an export; the user sets it to the node's rect size. (`PLAN.md B5`, `docs/USAGE.md` `local` section)
+- A shared material cannot hold a per-node `gst_rect_size`, so Apply is refused in `local` space. A script-free `local` definition is out of v0.3. (`V0_3 d42`)
 
 ## Persistence
 - A stack `.tres` is the source of truth. (`DESIGN.md d8`)

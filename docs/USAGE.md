@@ -1,6 +1,6 @@
 # Usage
 
-Panel, recipes, export, and coordinate spaces. Short form in `README.md`.
+Panel, recipes, export, Apply, and coordinate spaces. Short form in `README.md`.
 
 ## Panel
 
@@ -16,9 +16,10 @@ slot it was opened from.
 Stack rules:
 
 - A slot picks any layer below it. No forward references.
-- A generator layer (noise, gradient, shape) has a Position and movement
-  group: Scale, Position, Rotation, Movement speed, Distortion strength, and
-  two optional distortion inputs, Horizontal and Vertical.
+- A generator layer (noise, gradient, shape), `source/image`, `source/texture`
+  and `source/screen` have a Position and movement group: Scale, Position,
+  Rotation, Movement speed, Distortion strength, and two optional distortion
+  inputs, Horizontal and Vertical. See Source coordinates below.
 - Final output picks the Output color layer and the Transparency: a field
   layer's grayscale value, Texture transparency, Output layer transparency,
   Opaque, or Automatic (Texture transparency when the stack reads the
@@ -61,6 +62,43 @@ Taps per filter: `box_blur` 9, `outline` 5, `chromatic_split` 4,
 `slope_light` 4, `pixelate` 1, `dither` 1.
 Nested filters multiply their taps. A product above 16 is refused.
 
+### Filter units
+
+Five filters have an offset param: `box_blur` `radius`, `chromatic_split`
+`offset`, `outline` `thickness`, `pixelate` `cell_size` and `slope_light`
+`radius`. Each layer of these filters has a unit, `uv` or `texel`. There is
+no control for it.
+
+- A layer added in v0.3 uses `texel`. The slider range is in texels:
+
+  | Param | Min | Max | Default |
+  |---|---|---|---|
+  | `box_blur` `radius` | `0` | `8` | `1` |
+  | `chromatic_split` `offset` | `0` | `8` | `1` |
+  | `outline` `thickness` | `0.5` | `8` | `1` |
+  | `pixelate` `cell_size` | `1` | `64` | `4` |
+  | `slope_light` `radius` | `0.5` | `16` | `2` |
+
+- A layer from a stack, recipe or exported shader saved before v0.3 keeps `uv`
+  and renders as before. The slider keeps its old range, in UV units.
+- Duplicate copies the unit. Randomize draws inside the range of the layer's
+  unit.
+- One texel is one pixel of what the filter reads:
+  - `source/texture`: one pixel of the node's texture.
+  - `source/screen`: one screen pixel.
+  - `source/image`: one pixel of that image.
+  - A generated layer, in `uv` or `screen_uv` space: one pixel of the node
+    texture or the screen. In `local` space: one pixel of `gst_rect_size`.
+- A node with no texture, such as a `ColorRect`, gets one screen pixel in UV
+  units. A texture 1 px wide takes the same path. On a scaled or zoomed
+  textureless node the texel follows screen pixels.
+- Bundled recipes are tuned on the `256 x 256` preview sprite. On a larger
+  sprite a `texel` offset covers a smaller share of the image: `clouds`
+  `slope_light` `radius` is `15.36` texels, `0.06` of the width at `256 px`.
+- Measured on a 32x64 texture at 2 px per texel with linear texture
+  filtering: `outline` `thickness` `1` draws a 3 px band, 2 px with nearest
+  filtering. The shader offset is exactly one texel.
+
 ## Param links
 
 A link button sits beside every `float` or `int` param's slider in Layer
@@ -75,6 +113,58 @@ settings. `color`, `vec3` and `texture` params do not link.
    to `1`, default `1.0`.
 4. Click Unlink to remove the target line; the base slider keeps its
    value.
+
+## Exposed names
+
+An exported shader names each slider uniform `l<id>_<function>_<param>`, for
+example `l5_gst_smoothstep_edge0`. Expose gives a param a name game code can
+read instead.
+
+A `float`, `int`, `color` or `vec3` param has an Expose button on its slider
+line, after Link. `texture` params cannot be exposed.
+
+1. Select the layer and click Expose beside the param's slider.
+2. A Name line opens under the slider, prefilled with `<function>_<param>` in
+   snake case, for example `fbm_gain`. A `gst_` prefix on the function is
+   dropped. When that name is refused, the prefill takes `_2`, `_3` and so
+   on.
+3. Edit the name and press Enter or click elsewhere to commit. Escape puts
+   the stored name back.
+4. A refused name stays in the field with the reason under it. The stored
+   name and the undo history do not change.
+5. Click Expose again to remove the name. The param returns to
+   `l<id>_<function>_<param>`.
+
+Each of these is one undo action. The button tooltip shows the current
+uniform name.
+
+- The name stays through a layer rename, a reorder and save and reopen. It is
+  stored in the stack and in the exported header.
+- A linked exposed param names its amount uniform `<name>_amount`. The amount
+  slider tooltip shows it.
+- Duplicate drops the copy's exposed names. Params that are not exposed keep
+  their id-based names.
+- Opening a `.tres` or an exported shader whose exposed name breaks a rule
+  below is refused, with a reason naming the layer, the param and the rule.
+
+A name is refused when it:
+
+- is not letters, digits and `_`, or starts with a digit;
+- contains `__` or ends with `_`;
+- starts with `gst_`;
+- equals a Godot shader keyword, type, hint, built-in variable or built-in
+  function, for example `TIME`, `UV`, `mix`;
+- starts with `l` and a digit (`l5`, `l5_x`) or with `coord` and a digit;
+- equals `space_coord` or `local_pos`;
+- equals a library function name, or is `luma` or starts with `luma_`;
+- equals a parameter or local declared in a library function, for example
+  `gain` in `fbm`;
+- equals a local of a filter template, for example `center_a` in `outline`;
+- is already exposed in the stack, equals another exposed name plus
+  `_amount`, or, for a `float` or `int` param, plus `_amount` equals another
+  exposed name.
+
+Matches are case-sensitive.
 
 ## `source/image`
 
@@ -94,6 +184,25 @@ settings. `color`, `vec3` and `texture` params do not link.
 1. Select the layer and open its `Ramp` field.
 2. Choose Save As on the texture and write a copy under your project.
 3. Edit the copy.
+
+## Source coordinates
+
+`source/texture` and `source/screen` have the same Position and movement
+group as `source/image`. The group moves, scales and rotates what the layer
+samples, so a filter over the layer reads the moved image.
+
+- `source/texture` transforms the stack's coord space. `source/screen`
+  transforms the screen coordinate.
+- A new layer starts with identity values. A layer from a stack saved before
+  v0.3 has no block, shows identity values, samples as before, and stores a
+  block at the first edit.
+- A layer with no block adds no uniforms to the export.
+- Transparency set to Texture transparency keeps reading the sprite's own
+  alpha at its original position, so a moved texture keeps the sprite's
+  silhouette.
+- Scale and rotation pivot on `(0, 0)` of the input coordinate: the top-left
+  corner of the sprite for `source/texture` in `uv` space, the top-left corner
+  of the screen for `source/screen`.
 
 ## Recipes
 
@@ -118,17 +227,109 @@ Save a recipe:
 
 ## Export
 
-Export writes a self-contained `.gdshader`: a `// Generated by GoShade
-Turbo.` line, a copyright line for each included function ported from a
-third-party source (with the MIT permission notice once), one
-`// stack: <json>` line carrying the whole stack, then the shader body.
-The export claims no license for your stack. Opening that file in the
-panel rebuilds the stack from the header. No `.tres` needed.
+Export writes two files beside each other: `<name>.gdshader` and
+`<name>_material.tres`.
+
+The shader is self-contained: a `// Generated by GoShade Turbo.` line, a
+copyright line for each included function ported from a third-party source
+(with the MIT permission notice once), one `// stack: <json>` line carrying
+the whole stack, then the shader body. The export claims no license for your
+stack. Opening that file in the panel rebuilds the stack from the header. No
+`.tres` needed.
+
+The material is a `ShaderMaterial` on that shader. Assign it to a node's
+Material, or use Apply below.
+
+- The material holds the stack's texture params, for example the ramp of
+  `color/ramp_texture` and the image of `source/image`, so `clouds` renders
+  its ramp with no manual assignment. A stack with no texture param still
+  gets the material.
+- Slider values stay shader defaults. A re-export changes every node that
+  uses the shader.
+- A re-export loads the existing material, rewrites its texture params and
+  keeps a non-texture value you set on it only when that value differs from
+  the replaced shader's default for that uniform. A value equal to the old
+  default is dropped, including one you set on purpose.
+- A re-export drops material params whose uniform no longer exists, for
+  example after an exposed name changes.
+- When the material cannot be written, the shader is still written and the
+  message reads `Wrote <name>.gdshader. Material not written: <reason>`.
+- Deleting the material and exporting again writes a new file at the same
+  path.
 
 Export compares an existing file's body against a fresh codegen of its own
 header and asks before overwriting a hand-edited body. Opening a file with
-no `// stack:` header, an unparsable header, or an unknown schema version is
-refused with the reason.
+no `// stack:` header, an unparsable header, an unknown schema version, or an
+exposed name that breaks a rule is refused with the reason.
+
+A successful Export also sets the path that Apply re-exports to.
+
+### Modulate
+
+An exported shader multiplies its output by the node's `modulate`. Every
+export has a `vertex()` function that copies `COLOR` into a varying, and the
+last line of `fragment()` multiplies the output by it. A node with `modulate`
+`(1, 0, 0, 0.5)` renders tinted at half alpha.
+
+A `ColorRect` also multiplies by its `color`. Verified on `4.7`: a `ColorRect`
+with `color` `(0, 1, 0, 1)` running an export renders a mean of
+`(0, 0.117, 0, 1)` where a white one renders `(0.117, 0.117, 0.117, 1)`. A white
+`color` leaves the effect unchanged.
+
+Re-exporting a shader written before v0.3 starts tinting nodes that have
+`modulate` set.
+
+### Exports from an older version
+
+A shader exported by an earlier release differs from the current codegen
+body. The panel reports it as exported by an older version instead of
+hand-edited.
+
+- Reopen Shader opens it with the message `<path> was exported by an older
+  version of GoShade Turbo. Export to update it.`
+- Export over it asks before overwriting: `<path> was exported by an older
+  version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?`
+- A hand edit made to an older export is lost on re-export and is not
+  detected.
+- An older export hand-edited is reported as older.
+
+## Apply
+
+`Apply` sits after `Export...` in the toolbar. It exports when needed and
+sets the material on every selected node, as one undo action on the scene's
+undo history. The stack's own undo history is not touched.
+
+1. Save the stack to a `.tres` (File > Save).
+2. Select one or more nodes in the scene tree.
+3. Click Apply. The first Apply, with no export path set, opens the Export
+   dialog. Pick the `.gdshader` path; the material is written beside it and
+   assigned.
+4. Later Applys on the same open document assign the material at once. They
+   re-export first when the shader file differs from a fresh codegen of the
+   stack, when the material file is missing, or when a texture param holds a
+   texture with no file of its own.
+5. The line under the toolbar reads `Applied <material file> to <n> nodes.`
+
+Details:
+
+- The export path belongs to the open document and is kept for the session
+  only. A new session asks once per document. Any successful Export sets it too.
+- Only `CanvasItem` nodes get the material. Other selected nodes, such as a
+  `Node3D`, are skipped.
+- Unsaved edits do not disable Apply; it exports the stack as shown.
+- A re-export in Apply asks before overwriting a body that differs from its
+  own header, as Export does.
+- The line under the toolbar is clipped to the panel width with an ellipsis.
+  Below about `600 px` of panel width the `local` reason is cut off; hover it
+  for the full text.
+
+Apply is disabled, with its reason in the toolbar line and the button
+tooltip, in this order:
+
+1. `Apply: select a Sprite2D, Control or other CanvasItem in the scene.`
+2. `Apply: save the stack first.`
+3. `Apply: local coord space needs a per-node rect size, which a shared material cannot hold.`
+4. `Apply: close the picker first.`
 
 ## `local` coordinate space
 
@@ -140,6 +341,10 @@ The plugin and the preview set the `gst_rect_size` uniform from the node's
 rect size. An exported shader defaults it to `vec2(1.0)`. Set
 `gst_rect_size` to the node's rect size on any node that gets a `local`
 space shader, or it renders as if the node were 1x1.
+
+Apply is disabled while the coord space is `local`: one shared material
+cannot hold a per-node `gst_rect_size`. Export the shader and set
+`gst_rect_size` from a script on each node.
 
 ## Android editor
 

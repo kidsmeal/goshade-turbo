@@ -23,6 +23,8 @@ Stable rules a worker reads before a ticket. Rules and references only. Status, 
 - `SHADER_TABS d<n>`: decision `n` in `docs/dev/SHADER_TABS_reviewed.md`.
 - `V0_2 d<n>`: decision `n` in `docs/dev/V0_2_DESIGN_reviewed.md`.
 - `FIELD_TAPS s<n>`: section `n` in `docs/dev/FIELD_TAPS_reviewed.md`.
+- `V0_3 d<n>`: decision `n` in `docs/dev/V0_3_DESIGN_reviewed.md`.
+- `V0_3 plan B<n>`, `V0_3 plan P<n>`: blocker resolution or planner decision in `docs/dev/V0_3_DESIGN_reviewed-plan.md`.
 - `PLAN.md B<n>`: blocker resolution `B<n>` in `docs/dev/PLAN.md`.
 - `PLAN.md cross-cutting`: the Cross-cutting concerns section of `docs/dev/PLAN.md`.
 - A 7-char hex value is a commit hash.
@@ -32,4 +34,5 @@ Stable rules a worker reads before a ticket. Rules and references only. Status, 
 - `DESIGN.md d20` (revised 2026-09-09) supersedes the shared-manager undo, embedded inspector routing and replacement undo in `EDITOR_UI d7` and `d30`. (`docs/dev/SHADER_TABS_reviewed.md:43`)
 - `SHADER_TABS d8` supersedes the file-operation message lifetime in `EDITOR_UI d6`. (`docs/dev/EDITOR_UI_DESIGN_reviewed.md:35`)
 - `FIELD_TAPS` supersedes the source-only filter input and the filter-of-filter refusal in `DESIGN.md d21`, and the "source-only restrictions" in `EDITOR_UI d24`, for non-source inputs. (`docs/dev/FIELD_TAPS_reviewed.md` Contracts touched, `docs/dev/EDITOR_UI_DESIGN_reviewed.md:75`)
+- `V0_3 d43` supersedes the id-based uniform name rule of `V0_2 d25` and `docs/canon/codegen.md` "Uniform naming is frozen": an exposed param takes the user's name; unexposed names are unchanged. (`docs/dev/V0_3_DESIGN_reviewed.md` decision 43, plan Cross-cutting concerns)
 - A `*_reviewed.md` design supersedes its draft. (`docs/dev/CURRENTNESS_AUDIT.md` Likely Shipped)

@@ -8,6 +8,17 @@ texture, or a chosen image (`source/image`). `(filter)` entries read a
 source layer or, through a tap, a generated layer, and sample it at
 neighbor offsets.
 
+Filter offsets are in texels for layers added in v0.3: `box_blur` `radius`
+(`0` to `8`), `chromatic_split` `offset` (`0` to `8`), `outline` `thickness`
+(`0.5` to `8`), `pixelate` `cell_size` (`1` to `64`) and `slope_light`
+`radius` (`0.5` to `16`). Layers saved before v0.3 keep UV units and their
+old ranges. `dither` has no offset. Details: `docs/USAGE.md` Filter units.
+
+`source/texture` and `source/screen` carry a coord block, like `source/image`:
+Scale, Position, Rotation, Movement speed and Distortion. A filter over one
+samples at the moved coordinate. Details: `docs/USAGE.md` Source
+coordinates.
+
 Regenerate this table after a library change and paste the output over it:
 
 ```bash

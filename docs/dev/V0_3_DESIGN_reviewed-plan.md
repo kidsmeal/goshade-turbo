@@ -504,7 +504,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 12: User docs and canon
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Record the v0.3 contracts in user docs, canon and the release-note draft.
 
@@ -516,6 +516,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `docs/canon/stack-model.md` (`unit`, source coord blocks), `docs/canon/editor-ui.md` (Apply, exposed row), `docs/canon/testing.md` (export render harness, tapped stacks in golden scope), `docs/canon/naming.md` (`gst_modulate`, `<name>_material.tres`), `docs/canon/glossary.md` (`texel`, `exposed`, `gen`), `docs/canon/INDEX.md` (source ref `V0_3 d<n>`; recorded supersede: decision 43 amends `DESIGN.md d25`/`V0_2 d25` uniform naming).
 - `docs/dev/V0_3_RELEASE_NOTES.md` (new, P16).
 - `docs/dev/CURRENTNESS_AUDIT.md` (ticks, if the audit lists v0.3 items).
+- Addendum 2026-12-18: `docs/canon/design-rules.md` (export material, older exports), `docs/TESTING.md` (reserved-name probe, v0.3 smoke selectors).
 
 **Verification:** grep: no canon or user doc states "uniform names stay id-based", "`3` is the highest schema", or "offsets in UV units" as current. README rules from `~/.claude/CLAUDE.md` hold (no banned words, no em-dashes).
 
