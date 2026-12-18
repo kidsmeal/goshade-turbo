@@ -27,6 +27,11 @@ const TAP_PRODUCT_CAP: int = 16
 ## Source entries that carry a coord block (V0_3 decision 44). Same list as
 ## `GSTHeader.COORD_SOURCE_ENTRIES`; kept here so model/ does not read io/.
 const COORD_SOURCE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
+## Param types a user may expose under a name (V0_3 decision 43). vec2 and
+## texture params stay id-based.
+const EXPOSABLE_PARAM_TYPES: Array[String] = ["float", "int", "color", "vec3"]
+## Suffix of a linked param's amount uniform: `<uniform>_amount`.
+const AMOUNT_SUFFIX: String = "_amount"
 
 
 ## True for a source/texture or source/screen layer stored with no coord block
@@ -808,3 +813,162 @@ static func _manifest_has_input(entry: GSTManifestEntry, slot_name: String) -> b
 		if String(input["name"]) == slot_name:
 			return true
 	return false
+
+
+## Read-only eligibility for exposing `param_name` of `layer_id` under `name`
+## (V0_3 decision 43). `{ok, reason}`; the reason is user-facing text, one
+## sentence naming the text and the rule. Refused: a param that is not float,
+## int, color or vec3; a name that is not a GLSL identifier, contains `__` or
+## starts with `gst_`; a Godot shader keyword or built-in; `l<digits>`,
+## `coord<digits>`, `space_coord`, `local_pos`; `luma`, any `luma_` prefixed
+## name or any library function; the local of a filter template; a name another
+## exposed param already holds; and a name that collides with another exposed
+## name's `_amount` uniform. Re-committing a param's own current name is
+## accepted. Never mutates `stack`.
+##
+## Wired-by: phase 9 (GSTUndo.set_exposed and the inspector row).
+static func validate_exposed_name(stack: GSTStack, layer_id: StringName, param_name: String, name: String, library: GSTLibrary) -> Dictionary:
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "This layer no longer exists."}
+	if library == null:
+		return {"ok": false, "reason": "validate_exposed_name requires a library (caller bug)"}
+	var entry: GSTManifestEntry = library.get_entry(layer.entry)
+	var layer_name: String = display_name(layer, library)
+	if entry == null:
+		return {"ok": false, "reason": "%s cannot expose a setting: its function is missing from the library." % layer_name}
+	var reason: String = _exposed_refusal(stack, layer, entry, param_name, name, library, _exposed_context(library))
+	return {"ok": reason.is_empty(), "reason": reason}
+
+
+## Stores `name` as the exposed uniform name of `param_name` after
+## validate_exposed_name accepts it. A refusal leaves `stack` unchanged.
+## Never touches undo; GSTUndo wraps it.
+##
+## Wired-by: phase 9 (GSTUndo.set_exposed).
+static func set_exposed(stack: GSTStack, layer_id: StringName, param_name: String, name: String, library: GSTLibrary) -> Dictionary:
+	var verdict: Dictionary = validate_exposed_name(stack, layer_id, param_name, name, library)
+	if not verdict["ok"]:
+		return verdict
+	find_layer(stack, layer_id).exposed[param_name] = name
+	return verdict
+
+
+## Removes the exposed entry of `param_name`, returning the param to its
+## id-based uniform name. Refused for an unknown layer or a param that is not
+## exposed.
+##
+## Wired-by: phase 9 (GSTUndo.set_exposed with an empty name).
+static func clear_exposed(stack: GSTStack, layer_id: StringName, param_name: String) -> Dictionary:
+	var layer: GSTLayer = find_layer(stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "This layer no longer exists."}
+	if not layer.exposed.has(param_name):
+		return {"ok": false, "reason": "%s is not exposed." % param_name}
+	layer.exposed.erase(param_name)
+	return {"ok": true, "reason": ""}
+
+
+## Load-time check of every exposed entry in `stack` (V0_3 plan B7). `{ok,
+## reason}`; the reason names the first failing layer, param and rule. A layer
+## whose entry does not resolve is skipped: the caller refuses unresolved
+## entries itself. A null `library` skips the check.
+static func validate_exposed_stack(stack: GSTStack, library: GSTLibrary) -> Dictionary:
+	if library == null:
+		return {"ok": true, "reason": ""}
+	var context: Dictionary = _exposed_context(library)
+	for layer: GSTLayer in stack.layers:
+		var entry: GSTManifestEntry = library.get_entry(layer.entry)
+		if entry == null:
+			continue
+		for param_key: Variant in layer.exposed.keys():
+			var param_name: String = String(param_key)
+			var reason: String = _exposed_refusal(stack, layer, entry, param_name, String(layer.exposed[param_key]), library, context)
+			if not reason.is_empty():
+				return {"ok": false, "reason": "layer %s (%s) param %s has an invalid exposed name: %s" % [String(layer.id), layer.entry, param_name, reason]}
+	return {"ok": true, "reason": ""}
+
+
+static func _exposed_context(library: GSTLibrary) -> Dictionary:
+	return {
+		"functions": GSTReservedNames.library_function_names(library),
+		"locals": GSTReservedNames.filter_template_locals(library),
+	}
+
+
+static func _entry_param(entry: GSTManifestEntry, param_name: String) -> Dictionary:
+	for candidate: Dictionary in entry.params:
+		if String(candidate.get("name", "")) == param_name:
+			return candidate
+	return {}
+
+
+static func _is_glsl_identifier(text: String) -> bool:
+	if text.is_empty():
+		return false
+	for i: int in range(text.length()):
+		var c: String = text[i]
+		var is_letter: bool = (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or c == "_"
+		var is_digit: bool = c >= "0" and c <= "9"
+		if not is_letter and not (is_digit and i > 0):
+			return false
+	return true
+
+
+## "" when `name` is acceptable for `param_name` on `layer`, else the reason.
+static func _exposed_refusal(stack: GSTStack, layer: GSTLayer, entry: GSTManifestEntry, param_name: String, name: String, library: GSTLibrary, context: Dictionary) -> String:
+	var param: Dictionary = _entry_param(entry, param_name)
+	if param.is_empty():
+		return "%s has no setting named %s." % [display_name(layer, library), param_name]
+	var param_type: String = String(param.get("type", ""))
+	if param_type not in EXPOSABLE_PARAM_TYPES:
+		return "%s on %s is a %s setting; only float, int, color and vec3 settings can be exposed." % [param_name, display_name(layer, library), param_type]
+	if not _is_glsl_identifier(name):
+		return "\"%s\" is not a valid name: use letters, digits and _, not starting with a digit." % name
+	if name.contains("__"):
+		return "\"%s\" cannot contain __." % name
+	if name.ends_with("_"):
+		return "\"%s\" cannot end with _." % name
+	if name.begins_with("gst_"):
+		return "\"%s\" cannot start with gst_." % name
+	if GSTReservedNames.is_godot_name(name):
+		return "\"%s\" is a Godot shader keyword or built-in." % name
+	if GSTReservedNames.is_layer_uniform_name(name):
+		return "\"%s\" is reserved: names starting with l<digits> are layer uniforms." % name
+	if GSTReservedNames.is_coord_block_name(name):
+		return "\"%s\" is reserved: coord<digits> names are coord blocks." % name
+	if GSTReservedNames.is_codegen_identifier(name):
+		return "\"%s\" is reserved by GoShade Turbo codegen." % name
+	if GSTReservedNames.is_luma_name(name) or (context["functions"] as Dictionary).has(name):
+		return "\"%s\" is a library function name." % name
+	var locals: Dictionary = context["locals"]
+	if locals.has(name):
+		return "\"%s\" is a local in the %s filter." % [name, String(locals[name])]
+	return _exposed_conflict_refusal(stack, layer, param_name, param_type, name, library)
+
+
+## Collisions with the names other params already expose.
+static func _exposed_conflict_refusal(stack: GSTStack, layer: GSTLayer, param_name: String, param_type: String, name: String, library: GSTLibrary) -> String:
+	var has_amount_uniform: bool = param_type in LINKABLE_PARAM_TYPES
+	for other: GSTLayer in stack.layers:
+		for other_key: Variant in other.exposed.keys():
+			if other == layer and String(other_key) == param_name:
+				continue
+			var other_name: String = String(other.exposed[other_key])
+			if other_name == name:
+				return "\"%s\" is already exposed on %s." % [name, _exposed_owner_text(other, String(other_key), library)]
+			if "%s%s" % [other_name, AMOUNT_SUFFIX] == name:
+				return "\"%s\" is the link amount uniform of \"%s\"." % [name, other_name]
+			if has_amount_uniform and "%s%s" % [name, AMOUNT_SUFFIX] == other_name:
+				return "\"%s\" would name the link amount uniform \"%s\", already exposed on %s." % [name, other_name, _exposed_owner_text(other, String(other_key), library)]
+	return ""
+
+
+## `l<id> <param label>`, the row text the inspector shows.
+static func _exposed_owner_text(layer: GSTLayer, param_name: String, library: GSTLibrary) -> String:
+	var label: String = param_name
+	var entry: GSTManifestEntry = library.get_entry(layer.entry)
+	if entry != null:
+		var param: Dictionary = _entry_param(entry, param_name)
+		label = String(param.get("label", param_name))
+	return "%s %s" % [GSTUniformNames.local_var(layer.id), label]

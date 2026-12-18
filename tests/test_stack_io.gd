@@ -425,3 +425,18 @@ func test_v0_3_layer_fields_round_trip_through_the_tres() -> void:
 		assert_eq(loaded_tex.unit, &"uv", "an untouched layer reads uv")
 		assert_true(loaded_tex.exposed.is_empty(), "an untouched layer reads empty exposed")
 	DirAccess.remove_absolute(path)
+
+
+func test_load_refuses_an_invalid_exposed_name_naming_layer_param_and_rule() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var fbm: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	fbm.exposed = {"gain": "a__b"}
+	var path: String = "user://gst_test_stack_io_exposed_invalid.tres"
+	assert_true(GSTStackIO.save(stack, path)["ok"], "save succeeds")
+	var load_result: Dictionary = GSTStackIO.load(path, lib)
+	assert_false(load_result["ok"], "a stack with exposed a__b is refused")
+	assert_null(load_result["stack"], "no partial stack is offered")
+	var reason: String = String(load_result["reason"])
+	assert_true(reason.contains("layer %s" % String(fbm.id)) and reason.contains("gain") and reason.contains("\"a__b\" cannot contain __."), "the reason names layer, param and rule: %s" % reason)
+	DirAccess.remove_absolute(path)

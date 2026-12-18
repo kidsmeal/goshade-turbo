@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- emit exposed param names as uniform names
 - switch outline and clouds recipe filters to texel units
 - write a material file beside every shader export
 - add editable coord blocks to texture and screen sources

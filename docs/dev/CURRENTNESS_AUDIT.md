@@ -58,6 +58,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [ ] docs/canon/codegen.md:32: says a source input reads raw `UV`/`SCREEN_UV`; block sources read `coord<src>` (phase 6, v0.3)
 - [ ] docs/USAGE.md:19: says only generators have Position and movement; sources do too (phase 6, v0.3)
 - [ ] README.md:10,35,79, docs/USAGE.md:119-128: say export writes one `.gdshader` assigned to a `ShaderMaterial` by hand; export also writes `<name>_material.tres` (phase 10, v0.3)
+- [ ] docs/canon/codegen.md:15,19: param uniform `l<id>_<function>_<param>` and "Uniform naming is frozen" stale; exposed params use the user name (phase 8, v0.3)
+- [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 says "prefixed by any identifier codegen declares"; code refuses exact matches plus prefixes `l<digits>`, `coord<digits>`, `gst_`, `luma_`, and any trailing `_` (phase 8, v0.3)
 
 ## Deferred review notes
 
@@ -101,6 +103,8 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] README.md:35,79, docs/USAGE.md:119: export writes two files: phase 12 owns user docs (phase 10, v0.3)
 - [ ] docs/USAGE.md texel section: say bundled recipes are tuned on the `256 x 256` preview sprite (clouds `slope_light.radius` `15.36` texel = `0.06` UV only at 256 px): phase 12 owns user docs (phase 7, v0.3)
 - [ ] addons/goshade_turbo/io/gst_export_material.gd:30-41: harness `_material.tres` files hold non-texture `shader_parameter/` values (`l1_outline_thickness`), kept on re-export and overriding new shader defaults; writer only sets texture params, source of the values unverified: fix before phase 11, owner call on decision 41 keep-user-params rule (phase 7, v0.3)
+- [ ] docs/canon/codegen.md:15,19: stale uniform-naming canon: phase 12 rewrites it (phase 8, v0.3)
+- [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 prefix wording vs exact-match rule, and the trailing `_` rule (`gst_stack_ops.gd:930-931`): owner amends the design text before phase 12 (phase 8, v0.3)
 
 ## Rule of thumb
 - Roadmap says what to do next.

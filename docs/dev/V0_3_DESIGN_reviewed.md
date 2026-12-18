@@ -115,6 +115,8 @@ Each line was checked against `main` at `d2d3a17`.
 - Validation: GLSL identifier, no `__`, unique in the stack, no `gst_` prefix, no Godot shading keyword or built-in name, and not equal to or prefixed by any identifier codegen declares: `l<digits>` (with or without a `_` suffix), `coord<digits>`, `space_coord`, `local_pos`, every library function name (e.g. `luma`, `hash`), and the locals of every filter template.
 - Linked exposed param: the param link amount uniform is named `<exposed>_amount`. Validation rejects an exposed name equal to another exposed name plus `_amount`. Rejected: refusing to expose a linked param (owner 2026-12-14).
 - Inspector control: an ascii mockup of the `Parameters` row (expose toggle, name field, refusal message) is drawn and approved before build phase 4 is planned (owner 2026-12-14).
+- Invalid exposed name in a header or `.tres` (hand edit, library-change collision): the load is refused with a reason naming the layer, the param and the rule, same as the unresolved-entry refusal. No partial parse (owner 2026-12-18, plan B7).
+- Mockup approved 2026-12-18: `Expose` toggle on the slider line after `Link`, a `Name` field line below it, refusal text below the field. Full mockup and refusal strings in `V0_3_DESIGN_reviewed-plan.md` B6.
 - `GSTUniformNames` stays the only place a uniform name is built.
 - Amends decision 25 ("uniform names stay id-based"): unexposed params keep id-based names; a layer rename never changes an exposed name.
 - Out: `instance uniform`.

@@ -28,7 +28,10 @@ extends RefCounted
 ## the header is always exactly one line.
 ##
 ## parse() refuses a missing "// stack: " prefix, unparsable JSON, or a schema
-## outside ACCEPTED_SCHEMAS with a reason; no empty stack is offered.
+## outside ACCEPTED_SCHEMAS with a reason; no empty stack is offered. It also
+## refuses a layer whose entry resolves but whose `exposed` name fails
+## GSTStackOps.validate_exposed_stack, naming the layer, the param and the rule
+## (V0_3 decision 43, plan B7); no partial stack is offered.
 
 const HEADER_PREFIX: String = "// stack: "
 ## The highest schema serialize() writes. 2 added label, enabled and
@@ -109,6 +112,9 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	stack.output_alpha = StringName(String(data.get("output_alpha", "")))
 	stack.next_id = int(data.get("next_id", 0))
 	stack.layers = _layers_from_json(data.get("layers", []), library, schema, missing_textures)
+	var exposed_check: Dictionary = GSTStackOps.validate_exposed_stack(stack, library)
+	if not exposed_check["ok"]:
+		return {"ok": false, "stack": null, "reason": exposed_check["reason"], "missing_textures": missing_textures, "gen": 0}
 	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures, "gen": int(data.get("gen", 1))}
 
 

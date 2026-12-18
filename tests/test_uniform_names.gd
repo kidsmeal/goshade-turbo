@@ -67,3 +67,26 @@ func test_readable_labels_preserve_native_paths_and_uniform_names() -> void:
 	assert_true(generated.ok(), "labeled fbm generates")
 	assert_true(generated.code.contains("uniform int l0_fbm_octaves"), "octaves uniform keeps its original identifier")
 	assert_true(generated.code.contains("uniform float l0_fbm_gain"), "gain uniform keeps its original identifier")
+
+
+func test_layer_param_uniform_is_id_based_until_the_param_is_exposed() -> void:
+	var layer: GSTLayer = GSTLayer.new()
+	layer.id = &"4"
+	assert_eq(GSTUniformNames.layer_param_uniform(layer, "fbm", "gain"), "l4_fbm_gain", "an unexposed param keeps the id-based name")
+	assert_eq(GSTUniformNames.layer_param_amount_uniform(layer, "fbm", "gain"), "l4_fbm_gain_amount", "an unexposed amount keeps the id-based name")
+	layer.exposed = {"gain": "cloud_gain"}
+	assert_eq(GSTUniformNames.layer_param_uniform(layer, "fbm", "gain"), "cloud_gain", "an exposed param uses the exposed name")
+	assert_eq(GSTUniformNames.layer_param_amount_uniform(layer, "fbm", "gain"), "cloud_gain_amount", "an exposed amount is <exposed>_amount")
+	assert_eq(GSTUniformNames.layer_param_uniform(layer, "fbm", "octaves"), "l4_fbm_octaves", "a param the layer does not expose keeps the id-based name")
+	layer.label = "Renamed"
+	assert_eq(GSTUniformNames.layer_param_uniform(layer, "fbm", "gain"), "cloud_gain", "a layer rename never changes an exposed name")
+
+
+func test_uniform_names_is_the_only_file_that_builds_a_layer_uniform_name() -> void:
+	for dir_path: String in ["res://addons/goshade_turbo/codegen", "res://addons/goshade_turbo/ui", "res://addons/goshade_turbo/io", "res://addons/goshade_turbo/model"]:
+		var dir: DirAccess = DirAccess.open(dir_path)
+		for file_name: String in dir.get_files():
+			if not file_name.ends_with(".gd") or file_name == "gst_uniform_names.gd":
+				continue
+			var text: String = FileAccess.get_file_as_string(dir_path.path_join(file_name))
+			assert_false(text.contains("\"l%s_"), "%s builds no layer uniform name" % file_name)

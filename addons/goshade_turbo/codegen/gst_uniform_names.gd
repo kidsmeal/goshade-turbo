@@ -9,7 +9,10 @@ extends RefCounted
 ## function segment: l<id>_scale, l<id>_offset, l<id>_rotation, l<id>_scroll,
 ## l<id>_warp_strength. Group line per layer: group_uniforms L<pos>_<name>;
 ## pos is the two-digit zero-padded stack position (0 is bottom), name the
-## sanitized label or the function name. Uniform names stay id-based.
+## sanitized label or the function name. Uniform names stay id-based except a
+## param the layer exposes (V0_3 decision 43): layer_param_uniform returns the
+## user's name and layer_param_amount_uniform returns `<name>_amount`. A layer
+## rename never changes either.
 
 
 ## The fragment() local a layer's value is stored in: l<id>.
@@ -31,6 +34,15 @@ static func coord_var(layer_id: StringName) -> String:
 ## A slider uniform: l<id>_<function>_<param>.
 static func param_uniform(layer_id: StringName, function_name: String, param_name: String) -> String:
 	return "l%s_%s_%s" % [String(layer_id), function_name, param_name]
+
+
+## The uniform of `param_name` on `layer`: its exposed name when the layer
+## exposes the param, else the id-based form.
+static func layer_param_uniform(layer: GSTLayer, function_name: String, param_name: String) -> String:
+	var exposed_name: String = String(layer.exposed.get(param_name, ""))
+	if not exposed_name.is_empty():
+		return exposed_name
+	return param_uniform(layer.id, function_name, param_name)
 
 
 static func coord_scale(layer_id: StringName) -> String:
@@ -57,6 +69,15 @@ static func coord_warp_strength(layer_id: StringName) -> String:
 ## (decision 29, base plus amount emit form).
 static func param_amount_uniform(layer_id: StringName, function_name: String, param_name: String) -> String:
 	return "%s_amount" % param_uniform(layer_id, function_name, param_name)
+
+
+## The amount uniform of a linked param on `layer`: `<exposed>_amount` when
+## the layer exposes the param, else the id-based form.
+static func layer_param_amount_uniform(layer: GSTLayer, function_name: String, param_name: String) -> String:
+	var exposed_name: String = String(layer.exposed.get(param_name, ""))
+	if not exposed_name.is_empty():
+		return "%s_amount" % exposed_name
+	return param_amount_uniform(layer.id, function_name, param_name)
 
 
 ## group_uniforms L<pos>_<name>; pos is the two-digit zero-padded index in

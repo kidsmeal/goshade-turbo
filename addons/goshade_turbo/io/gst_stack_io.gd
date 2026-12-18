@@ -39,6 +39,10 @@ const SUBSTITUTED_PATH: String = "user://gst_stack_io_missing_ext.tres"
 ## refused naming the entry and layer; downstream codegen and inspector calls
 ## cannot report the cause. On success every layer's `manifest` is set.
 ##
+## Every layer's `exposed` names must pass GSTStackOps.validate_exposed_stack
+## or the load is refused with a reason naming the layer, the param and the
+## rule (V0_3 decision 43, plan B7); no partial stack is returned.
+##
 ## A texture ExtResource whose file is missing leaves its param unset and its
 ## path in `missing_textures`; the load still succeeds (decision 27).
 ## Verified on Godot 4.6.2 headless: ResourceLoader.load on a .tres with a
@@ -87,6 +91,10 @@ static func load(path: String, library: GSTLibrary) -> Dictionary:
 				"missing_textures": missing_textures,
 			}
 		layer.manifest = entry
+
+	var exposed_check: Dictionary = GSTStackOps.validate_exposed_stack(stack, library)
+	if not exposed_check["ok"]:
+		return {"ok": false, "stack": null, "reason": "%s refused: %s" % [path, exposed_check["reason"]], "missing_textures": missing_textures}
 
 	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures}
 

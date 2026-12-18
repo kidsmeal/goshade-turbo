@@ -47,9 +47,42 @@ Each item names the phase it blocks. Recommendations are the planner's; the owne
   - Recommendation: the `source/screen` block transforms `SCREEN_UV`; `source/texture` transforms `space_coord` (its current input). An identity block then equals today's sampling for both.
 - **B5, resolved 2026-12-17 (owner): remove the unit words from all five descriptions; the slider range carries the unit.** User-facing copy. The five offset params' manifest `description` strings say "UV units" (e.g. `outline.thickness`: "Search distance around each pixel, UV units."). One description serves `uv` and `texel` layers.
   - Recommendation: remove the unit words from all five descriptions; owner approves the text.
-- **B6, blocks phases `8` and `9`.** Decision 43 requires an owner-approved ascii mockup of the `Parameters` row (expose toggle, name field, refusal message) before design build phase 4 is planned.
+- **B6, blocks phases `8` and `9`. Resolved 2026-12-18.** Decision 43 requires an owner-approved ascii mockup of the `Parameters` row (expose toggle, name field, refusal message) before design build phase 4 is planned.
   - Phase `9` builds the control from the mockup. Phase `8` writes the refusal reason strings the mockup displays; approve the mockup before phase `8` starts so the strings match.
-- **B7, blocks phase `8`.** An invalid exposed name read from a header or a `.tres` (hand edit, or a name that collides after a library change). The design states no load behavior.
+  - Resolved 2026-12-18 (owner approved). Mockup, matching the link row layout (`_add_link_controls`, controls on the slider line, messages below):
+```
+ Thickness   [====o--------] 0.77   [Link] [Expose]                 default
+ Thickness   [====o--------] 0.77   [Link] [Expose]                 exposed
+   Name      [thickness_________]
+ Thickness   [====o--------] 0.77   [Link] [Expose]                 refused
+   Name      [l5________________]
+   "l5" is reserved: names starting with l<digits> are layer uniforms.
+ Thickness   [====o--------] 0.77   [Link] [Expose]                 linked + exposed
+   Name      [thickness_________]
+   l3 noise  [==o----------] 0.40   [Unlink]
+ Tint        [■ #ffcc66        ]    [Expose]                        color: no Link
+   Name      [tint______________]
+```
+  - `Expose` is a toggle on `float`, `int`, `color`, `vec3` rows only. Tooltip: "Uniform: `<current uniform>`. Give it a name game code can read."
+  - Toggle on: name field prefilled with the param name in snake case; on refusal, `_2`, `_3`, ... One undo action.
+  - Name commits on Enter or focus exit, one undo action. Esc restores the stored name.
+  - Refused name: typed text stays, reason in the refusal label style below the field, stored name and history unchanged.
+  - Toggle off: removes the name line and the `exposed` entry, one undo action.
+  - Linked: amount slider tooltip names `<exposed>_amount`.
+  - Refusal strings (phase `8`), each naming the text and the rule:
+    - `"5a" is not a valid name: use letters, digits and _, not starting with a digit.`
+    - `"a__b" cannot contain __.`
+    - `"glow_" cannot end with _.` (added phase 8 review, 2026-12-18)
+    - `"gst_x" cannot start with gst_.`
+    - `"TIME" is a Godot shader keyword or built-in.`
+    - `"l5" is reserved: names starting with l<digits> are layer uniforms.`
+    - `"coord5" is reserved: coord<digits> names are coord blocks.`
+    - `"space_coord" is reserved by GoShade Turbo codegen.` (also `local_pos`)
+    - `"luma" is a library function name.` (also a `luma_` prefix)
+    - `"center_a" is a local in the outline filter.`
+    - `"glow" is already exposed on l4 Strength.`
+    - `"glow_amount" is the link amount uniform of "glow".`
+- **B7, blocks phase `8`. Resolved 2026-12-18 (owner): refuse the load, as recommended below.** An invalid exposed name read from a header or a `.tres` (hand edit, or a name that collides after a library change). The design states no load behavior.
   - Recommendation: refuse the load with a reason naming the layer, the param and the rule, same as the unresolved-entry refusal (`GSTStackIO.load`, `GSTExport.reopen`). No partial parse.
 - **B8, blocks phase `11`.** Decision 42: "the chosen path is stored". The design names no storage location. `GSTStack` (`.tres`) is not in the Contracts touched list.
   - Recommendation: store it on `GSTDocument` (session only, no contract change). A reopened editor session asks once per document.
@@ -318,7 +351,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 7: Recipe re-tune to texel
 
-**Status:** committed (2026-12-18) (owner visual approval pending)
+**Status:** committed (2026-12-18)
 
 **Goal:** Re-tune the bundled recipes that use the five filters to `unit = texel` and set the final texel ranges.
 
@@ -340,7 +373,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 8: Exposed param names: model, validation, codegen, material sync
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** A layer's `exposed` entries rename its uniforms in codegen and in the preview material, with validation of every name.
 
@@ -352,6 +385,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/model/gst_stack_ops.gd` (`validate_exposed_name(stack, layer_id, param_name, name, library) -> {ok, reason}`, `set_exposed`, `clear_exposed`; `duplicate_layer` leaves `exposed` empty, already true from phase `2`).
 - `addons/goshade_turbo/io/gst_header.gd`, `addons/goshade_turbo/io/gst_stack_io.gd` (load-time validation per B7).
 - `tests/test_exposed_names.gd` (new), `tests/test_uniform_names.gd`, `tests/test_material_sync.gd`, `tests/test_header_roundtrip.gd`, `tests/test_stack_io.gd`.
+- Added 2026-12-18 (after build): `tests/run_reserved_name_checks.gd` (reserved-name compile probe as a child process; a failing compile prints `ERROR:`, which the unit wrapper would count as a failure, so it runs as a child process).
 
 **Tests first:**
 - Type gate: `float`, `int`, `color`, `vec3` accepted; `vec2` and `texture` refused.

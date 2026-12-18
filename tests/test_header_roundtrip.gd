@@ -485,3 +485,17 @@ func test_gen_round_trips_through_parse_and_serialize() -> void:
 	assert_true(parsed["ok"], "header with gen parses: %s" % parsed["reason"])
 	if parsed["ok"]:
 		assert_eq(GSTHeader.header_line(parsed["stack"], lib, parsed["gen"]), line, "reparsed stack with its own gen serializes to the same header")
+
+
+func test_parse_refuses_an_invalid_exposed_name_naming_layer_param_and_rule() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var fbm: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	fbm.exposed = {"gain": "space_coord"}
+	var parsed: Dictionary = GSTHeader.parse(GSTHeader.header_line(stack, lib), lib)
+	assert_false(parsed["ok"], "an exposed name codegen declares refuses the header")
+	assert_null(parsed["stack"], "no partial stack is offered")
+	var reason: String = String(parsed["reason"])
+	assert_true(reason.contains("layer %s" % String(fbm.id)) and reason.contains("gain") and reason.contains("\"space_coord\" is reserved by GoShade Turbo codegen."), "the reason names layer, param and rule: %s" % reason)
+	fbm.exposed = {"gain": "cloud_gain"}
+	assert_true(GSTHeader.parse(GSTHeader.header_line(stack, lib), lib)["ok"], "a valid exposed name parses")

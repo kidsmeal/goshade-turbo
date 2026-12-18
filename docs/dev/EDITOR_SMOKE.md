@@ -5568,3 +5568,24 @@ HEAD `4a4edd3` plus the uncommitted phase 7 diff. Isolated `APPDATA`/`LOCALAPPDA
 - Unit `4.4` after the fix, exit `0`: `golden fixtures checked: 81`, `GST tests: 37 file(s), 438 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
 - Unit `4.7` after the fix, exit `0`: same three lines.
 - Review round 1 fix (2026-12-18): `unit` line moved below `params` in both recipes (declaration order). Unit `4.4` and `4.7`, exit `0`: `GST tests: 37 file(s), 438 test method(s), 0 failure(s)`, `golden fixtures checked: 81`.
+
+### v0.3 phase 8: exposed param names, model, validation, codegen, material sync (2026-12-18)
+
+HEAD `12231ff` plus the uncommitted phase 8 diff. Isolated `APPDATA`/`LOCALAPPDATA` under `C:/Users/atk67/AppData/Local/Temp/gst-v0-3`. `GSTUniformNames.layer_param_uniform` and `layer_param_amount_uniform` return the exposed name and `<exposed>_amount`, else the id-based names; `GSTCodegen` and `GSTMaterialSync` read every param and amount uniform through them. `GSTStackOps.validate_exposed_name`, `set_exposed`, `clear_exposed` and `validate_exposed_stack`; `GSTHeader.parse` and `GSTStackIO.load` refuse an invalid exposed name with `layer <id> (<entry>) param <name> has an invalid exposed name: <reason>` (plan B7), no partial stack. `GSTReservedNames` holds the Godot names (`242`) and derives library function names and filter template locals from the library.
+
+- Unit baseline before the phase (phase 10 record): `GST tests: 37 file(s), 438 test method(s), 0 failure(s)`, `golden fixtures checked: 81`.
+- Red, `4.4` headless, tests written before implementation, with `GSTStackOps` stubs that accept every name and the codegen and material sync edits stashed: `GST tests: 38 file(s), 468 test method(s), 97 failure(s)`, `golden fixtures checked: 81`.
+- Unit `4.4` after the change, exit `0`: `GST tests: 38 file(s), 468 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7` after the change, exit `0`: same three lines.
+- Harness on `4.7`, `--rendering-driver opengl3`, exit `0`, after removing `gst_export_render` from the isolated user dir: `run_export_render_checks: PASS, 94 case(s)`, `94` `PASS` lines.
+- Reserved-name probe `tests/run_reserved_name_checks.gd` (`uniform float <name>;` in a `canvas_item` shader, headless): `4.4`: `run_reserved_name_checks: PASS, 242 name(s) probed`, `114` names compile, `4.7`: `run_reserved_name_checks: PASS, 242 name(s) probed`, `113` names compile. Every type, keyword, qualifier and hint (`LANGUAGE_TOKENS`) fails on both engines. The names that compile are documented built-ins and stay reserved: `vertex`, `light`, all `107` built-in functions of `shader_functions.rst`, and the four SDF functions (`texture_sdf`, `texture_sdf_normal`, `sdf_to_screen_uv`, `screen_uv_to_sdf`); `REGION_RECT` compiles on `4.4` only (fails on `4.7`). Control names `glow`, `tint_strength`, `edge_width`, `Thickness2`, `_x`, `l`, `lx`, `coord`, `time`, `uv` compile on both. `fragment` fails because the probe defines it. The unit test `test_reserved_name_probe_confirms_the_list_on_this_engine` runs the probe as a child process: a failing probe compile prints an engine `ERROR:` line, which the unit wrapper treats as a failure.
+- Exit criterion: `grep -rn '"l%s_' addons --include=*.gd` outside `gst_uniform_names.gd` returns nothing. `GSTExportMaterial` still calls `param_uniform` for texture params only; textures cannot be exposed.
+- `project.godot`, `addons/goshade_turbo/library/` and `tests/fixtures/` unchanged after the `4.7` runs.
+- Real-input check: `test_shipped_stacks_still_open_with_exposed_validation` loads every shipped `.tres` in `addons/goshade_turbo/recipes/` and `sandbox/stacks/` through `GSTStackIO.load`; the library-derived name sets are built from the shipped manifests.
+
+Phase 8 review fixes (2026-12-18):
+- `GSTReservedNames.godot_names` carries `Wired-by: none (reserved-name probe seam)`.
+- `GSTStackOps` refuses any name ending in `_` with `"glow_" cannot end with _.` (a linked param would otherwise emit `glow__amount`). `test_b6_refusal_strings_word_for_word` asserts `glow_` and `_`. Red on `4.4`: `GST tests: 38 file(s), 468 test method(s), 4 failure(s)`.
+- `test_reserved_name_probe_confirms_the_list_on_this_engine` appends only the probe's `RESERVED_NAME_FAIL` lines to its assert messages.
+- Unit `4.4`, exit `0`: `golden fixtures checked: 81`, `GST tests: 38 file(s), 468 test method(s), 0 failure(s)`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- Unit `4.7`, exit `0`: same three lines.

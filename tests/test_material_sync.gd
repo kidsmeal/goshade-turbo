@@ -299,3 +299,18 @@ func test_solo_variant_compiles_and_differs_from_main_only_in_the_output_line() 
 	if diff_index != -1:
 		assert_true(main_lines[diff_index].strip_edges().begins_with("COLOR ="), "the one differing line is the output line (main side)")
 		assert_true(solo_lines[diff_index].strip_edges().begins_with("COLOR ="), "the one differing line is the output line (solo side)")
+
+
+func test_sync_binds_an_exposed_param_under_its_name() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var ctx: Dictionary = _build_stack(lib)
+	var stack: GSTStack = ctx["stack"]
+	var fbm: GSTLayer = ctx["fbm"]
+	fbm.exposed = {"gain": "cloud_gain"}
+	fbm.params["gain"] = 0.7
+	var material: ShaderMaterial = ShaderMaterial.new()
+	var result: GSTCodegenResult = GSTMaterialSync.sync(stack, lib, material, &"", Vector2(256.0, 256.0))
+	assert_true(result.ok(), "sync of a stack with an exposed param succeeds: %s" % result.error)
+	assert_eq(material.get_shader_parameter("cloud_gain"), 0.7, "the value binds under the exposed name")
+	assert_null(material.get_shader_parameter(GSTUniformNames.param_uniform(fbm.id, "fbm", "gain")), "the id-based name is not bound")
+	assert_eq(material.get_shader_parameter(GSTUniformNames.param_uniform(fbm.id, "fbm", "octaves")), 4, "an unexposed param keeps its id-based binding")

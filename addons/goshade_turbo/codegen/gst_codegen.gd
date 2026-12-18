@@ -315,7 +315,7 @@ static func _layer_uniform_lines(layer: GSTLayer, entry: GSTManifestEntry) -> Ar
 		var link: Dictionary = _param_link(layer, param)
 		if not link.is_empty():
 			lines.append("uniform float %s : hint_range(-1.0, 1.0) = %s;" % [
-				GSTUniformNames.param_amount_uniform(layer.id, entry.function, param["name"]),
+				GSTUniformNames.layer_param_amount_uniform(layer, entry.function, param["name"]),
 				_glsl_float(float(link.get("amount", 1.0))),
 			])
 	return lines
@@ -341,7 +341,7 @@ static func _param_link(layer: GSTLayer, param: Dictionary) -> Dictionary:
 ## through luma (decision 2). Amount 0 reduces to the base.
 static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, param: Dictionary, unit: StringName) -> String:
 	var param_name: String = param["name"]
-	var base: String = GSTUniformNames.param_uniform(layer.id, function_name, param_name)
+	var base: String = GSTUniformNames.layer_param_uniform(layer, function_name, param_name)
 	var link: Dictionary = _param_link(layer, param)
 	if link.is_empty():
 		return base
@@ -358,7 +358,7 @@ static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, 
 		"float(%s)" % base if is_int else base,
 		target_value,
 		_glsl_float(0.5),
-		GSTUniformNames.param_amount_uniform(layer.id, function_name, param_name),
+		GSTUniformNames.layer_param_amount_uniform(layer, function_name, param_name),
 		max_literal, min_literal, min_literal, max_literal,
 	]
 	return "int(round(%s))" % expression if is_int else expression
@@ -402,7 +402,7 @@ static func _coord_uniform_lines(layer: GSTLayer) -> Array[String]:
 static func _param_uniform_line(layer: GSTLayer, function_name: String, param: Dictionary, unit: StringName) -> String:
 	var param_name: String = param["name"]
 	var param_type: String = param["type"]
-	var uniform_name: String = GSTUniformNames.param_uniform(layer.id, function_name, param_name)
+	var uniform_name: String = GSTUniformNames.layer_param_uniform(layer, function_name, param_name)
 	if GSTManifestEntry.is_texture_param(param):
 		return "uniform sampler2D %s : source_color, filter_linear, repeat_enable, hint_default_transparent;" % uniform_name
 	var param_range: Dictionary = GSTManifestEntry.param_range(param, unit) if param_type == "int" or param_type == "float" else {}
@@ -636,7 +636,7 @@ static func _source_body_lines(entry: GSTManifestEntry, layer: GSTLayer, stack: 
 		var image_lines: Array[String] = _coord_block_lines(layer, stack, "space_coord")
 		image_lines.append("\tvec4 %s = texture(%s, %s);" % [
 			local,
-			GSTUniformNames.param_uniform(layer.id, entry.function, "image"),
+			GSTUniformNames.layer_param_uniform(layer, entry.function, "image"),
 			GSTUniformNames.coord_var(layer.id),
 		])
 		return image_lines
@@ -727,7 +727,7 @@ static func _filter_sample_mapping(source_layer: GSTLayer, library: GSTLibrary) 
 		return {"sampler": "gst_screen_texture", "uv": coord_var if has_block else "SCREEN_UV"}
 	if source_layer.entry == "source/image":
 		return {
-			"sampler": GSTUniformNames.param_uniform(source_layer.id, library.get_entry(source_layer.entry).function, "image"),
+			"sampler": GSTUniformNames.layer_param_uniform(source_layer, library.get_entry(source_layer.entry).function, "image"),
 			"uv": coord_var,
 		}
 	return {"sampler": "TEXTURE", "uv": coord_var if has_block else "UV"}
@@ -822,7 +822,7 @@ static func _expand_filter_template(entry: GSTManifestEntry, layer: GSTLayer, st
 		for param: Dictionary in entry.params:
 			if String(param["name"]) == param_name:
 				return _param_arg(stack, layer, entry.function, param, _effective_unit(layer, entry))
-		return GSTUniformNames.param_uniform(layer.id, entry.function, param_name)
+		return GSTUniformNames.layer_param_uniform(layer, entry.function, param_name)
 	body = _expand_balanced_calls(body, "GST_PARAM(", param_mapper, codegen_result)
 	if not codegen_result.error.is_empty():
 		return ""
