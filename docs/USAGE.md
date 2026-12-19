@@ -269,7 +269,8 @@ Material, or use Apply below.
 - The message on success reads `Wrote <name>.gdshader and
   <name>_material.tres.`
 - Export refuses when a target file is read-only. The reason reads
-  `<path> is read-only`; clear the attribute and export again.
+  `<path> is read-only`; clear the attribute and export again. Windows and
+  macOS only: Godot does not read the attribute on Linux.
 - Export refuses while `<file>.gst_bak` exists beside either target. That
   file can be the only copy of a previous file, left after a failed
   restore. The reason reads `preflight: backup left by an earlier write,

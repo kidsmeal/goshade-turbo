@@ -260,6 +260,11 @@ func test_a_read_only_target_refuses_before_anything_changes() -> void:
 	var material_path: String = GSTExportMaterial.material_path(shader_path)
 	_prepare(lib, shader_path, "both")
 	FileAccess.set_read_only_attribute(material_path, true)
+	if not FileAccess.get_read_only_attribute(material_path):
+		# Godot implements the attribute on Windows, macOS, iOS and BSD only.
+		print("SKIP test_a_read_only_target_refuses_before_anything_changes: no read-only attribute on %s" % OS.get_name())
+		_clean(shader_path)
+		return
 	var before: Dictionary = _snapshot(shader_path)
 	var result: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
 	FileAccess.set_read_only_attribute(material_path, false)

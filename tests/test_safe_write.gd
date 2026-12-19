@@ -97,6 +97,11 @@ func test_preflight_refuses_a_read_only_target() -> void:
 	_reset()
 	_write(_a(), OLD_A)
 	FileAccess.set_read_only_attribute(_a(), true)
+	if not FileAccess.get_read_only_attribute(_a()):
+		# Godot implements the attribute on Windows, macOS, iOS and BSD only.
+		print("SKIP test_preflight_refuses_a_read_only_target: no read-only attribute on %s" % OS.get_name())
+		_reset()
+		return
 	_write(_b() + GSTSafeWrite.TMP_SUFFIX, "stale")
 	var targets: Array[String] = [_b(), _a()]
 	var result: Dictionary = GSTSafeWrite.preflight(targets)

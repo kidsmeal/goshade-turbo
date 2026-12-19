@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- skip read-only tests where Godot lacks the attribute
 - bump plugin version to 0.3.1
 - record v0.3.1 version matrix on 4.4, 4.6.2 and 4.7
 - document v0.3.1 staged export and missing texture paths
