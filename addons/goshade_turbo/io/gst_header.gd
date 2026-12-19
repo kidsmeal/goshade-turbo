@@ -211,7 +211,7 @@ static func _layer_to_json(layer: GSTLayer) -> Dictionary:
 		"entry": layer.entry,
 		"kind_out": int(layer.kind_out),
 		"slots": _slots_to_json(layer.slots),
-		"params": _params_to_json(layer.params),
+		"params": _params_to_json(layer),
 		"coord": _coord_to_json(layer.coord) if layer.coord != null else null,
 	}
 	if not layer.label.is_empty():
@@ -254,10 +254,16 @@ static func _slots_to_json(slots: Dictionary) -> Dictionary:
 	return out
 
 
-static func _params_to_json(params: Dictionary) -> Dictionary:
+## Each `layer.missing_params` entry is written as the param's value, the same
+## form a resolved texture uses (V0_3_1 decision 49). A param present in both
+## writes the `params` value.
+static func _params_to_json(layer: GSTLayer) -> Dictionary:
 	var out: Dictionary = {}
-	for param_name: Variant in params.keys():
-		out[String(param_name)] = _param_value_to_json(params[param_name])
+	for param_name: Variant in layer.params.keys():
+		out[String(param_name)] = _param_value_to_json(layer.params[param_name])
+	for param_name: Variant in layer.missing_params.keys():
+		if not out.has(String(param_name)):
+			out[String(param_name)] = String(layer.missing_params[param_name])
 	return out
 
 
@@ -322,7 +328,7 @@ static func _layer_from_json(data: Dictionary, library: GSTLibrary, schema: int,
 	layer.kind_out = int(data.get("kind_out", 0)) as GSTLayer.Kind
 	layer.manifest = library.get_entry(layer.entry) if library != null else null
 	layer.slots = _slots_from_json(data.get("slots", {}))
-	layer.params = _params_from_json(data.get("params", {}), layer.manifest, missing_textures)
+	layer.params = _params_from_json(data.get("params", {}), layer, missing_textures)
 	var coord_data: Variant = data.get("coord", null)
 	layer.coord = _coord_from_json(coord_data as Dictionary) if coord_data is Dictionary else null
 	if schema >= 2:
@@ -374,8 +380,10 @@ static func _slots_from_json(data: Variant) -> Dictionary:
 ## `manifest` supplies the declared type per param name so int params
 ## round-trip as int. A param with no resolvable manifest type keeps its raw
 ## decoded shape. A texture path that loads no Texture2D is left out of the
-## result and appended to `missing_textures` (decision 27).
-static func _params_from_json(data: Variant, manifest: GSTManifestEntry, missing_textures: Array[String]) -> Dictionary:
+## result, kept in `layer.missing_params` and appended to `missing_textures`
+## (decisions 27 and 49). The declared types come from `layer.manifest`.
+static func _params_from_json(data: Variant, layer: GSTLayer, missing_textures: Array[String]) -> Dictionary:
+	var manifest: GSTManifestEntry = layer.manifest
 	var out: Dictionary = {}
 	if not (data is Dictionary):
 		return out
@@ -389,6 +397,7 @@ static func _params_from_json(data: Variant, manifest: GSTManifestEntry, missing
 			var texture: Texture2D = _texture_from_path(String(raw_value))
 			if texture == null:
 				missing_textures.append(String(raw_value))
+				layer.missing_params[String(param_name)] = String(raw_value)
 			else:
 				out[String(param_name)] = texture
 			continue

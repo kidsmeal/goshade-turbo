@@ -122,6 +122,7 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] tests/run_file_fact_probe.gd:433: `failed_open_prints` opens a path in a missing folder, not an unwritable path; `readonly_file` and `denied_dir` also show `engine_errors=0` on failed opens: S4, revisit only if phase 10 differs (phase 1, v0.3.1 export reliability)
 - [ ] docs/dev/EDITOR_SMOKE.md phase 1 evidence: isolation root `gst-v0-3`, plan names `gst-v0-3-1`; evidence records what ran: S4 (phase 1, v0.3.1 export reliability)
 - [ ] docs/TESTING.md and docs/canon/testing.md: `tests/run_file_fact_probe.gd` not listed: owned by plan phase 9 (phase 1, v0.3.1 export reliability)
+- [ ] addons/goshade_turbo/model/gst_layer.gd:51: doc says save and recovery write the path back; true only once plan phase 7 lands `write_missing_params`; re-check in the phase 7 review (phase 6, v0.3.1 export reliability)
 
 ## Post-release findings (v0.3.0)
 

@@ -242,7 +242,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 6: missing_params through load, header and reopen
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** A missing texture's path stays on the layer as `missing_params` through `GSTStackIO.load`, `GSTHeader.parse` and the export header, and setting the param clears it.
 

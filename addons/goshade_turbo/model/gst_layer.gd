@@ -46,6 +46,12 @@ enum Kind {
 ## Backs the dynamic inspector properties below. Never serialized: `entry` is
 ## the saved reference; the panel re-resolves this through GSTLibrary.
 var manifest: GSTManifestEntry = null
+## param_name (String) -> path (String) of a texture file that was missing when
+## the stack loaded (V0_3_1 decision 49, amends V0_2 decision 27). The param
+## itself stays unset; the path is written back by save, export and recovery.
+## Setting the texture param erases its entry. Not an `@export`: ResourceSaver
+## never writes it directly.
+var missing_params: Dictionary = {}
 
 const EDITOR_HIDDEN_PROPERTIES: Array[StringName] = [
 	&"id",
@@ -153,6 +159,8 @@ func _set(property: StringName, value: Variant) -> bool:
 	if _uses_rgb_editor(param) and value is Color:
 		value = Vector3(value.r, value.g, value.b)
 	params[String(property)] = value
+	if GSTManifestEntry.is_texture_param(param):
+		missing_params.erase(String(property))
 	return true
 
 

@@ -133,14 +133,17 @@ static func _ext_resource_exists(attrs: Dictionary) -> bool:
 
 
 ## Erases every param _substitute_missing turned into a MISSING_EXT_PREFIX
-## string, so _get falls back to null, and appends its path to `missing`.
+## string, so _get falls back to null, keeps its path in the layer's
+## `missing_params` (V0_3_1 decision 49) and appends it to `missing`.
 static func _erase_missing_params(stack: GSTStack, missing: Array[String]) -> void:
 	for layer: GSTLayer in stack.layers:
 		for param_name: Variant in layer.params.keys():
 			var value: Variant = layer.params[param_name]
 			if typeof(value) == TYPE_STRING and String(value).begins_with(MISSING_EXT_PREFIX):
+				var missing_path: String = String(value).substr(MISSING_EXT_PREFIX.length())
 				layer.params.erase(param_name)
-				missing.append(String(value).substr(MISSING_EXT_PREFIX.length()))
+				layer.missing_params[String(param_name)] = missing_path
+				missing.append(missing_path)
 
 
 ## ResourceLoader coerces a typed @export StringName (GSTStack.output_color/
