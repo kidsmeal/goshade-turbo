@@ -1,6 +1,6 @@
 # GoShade Turbo v0.3 release notes
 
-Status: draft. Source: `docs/dev/V0_3_DESIGN_reviewed.md` decisions 36 to 44, `docs/dev/V0_3_DESIGN_reviewed-plan.md` phases 1 to 12. Not released; `release.yml` creates the GitHub release with empty notes, so paste the final text there.
+Status: final for tag `v0.3.0`. Source: `docs/dev/V0_3_DESIGN_reviewed.md` decisions 36 to 44, `docs/dev/V0_3_DESIGN_reviewed-plan.md` phases 1 to 13. `release.yml` creates the GitHub release with empty notes; paste the text below `## Changes to existing exports` there.
 
 ## Changes to existing exports
 
@@ -16,7 +16,7 @@ Re-export every shader you ship to pick these up. An export from an earlier rele
 ## New
 
 - Export writes `<name>_material.tres` beside `<name>.gdshader`. The material holds texture params, so `clouds` renders its ramp with no manual assignment.
-- A re-export keeps a non-texture value set on the material only when it differs from the replaced shader's default for that uniform. Limit: a value you set equal to the old default is dropped.
+- A re-export keeps a non-texture value set on the material only when it differs from the replaced shader's default for that uniform. Limit: a value you set equal to the old default, within a relative `1e-5`, is dropped.
 - A re-export drops material params whose uniform no longer exists.
 - `Apply` in the toolbar exports when needed and sets the material on every selected `CanvasItem`, as one scene undo action. It is disabled with a stated reason when no `CanvasItem` is selected, the stack was never saved, the coord space is `local`, or a picker is open.
 - `Expose` on a `float`, `int`, `color` or `vec3` param names its uniform. Game code reads `fbm_gain` instead of `l5_fbm_gain`. A linked exposed param names its amount uniform `<name>_amount`. Names that collide with Godot built-ins, `l<digits>`, `coord<digits>`, library function names or other exposed names are refused with a reason.
@@ -35,7 +35,7 @@ Re-export every shader you ship to pick these up. An export from an earlier rele
 - v0.2.x refuses a schema `4` header with `unknown stack header schema`.
 - v0.2.3 opens a schema `2` or `3` header written by v0.3 and reports the body as hand-edited; v0.2.0 to v0.2.2 refuse schema `3`.
 - v0.2.3 opens a v0.3 `.tres` without a message and drops `unit` and `exposed` on re-save (`docs/dev/EDITOR_SMOKE.md`, v0.3 phase 2).
-- Tested on Godot `4.4`, `4.6`, `4.7`: version matrix is plan phase 13.
+- Tested on Godot `4.4`, `4.6.2`, `4.7`: unit tests, export, render and motion harnesses on Compatibility, Mobile and Forward+, editor smokes on `4.4` and `4.7` (`docs/dev/EDITOR_SMOKE.md`, v0.3 phase 13). CI `tests` passed on `f3fefa9` on `4.4.1`, `4.6.2`, `4.7`.
 
 ## Limits
 
