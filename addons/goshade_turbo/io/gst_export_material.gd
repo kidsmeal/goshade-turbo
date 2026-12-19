@@ -56,7 +56,7 @@ static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old
 	var existing_uid: String = ""
 	var material: ShaderMaterial = null
 	if FileAccess.file_exists(path):
-		existing_uid = _header_uid(FileAccess.get_file_as_string(path))
+		existing_uid = header_uid(FileAccess.get_file_as_string(path))
 		material = ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
 	if material == null:
 		material = ShaderMaterial.new()
@@ -79,7 +79,7 @@ static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old
 	allowed.merge(textures)
 	var filter_error: String = _keep_only_params(STAGING_PATH, allowed)
 	if filter_error.is_empty():
-		filter_error = _set_header_uid(STAGING_PATH, existing_uid)
+		filter_error = set_header_uid(STAGING_PATH, existing_uid)
 	if not filter_error.is_empty():
 		_remove_staging()
 		failed["reason"] = filter_error
@@ -106,7 +106,7 @@ static func _remove_staging() -> void:
 
 
 ## `uid://...` in the `[gd_resource ...]` line of `text`, or empty.
-static func _header_uid(text: String) -> String:
+static func header_uid(text: String) -> String:
 	var found: RegExMatch = RegEx.create_from_string(_UID_PATTERN).search(text.get_slice("\n", 0))
 	return found.get_string(1) if found != null else ""
 
@@ -114,7 +114,7 @@ static func _header_uid(text: String) -> String:
 ## Rewrites the `uid=` attribute of the `[gd_resource ...]` line of the file at
 ## `path` to `uid` (inserted when absent, dropped when `uid` is empty). Returns
 ## an error text, empty on success.
-static func _set_header_uid(path: String, uid: String) -> String:
+static func set_header_uid(path: String, uid: String) -> String:
 	var text: String = FileAccess.get_file_as_string(path)
 	var newline: int = text.find("\n")
 	var header: String = text.substr(0, newline) if newline >= 0 else text

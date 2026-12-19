@@ -37,6 +37,11 @@ static func recovery_dir(settings_dir: String) -> String:
 ## `ok=false` and neither file is touched. `quarantined_path` is non-empty
 ## only when this call quarantined an unreadable `index.json`; the caller
 ## must report it, since stack files that index referenced are now unindexed.
+## The stack file is written by GSTStackIO.save, which also writes each
+## layer's `missing_params` back (V0_3_1 decision 49). A failure there
+## returns `ok=false` and leaves any existing `<id>.tres` byte-unchanged (a
+## new one is not created); the index is not touched, so an existing
+## `record_id` stays indexed with its old metadata and old stack file.
 ## `{ok, record_id, stack_path, reason, quarantined_path}`.
 static func write_record(dir: String, stack: GSTStack, original_path: String, recipe_open: bool, recipe_name: String, reopened_import: bool, save_failed: bool, record_id: String = "") -> Dictionary:
 	# Validated before ResourceSaver.save() and make_dir_recursive_absolute():
@@ -58,9 +63,9 @@ static func write_record(dir: String, stack: GSTStack, original_path: String, re
 	var dir_error: Error = DirAccess.make_dir_recursive_absolute(dir)
 	if dir_error != OK:
 		return {"ok": false, "record_id": id, "stack_path": stack_path, "reason": "failed to create recovery directory %s: %s" % [dir, error_string(dir_error)], "quarantined_path": ""}
-	var stack_error: Error = ResourceSaver.save(stack, stack_path)
-	if stack_error != OK:
-		return {"ok": false, "record_id": id, "stack_path": stack_path, "reason": "failed to save recovery stack to %s: %s" % [stack_path, error_string(stack_error)], "quarantined_path": ""}
+	var stack_result: Dictionary = GSTStackIO.save(stack, stack_path)
+	if not bool(stack_result["ok"]):
+		return {"ok": false, "record_id": id, "stack_path": stack_path, "reason": "failed to save recovery stack to %s: %s" % [stack_path, stack_result["reason"]], "quarantined_path": ""}
 	# Reuses `existing_index_result` (ok=true whenever record_id is non-empty)
 	# so this write is judged against the snapshot validated above.
 	var index_result: Dictionary = existing_index_result if not record_id.is_empty() else _load_index(dir)

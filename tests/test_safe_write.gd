@@ -271,6 +271,24 @@ func test_replace_that_cannot_undo_its_backup_is_rolled_back() -> void:
 	_reset()
 
 
+func test_fault_remove_keeps_the_nth_backup_and_names_it() -> void:
+	_reset()
+	_write(_a(), OLD_A)
+	_write(_b(), OLD_B)
+	var replaced: Array[Dictionary] = _swap_pair()
+	GSTSafeWrite.fault = {"step": "remove", "n": 2}
+	var result: Dictionary = GSTSafeWrite.finish(replaced)
+	var bak_a: String = _a() + GSTSafeWrite.BAK_SUFFIX
+	var bak_b: String = _b() + GSTSafeWrite.BAK_SUFFIX
+	assert_false(result["ok"], "finish reports the failed removal")
+	assert_true(String(result["reason"]).contains("was not removed"), "reason names the step: %s" % result["reason"])
+	assert_eq(result["backups"], [bak_b], "backups lists the second backup")
+	assert_false(FileAccess.file_exists(bak_a), "the first backup was removed")
+	assert_eq(_read(bak_b), OLD_B, "the second backup is kept")
+	assert_eq(_read(_a()), NEW_A, "the new files stay in place")
+	_reset()
+
+
 func test_clear_fault_resets_counters() -> void:
 	_reset()
 	GSTSafeWrite.fault = {"step": "stage", "n": 1}

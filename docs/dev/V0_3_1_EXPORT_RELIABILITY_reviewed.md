@@ -49,6 +49,7 @@ Scope set by the owner 2026-12-18: preserve unresolved texture references; stage
 - Resolved (owner 2026-12-18): remove a leftover `.gst_tmp`; refuse the export while a `.gst_bak` exists beside a target, naming it. Nothing deletes the user's previous file.
 - After a successful replace the panel calls `EditorFileSystem.update_file` on both targets and `_refresh_exported_shader` on the shader (`ui/gst_main_panel.gd:2111`), as today.
 - Resolved (owner 2026-12-18): dropped from v0.3.1. `GSTStackIO.save` keeps its current write path; it still writes `missing_params` back (decision 49).
+- Amended (owner 2026-12-18, phase 7 review): when any layer has a `missing_params` entry, `GSTStackIO.save` and `GSTDocumentRecovery.write_record` save to a `user://` staging `.tres`, inject the entries there, carry the existing target's header `uid=`, then replace the target through `GSTSafeWrite` (`preflight`, `stage_bytes`, `replace`, `finish`). A failure leaves the previous file byte-unchanged. A stack with no entry keeps the single `ResourceSaver.save`.
 - Rejected: renaming each `.gst_tmp` straight over its target with no `.gst_bak`, which leaves no previous file to restore when the second rename fails.
 
 ### Decision 52: regression tests drive failures through a seam

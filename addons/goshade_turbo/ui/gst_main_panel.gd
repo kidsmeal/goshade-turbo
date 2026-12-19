@@ -1953,7 +1953,7 @@ func _save_stack_to_path(doc: GSTDocument, path: String) -> Dictionary:
 	# removed.
 	_forget_recovery_record(doc)
 	_refresh_tabs()
-	_set_operation_message_for(doc, "Save", "")
+	_set_operation_message_for(doc, "Save", String(result["reason"]))
 	return result
 
 

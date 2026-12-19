@@ -13,10 +13,11 @@ extends RefCounted
 const TMP_SUFFIX: String = ".gst_tmp"
 const BAK_SUFFIX: String = ".gst_bak"
 
-## Test fault seam. Keys `step` (`stage`, `verify`, `rename`, `restore`) and
-## `n` (1-based call count). `stage` and `verify` count `stage_bytes` calls;
-## `rename` counts backup and replace renames; `restore` counts restore
-## renames. The nth call of that step fails before any engine call. An
+## Test fault seam. Keys `step` (`stage`, `verify`, `rename`, `restore`,
+## `remove`) and `n` (1-based call count). `stage` and `verify` count
+## `stage_bytes` calls; `rename` counts backup and replace renames; `restore`
+## counts restore renames; `remove` counts the `.gst_bak` removals `finish`
+## attempts. The nth call of that step fails before any engine call. An
 ## optional `then` key holds a second `{step, n}` fault that applies at the
 ## same time, to reach a failure inside a failure.
 ## Wired-by: none (test fault seam)
@@ -25,6 +26,7 @@ static var fault: Dictionary = {}
 static var _stage_calls: int = 0
 static var _rename_calls: int = 0
 static var _restore_calls: int = 0
+static var _remove_calls: int = 0
 
 
 ## Clears `fault` and resets every call counter.
@@ -34,6 +36,7 @@ static func clear_fault() -> void:
 	_stage_calls = 0
 	_rename_calls = 0
 	_restore_calls = 0
+	_remove_calls = 0
 
 
 ## Refuses before anything is written. `{ok, reason}`. Refuses when any
@@ -159,7 +162,8 @@ static func finish(replaced: Array[Dictionary]) -> Dictionary:
 		var bak: String = String(entry["target"]) + BAK_SUFFIX
 		if not FileAccess.file_exists(bak):
 			continue
-		var err: Error = DirAccess.remove_absolute(bak)
+		_remove_calls += 1
+		var err: Error = ERR_FILE_CANT_WRITE if _fault_hits("remove", _remove_calls) else DirAccess.remove_absolute(bak)
 		if err != OK:
 			backups.append(bak)
 			reasons.append("remove backup: %s was not removed: %s" % [bak, error_string(err)])

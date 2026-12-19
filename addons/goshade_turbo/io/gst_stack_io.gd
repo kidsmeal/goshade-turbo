@@ -15,12 +15,192 @@ extends RefCounted
 ## defaults; ResourceSaver omits those properties while they are at default.
 
 
-## Saves `stack` to `path`. `{ok, reason}`.
+## Staging `.tres` the save with missing texture paths writes first; removed
+## before the save returns.
+const STAGING_PATH: String = "user://gst_stack_io_staging.tres"
+
+
+## Saves `stack` to `path`. `{ok, reason}`. A stack with no `missing_params`
+## entry is one `ResourceSaver.save`. Otherwise (V0_3_1 decisions 49 and 51)
+## every layer's entry is written into the `.tres` as an
+## `[ext_resource type="Texture2D"]` line without a `uid=` (the file is
+## missing) and an `ExtResource` reference as that param's key in the layer's
+## `params`, and the whole file goes through GSTSafeWrite: `ResourceSaver.save`
+## to STAGING_PATH, the injected text with the `uid=` of an existing `path`
+## carried over, then stage, verify, backup and replace. A leftover `.gst_bak`
+## beside `path` refuses before anything is written. Any failure writes
+## nothing: an existing `path` keeps its bytes, a new one is not created, and
+## `reason` names the step and the paths not written. A `.gst_bak` that cannot
+## be removed after the swap keeps `ok = true` and is named in `reason`.
 static func save(stack: GSTStack, path: String) -> Dictionary:
-	var err: Error = ResourceSaver.save(stack, path)
+	var entries: Array[String] = _missing_paths(stack)
+	if entries.is_empty():
+		var err: Error = ResourceSaver.save(stack, path)
+		if err != OK:
+			return {"ok": false, "reason": "failed to save stack to %s: %s" % [path, error_string(err)]}
+		return {"ok": true, "reason": ""}
+
+	var prefix: String = "stack not saved to %s, missing texture paths %s not written: " % [path, ", ".join(PackedStringArray(entries))]
+	var preflight: Dictionary = GSTSafeWrite.preflight([path])
+	if not preflight["ok"]:
+		return {"ok": false, "reason": prefix + String(preflight["reason"])}
+	var saved: Dictionary = _save_staged(stack, path)
+	if not saved["ok"]:
+		return {"ok": false, "reason": prefix + String(saved["reason"])}
+	return saved
+
+
+## The staged half of save: `{ok, reason}`, the caller has run preflight.
+static func _save_staged(stack: GSTStack, path: String) -> Dictionary:
+	var err: Error = ResourceSaver.save(stack, STAGING_PATH)
 	if err != OK:
-		return {"ok": false, "reason": "failed to save stack to %s: %s" % [path, error_string(err)]}
-	return {"ok": true, "reason": ""}
+		_remove_staging()
+		return {"ok": false, "reason": "stage: cannot save %s: %s" % [STAGING_PATH, error_string(err)]}
+	var injected: Dictionary = _inject_missing_params(FileAccess.get_file_as_string(STAGING_PATH), stack)
+	if not injected["ok"]:
+		_remove_staging()
+		return {"ok": false, "reason": "stage: %s" % injected["reason"]}
+	var staging: FileAccess = FileAccess.open(STAGING_PATH, FileAccess.WRITE)
+	if staging == null:
+		var open_error: Error = FileAccess.get_open_error()
+		_remove_staging()
+		return {"ok": false, "reason": "stage: cannot rewrite %s: %s" % [STAGING_PATH, error_string(open_error)]}
+	staging.store_string(injected["text"])
+	staging.close()
+	var existing_uid: String = ""
+	if FileAccess.file_exists(path):
+		existing_uid = GSTExportMaterial.header_uid(FileAccess.get_file_as_string(path))
+	if not existing_uid.is_empty():
+		var uid_error: String = GSTExportMaterial.set_header_uid(STAGING_PATH, existing_uid)
+		if not uid_error.is_empty():
+			_remove_staging()
+			return {"ok": false, "reason": "stage: %s" % uid_error}
+	var text: String = FileAccess.get_file_as_string(STAGING_PATH)
+	_remove_staging()
+
+	var no_swaps: Array[Dictionary] = []
+	var staged: Array[String] = [path]
+	var stage: Dictionary = GSTSafeWrite.stage_bytes(path, text.to_utf8_buffer())
+	if not stage["ok"]:
+		return {"ok": false, "reason": _rolled_back(String(stage["reason"]), no_swaps, staged)}
+	var swap: Dictionary = GSTSafeWrite.replace(path)
+	var swaps: Array[Dictionary] = []
+	if swap["ok"] or swap["backed_up"]:
+		swaps.append(swap)
+	if not swap["ok"]:
+		return {"ok": false, "reason": _rolled_back(String(swap["reason"]), swaps, staged)}
+	var finished: Dictionary = GSTSafeWrite.finish(swaps)
+	return {"ok": true, "reason": finished["reason"]}
+
+
+static func _remove_staging() -> void:
+	if FileAccess.file_exists(STAGING_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGING_PATH))
+
+
+static func _rolled_back(reason: String, swaps: Array[Dictionary], staged: Array[String]) -> String:
+	var rolled: Dictionary = GSTSafeWrite.rollback(swaps, staged)
+	if rolled["ok"]:
+		return reason
+	return "%s; %s" % [reason, rolled["reason"]]
+
+
+## Every path `_unwritten_entries` finds across the stack's layers.
+static func _missing_paths(stack: GSTStack) -> Array[String]:
+	var paths: Array[String] = []
+	for layer: GSTLayer in stack.layers:
+		for missing_path: Variant in _unwritten_entries(layer).values():
+			paths.append(String(missing_path))
+	return paths
+
+
+## `layer.missing_params` entries whose key is not already a `params` key.
+static func _unwritten_entries(layer: GSTLayer) -> Dictionary:
+	var entries: Dictionary = {}
+	for param_name: Variant in layer.missing_params.keys():
+		if not layer.params.has(param_name):
+			entries[String(param_name)] = String(layer.missing_params[param_name])
+	return entries
+
+
+## `{ok, text, reason}`: `text` with the ext_resource lines, the `params`
+## entries and the `load_steps` count of every layer's unwritten
+## `missing_params` added. Engines differ in what they write for a layer's
+## `params`: `4.4` writes `params = {}` for an empty one, `4.6.2` and `4.7`
+## omit the line, and a non-empty one is a multi-line dictionary on all three.
+static func _inject_missing_params(text: String, stack: GSTStack) -> Dictionary:
+	var lines: Array[String] = []
+	lines.assign(text.split("\n"))
+	var new_ids: Array[String] = []
+	var ext_lines: Array[String] = []
+	for layer: GSTLayer in stack.layers:
+		var entries: Dictionary = _unwritten_entries(layer)
+		if entries.is_empty():
+			continue
+		var entry_lines: Array[String] = []
+		for param_name: String in entries.keys():
+			var ext_id: String = _unused_ext_id(text, new_ids)
+			new_ids.append(ext_id)
+			ext_lines.append("[ext_resource type=\"Texture2D\" path=\"%s\" id=\"%s\"]" % [String(entries[param_name]).c_escape(), ext_id])
+			entry_lines.append("\"%s\": ExtResource(\"%s\")" % [param_name.c_escape(), ext_id])
+		var failure: String = _add_params_entries(lines, String(layer.id), entry_lines)
+		if not failure.is_empty():
+			return {"ok": false, "text": "", "reason": failure}
+
+	var insert_at: int = 1
+	for i: int in lines.size():
+		if lines[i].begins_with("[ext_resource"):
+			insert_at = i + 1
+	var steps: RegEx = RegEx.create_from_string("load_steps=(\\d+)")
+	var found: RegExMatch = steps.search(lines[0])
+	if found != null:
+		lines[0] = lines[0].replace(found.get_string(0), "load_steps=%d" % (int(found.get_string(1)) + ext_lines.size()))
+	if insert_at == 1:
+		ext_lines.append("")
+	for i: int in ext_lines.size():
+		lines.insert(insert_at + i, ext_lines[i])
+	return {"ok": true, "text": "\n".join(PackedStringArray(lines)), "reason": ""}
+
+
+## An ext_resource id that appears nowhere in `text` and is not in `taken`.
+static func _unused_ext_id(text: String, taken: Array[String]) -> String:
+	var n: int = taken.size() + 1
+	while text.contains("id=\"gst_missing_%d\"" % n) or taken.has("gst_missing_%d" % n):
+		n += 1
+	return "gst_missing_%d" % n
+
+
+## Adds `entry_lines` to the `params` dictionary of the sub_resource block
+## holding `id = &"<layer_id>"`, editing `lines` in place. Returns an error
+## reason, or "" on success.
+static func _add_params_entries(lines: Array[String], layer_id: String, entry_lines: Array[String]) -> String:
+	var id_line: String = "id = &\"%s\"" % layer_id
+	var in_sub_resource: bool = false
+	for i: int in lines.size():
+		if lines[i].begins_with("["):
+			in_sub_resource = lines[i].begins_with("[sub_resource")
+		elif in_sub_resource and lines[i] == id_line:
+			var end: int = i + 1
+			while end < lines.size() and not lines[end].begins_with("["):
+				end += 1
+			return _edit_params(lines, i, end, entry_lines)
+	return "layer %s has no sub_resource block in the saved text" % layer_id
+
+
+## Edits the block lines[id_index .. end) of one layer.
+static func _edit_params(lines: Array[String], id_index: int, end: int, entry_lines: Array[String]) -> String:
+	var joined: String = ",\n".join(PackedStringArray(entry_lines))
+	for i: int in range(id_index, end):
+		if lines[i] == "params = {}":
+			lines[i] = "params = {\n%s\n}" % joined
+			return ""
+		if lines[i] == "params = {":
+			lines[i] = "params = {\n%s," % joined
+			return ""
+		if lines[i].begins_with("params = "):
+			return "layer params line is not a dictionary opening: %s" % lines[i]
+	lines.insert(id_index + 1, "params = {\n%s\n}" % joined)
+	return ""
 
 
 ## Prefix of the string substituted for a missing ExtResource before load;

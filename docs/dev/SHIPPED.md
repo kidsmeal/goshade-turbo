@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- write missing texture paths back on stack save and recovery
 - keep missing texture paths on the layer through load and reopen
 - export shader and material as a staged pair with rollback
 - add staged GSTExportMaterial.build keeping the material uid

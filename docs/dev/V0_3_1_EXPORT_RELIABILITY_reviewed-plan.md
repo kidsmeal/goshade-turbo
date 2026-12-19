@@ -31,7 +31,7 @@ Each item names the phase it blocks. All four resolved by the owner 2026-12-18. 
 
 - **B1, blocks phase `7`.** Decision 52 says `GSTStackIO` routes file operations through `GSTSafeWrite`; decision 51 (owner 2026-12-18) keeps `GSTStackIO.save` on its current write path. The design names no `GSTStackIO` operation for the helper and no `GSTStackIO` fault test.
   - The decision 49 write-back is a second write after `ResourceSaver.save`. A plain `FileAccess.WRITE` rewrite truncates the `.tres` first, the failure class decision 50 removes from export.
-  - Resolved (owner 2026-12-18): the write-back runs only when some layer has a `missing_params` entry and writes the rewritten text through `GSTSafeWrite` (temp file, verify, rename), never a plain `FileAccess.WRITE`. A stack with no missing texture keeps today's single `ResourceSaver.save`. Phase `7` adds a `GSTSafeWrite` fault test for the write-back.
+  - Resolved (owner 2026-12-18): the write-back runs only when some layer has a `missing_params` entry and writes the rewritten text through `GSTSafeWrite` (temp file, verify, rename), never a plain `FileAccess.WRITE`. A stack with no missing texture keeps today's single `ResourceSaver.save`. Phase `7` adds a `GSTSafeWrite` fault test for the write-back. Amended (owner 2026-12-18, phase 7 review): with entries present the whole save is staged in `user://` and replaces the target through `GSTSafeWrite`; a failure leaves the previous `.tres` byte-unchanged (design decision 51 amendment).
 - **B2, blocks phase `8`.** Decision 49: "When the target holds a `missing_params` entry for `property_name`, the undo method ... re-adds the entry." At `commit_property_change` time the entry is already gone: the inspector column calls `target.set` during the gesture (`gst_inspector_column.gd:683`, `:702`, `:949`) and `GSTLayer._set` erases the entry.
   - A no-op gesture (`_gesture_values_equal`, `:937-945`) restores the old value or absence but would leave the entry erased.
   - Resolved (owner 2026-12-18), planner recommendation accepted: the inspector column records the entry at gesture begin (beside `original_present`) and passes it to `commit_property_change` as a new trailing argument `old_missing_path: String = ""`; the undo method and the no-op restore re-add it. Adds `ui/gst_inspector_column.gd` to phase `8`.
@@ -61,7 +61,7 @@ Each item names the phase it blocks. All four resolved by the owner 2026-12-18. 
   - An existing material with no `uid=` is treated as a first export.
   - Phase `4` adds `build` beside the old `write`; phase `5` removes `write` and moves `tests/run_export_render_checks.gd:560` and `tests/test_export_material.gd:312` to `build`.
 - **P4.** `GSTExport.write` order: codegen, overwrite check, `old_defaults`, `preflight([shader, material])`, stage shader, replace shader, `GSTExportMaterial.build` from the shader on disk, stage material, replace material, `finish`, `reload_cached(material)`. Any failure after the first replace calls `rollback`.
-- **P5.** The decision 49 write-back lives in one static function `GSTStackIO.write_missing_params(stack, path) -> String` (error text, empty on success), called by `GSTStackIO.save` and `GSTDocumentRecovery.write_record`. Layer blocks in the saved text are found by the layer's `id = &"<id>"` line (format confirmed in phase `1`). The write-back inserts a `params = {...}` line when the layer block has none (`4.6.2`/`4.7` omit empty params) and replaces the dictionary when present (`4.4` writes `params = {}`; phase `1` `params_text_form`). Injected ids take the form `gst_missing_<n>`, checked against every `id="..."` in the file.
+- **P5.** The decision 49 write-back runs inside `GSTStackIO.save` (amended in the phase 7 fix pass; no separate `write_missing_params`). `GSTDocumentRecovery.write_record` calls `GSTStackIO.save`. With entries present the save is staged in `user://`, the entries are injected there, the existing header `uid=` is carried (`GSTExportMaterial.header_uid`/`set_header_uid`), and the target is replaced through `GSTSafeWrite`. Layer blocks in the saved text are found by the layer's `id = &"<id>"` line (format confirmed in phase `1`). The write-back inserts a `params = {...}` line when the layer block has none (`4.6.2`/`4.7` omit empty params) and replaces the dictionary when present (`4.4` writes `params = {}`; phase `1` `params_text_form`). Injected ids take the form `gst_missing_<n>`, checked against every `id="..."` in the file.
 - **P6.** New unit test files: `tests/test_safe_write.gd`, `tests/test_export_staging.gd`, `tests/test_missing_params.gd`.
 
 ## Verification commands and ownership
@@ -268,14 +268,16 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 7: missing_params write-back on save and recovery
 
-**Status:** pending
+**Status:** ready to commit
 
 **Goal:** `GSTStackIO.save` and `GSTDocumentRecovery.write_record` write each `missing_params` entry back into the `.tres` as an `[ext_resource]` and a `params` reference.
 
 **Files:**
-- `addons/goshade_turbo/io/gst_stack_io.gd` (`write_missing_params`, P5; `save` calls it; the rewritten text goes through `GSTSafeWrite`, B1).
-- `addons/goshade_turbo/ui/gst_document_recovery.gd` (`write_record` calls it after `:61`).
+- `addons/goshade_turbo/io/gst_stack_io.gd` (P5: `save` does the staged write-back through `GSTSafeWrite`, B1 as amended).
+- `addons/goshade_turbo/ui/gst_document_recovery.gd` (`write_record` calls `GSTStackIO.save`).
+- `addons/goshade_turbo/io/gst_export_material.gd` (`header_uid`/`set_header_uid` made public for the stack save).
 - `tests/test_missing_params.gd`.
+- `addons/goshade_turbo/ui/gst_main_panel.gd` (phase 7 review: show a save `reason` on `ok = true`).
 
 **Amendment (phase 5 review):** also add a `remove` fault step to `GSTSafeWrite.fault` (fails the `n`th `.gst_bak` removal in `finish`; `addons/goshade_turbo/io/gst_safe_write.gd`) and a B4 test in `tests/test_export_staging.gd`: export succeeds, `leftover_backups` names the `.gst_bak`, `reason` holds `was not removed`, the next export refuses naming it.
 
@@ -294,7 +296,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 **Blockers:** G1.
 
-**Wires:** `GSTStackIO.write_missing_params` from `GSTStackIO.save` and `GSTDocumentRecovery.write_record`.
+**Wires:** the staged write-back from `GSTStackIO.save`; `GSTDocumentRecovery.write_record` calls `GSTStackIO.save`.
 
 ## Phase 8: missing_params through duplicate, undo and fingerprint
 
@@ -377,6 +379,8 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 | re-export keeps material `uid=` | `tests/test_export_staging.gd`, `file_facts` |
 | panel refusal on material staging failure | editor smoke `6` |
 | editor scan ignores `.gst_tmp`/`.gst_bak` | `file_facts` |
+
+**Added (phase 7 review):** an editor run saves a new stack with a missing texture, calls `update_file`, and records whether the `.tres` header gets a `uid=` (a `user://` staging save writes none).
 
 **Exit criteria:** every run exits `0` with no `ERROR:`, `SCRIPT ERROR` or `Parse error` line outside the probes; `project.godot` `config/features` reads `"4.4"`; no manifest churn. Version bump and tag are outside this plan.
 

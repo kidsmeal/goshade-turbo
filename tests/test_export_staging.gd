@@ -202,6 +202,32 @@ func test_failed_restore_keeps_the_backup_and_the_next_export_refuses_it() -> vo
 	_clean(shader_path)
 
 
+func test_a_backup_that_cannot_be_removed_is_reported_and_the_next_export_refuses_it() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var shader_path: String = _shader_path("remove_bak")
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	_prepare(lib, shader_path, "both")
+	GSTSafeWrite.clear_fault()
+	GSTSafeWrite.fault = {"step": "remove", "n": 1}
+	var result: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
+	GSTSafeWrite.clear_fault()
+	var shader_bak: String = shader_path + GSTSafeWrite.BAK_SUFFIX
+	assert_true(result["ok"], "the export succeeds: %s" % result["reason"])
+	var expected: GSTCodegenResult = GSTExport.build(_clouds(lib), lib)
+	assert_eq(FileAccess.get_file_as_string(shader_path), expected.code, "the new shader is on disk")
+	assert_eq(result["leftover_backups"], [shader_bak] as Array[String], "leftover_backups names the backup")
+	assert_true(String(result["reason"]).contains("was not removed"), "reason holds the removal error: %s" % result["reason"])
+	assert_true(String(result["reason"]).contains(shader_bak), "reason names the backup: %s" % result["reason"])
+	assert_true(FileAccess.file_exists(shader_bak), "the backup is still on disk")
+	assert_false(FileAccess.file_exists(material_path + GSTSafeWrite.BAK_SUFFIX), "the material backup was removed")
+
+	var refused: Dictionary = GSTExport.write(_clouds(lib), lib, shader_path, true)
+	assert_false(refused["ok"], "the next export refuses")
+	assert_true(String(refused["reason"]).contains(shader_bak), "the refusal names the backup: %s" % refused["reason"])
+	assert_true(FileAccess.file_exists(shader_bak), "the refusal leaves the backup in place")
+	_clean(shader_path)
+
+
 func test_a_leftover_tmp_beside_a_target_is_removed_by_the_export() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var shader_path: String = _shader_path("stale_tmp")
