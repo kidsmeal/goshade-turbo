@@ -20,6 +20,9 @@ const MATERIAL_SUFFIX: String = "_material.tres"
 const PARAM_PREFIX: String = "shader_parameter/"
 ## Relative above magnitude 1. Two causes need it: float32 rounding (a renderer-saved 33.1 differs from the text default by 1.5e-6) and Godot 4.4 writing `.tres` floats at 6 significant digits (-1.5707963 reads back as -1.5708).
 const FLOAT_TOLERANCE: float = 1e-5
+## Staging file `build` saves to; user:// keeps the editor from scanning it.
+const STAGING_PATH: String = "user://gst_export_material_staging.tres"
+const _UID_PATTERN: String = " uid=\"(uid://[^\"]*)\""
 const _UNIFORM_PATTERN: String = "^\\s*uniform\\s+(\\w+)\\s+(\\w+)\\s*(?::[^=;]*)?=\\s*([^;]+);"
 
 
@@ -78,6 +81,104 @@ static func write(stack: GSTStack, library: GSTLibrary, shader_path: String, old
 	if ResourceLoader.has_cached(path):
 		ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REPLACE)
 	return {"ok": true, "reason": "", "path": path}
+
+
+## `{ok, reason, path, bytes}`. Builds the material text `write` would save, without
+## touching `path`: saved to `STAGING_PATH` (user://), filtered by
+## `_keep_only_params`, given the `uid=` of the material already at `path`
+## (a staged `user://` save writes none on any engine), loaded with
+## `CACHE_MODE_IGNORE` as the verify step, then read back as `bytes`. The
+## staging file is removed on every outcome. A material with no `uid=` is a
+## first export. Wired-by: phase 5.
+static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old_defaults: Dictionary = {}) -> Dictionary:
+	var path: String = material_path(shader_path)
+	var failed: Dictionary = {"ok": false, "reason": "", "path": path, "bytes": PackedByteArray()}
+	if not FileAccess.file_exists(shader_path):
+		failed["reason"] = "%s does not exist" % shader_path
+		return failed
+	var shader: Shader = ResourceLoader.load(shader_path, "Shader", ResourceLoader.CACHE_MODE_IGNORE) as Shader
+	if shader == null:
+		failed["reason"] = "%s did not load as a Shader" % shader_path
+		return failed
+
+	var found_on_disk: Dictionary = _user_params_on_disk(path, old_defaults)
+	var existing_uid: String = ""
+	var material: ShaderMaterial = null
+	if FileAccess.file_exists(path):
+		existing_uid = _header_uid(FileAccess.get_file_as_string(path))
+		material = ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+	if material == null:
+		material = ShaderMaterial.new()
+	material.shader = shader
+
+	var uniform_names: Dictionary = {}
+	for uniform: Dictionary in shader.get_shader_uniform_list():
+		uniform_names[String(uniform["name"])] = true
+	var textures: Dictionary = _texture_params(stack, library)
+	for uniform_name: String in textures:
+		material.set_shader_parameter(uniform_name, textures[uniform_name] if uniform_names.has(uniform_name) else null)
+
+	_remove_staging()
+	var save_error: Error = ResourceSaver.save(material, STAGING_PATH)
+	if save_error != OK:
+		_remove_staging()
+		failed["reason"] = "cannot stage %s: %s" % [path, error_string(save_error)]
+		return failed
+	var allowed: Dictionary = found_on_disk.duplicate()
+	allowed.merge(textures)
+	var filter_error: String = _keep_only_params(STAGING_PATH, allowed)
+	if filter_error.is_empty():
+		filter_error = _set_header_uid(STAGING_PATH, existing_uid)
+	if not filter_error.is_empty():
+		_remove_staging()
+		failed["reason"] = filter_error
+		return failed
+	var verified: ShaderMaterial = ResourceLoader.load(STAGING_PATH, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(STAGING_PATH)
+	_remove_staging()
+	if verified == null or verified.shader == null:
+		failed["reason"] = "verify: staged %s did not load as a ShaderMaterial with a shader" % path
+		return failed
+	return {"ok": true, "reason": "", "path": path, "bytes": bytes}
+
+
+## Reloads `path` in place when it is in the resource cache, so a material
+## instance a scene holds sees the new file. Wired-by: phase 5.
+static func reload_cached(path: String) -> void:
+	if ResourceLoader.has_cached(path):
+		ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REPLACE)
+
+
+static func _remove_staging() -> void:
+	if FileAccess.file_exists(STAGING_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGING_PATH))
+
+
+## `uid://...` in the `[gd_resource ...]` line of `text`, or empty.
+static func _header_uid(text: String) -> String:
+	var found: RegExMatch = RegEx.create_from_string(_UID_PATTERN).search(text.get_slice("\n", 0))
+	return found.get_string(1) if found != null else ""
+
+
+## Rewrites the `uid=` attribute of the `[gd_resource ...]` line of the file at
+## `path` to `uid` (inserted when absent, dropped when `uid` is empty). Returns
+## an error text, empty on success.
+static func _set_header_uid(path: String, uid: String) -> String:
+	var text: String = FileAccess.get_file_as_string(path)
+	var newline: int = text.find("\n")
+	var header: String = text.substr(0, newline) if newline >= 0 else text
+	var rest: String = text.substr(newline) if newline >= 0 else ""
+	header = RegEx.create_from_string(_UID_PATTERN).sub(header, "", true)
+	if not uid.is_empty():
+		if not header.ends_with("]"):
+			return "cannot set uid: %s has no [gd_resource] header" % path
+		header = "%s uid=\"%s\"]" % [header.trim_suffix("]"), uid]
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return "cannot rewrite %s: %s" % [path, error_string(FileAccess.get_open_error())]
+	file.store_string(header + rest)
+	file.close()
+	return ""
 
 
 ## Uniform name -> default Variant (float, int, bool, Vector2, Vector3, Color)

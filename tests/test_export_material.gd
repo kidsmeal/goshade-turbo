@@ -471,3 +471,175 @@ func test_default_comparison_covers_six_significant_digit_text() -> void:
 	_remove(path)
 	assert_false(found.has("a"), "4.4 six-digit -1.5708 equals the text default -1.5707963 and is dropped")
 	assert_true(found.has("b"), "-1.5700 differs from -1.5707963 and is kept")
+
+
+## Phase 4 (V0_3_1 plan): GSTExportMaterial.build.
+const STAGING_PATH: String = "user://gst_export_material_staging.tres"
+const TEST_UID: String = "uid://gsttestbuild01"
+
+
+## Bytes as text with the header `uid=` and the per-save random ext_resource ids removed.
+func _without_uid(bytes: PackedByteArray) -> String:
+	var text: String = RegEx.create_from_string(" uid=\"[^\"]*\"").sub(bytes.get_string_from_utf8(), "", false)
+	text = RegEx.create_from_string(" id=\"[^\"]*\"").sub(text, "", true)
+	return RegEx.create_from_string("ExtResource\\(\"[^\"]*\"\\)").sub(text, "ExtResource", true)
+
+
+func _header_line(bytes: PackedByteArray) -> String:
+	return bytes.get_string_from_utf8().split("\n")[0]
+
+
+func _old_defaults(shader_path: String) -> Dictionary:
+	return GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(shader_path))
+
+
+func _assert_build_matches_write(stack: GSTStack, lib: GSTLibrary, shader_path: String, label: String) -> void:
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var defaults: Dictionary = _old_defaults(shader_path)
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, defaults)
+	assert_true(built["ok"], "%s: build ok: %s" % [label, built["reason"]])
+	var written: Dictionary = GSTExportMaterial.write(stack, lib, shader_path, defaults)
+	assert_true(written["ok"], "%s: write ok: %s" % [label, written["reason"]])
+	assert_eq(built["path"], material_path, "%s: build path" % label)
+	assert_eq(_without_uid(built["bytes"]), _without_uid(FileAccess.get_file_as_bytes(material_path)), "%s: build bytes equal write bytes apart from uid" % label)
+
+
+func test_build_bytes_equal_write_bytes_for_clouds() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_clouds")
+	GSTExport.write(stack, lib, shader_path, true)
+	_assert_build_matches_write(stack, lib, shader_path, "clouds")
+
+
+func test_build_bytes_equal_write_bytes_for_a_stack_without_a_texture() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	var layer: GSTLayer = GSTStackOps.add_layer(stack, "color/fill", GSTLayer.Kind.COLOR, false)
+	stack.output_color = layer.id
+	var shader_path: String = _fresh("build_notex")
+	GSTExport.write(stack, lib, shader_path, true)
+	_assert_build_matches_write(stack, lib, shader_path, "no texture")
+
+
+func test_build_bytes_equal_write_bytes_with_a_user_param_on_disk() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_userparam")
+	GSTExport.write(stack, lib, shader_path, true)
+	var slider: Dictionary = _first_float_slider(stack, lib, shader_path)
+	_save_editor_material(shader_path, {slider["name"]: float(slider["default"]) + 0.37})
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	assert_true((built["bytes"] as PackedByteArray).get_string_from_utf8().contains("shader_parameter/%s = " % slider["name"]), "the user param is in the built bytes")
+	_assert_build_matches_write(stack, lib, shader_path, "user param")
+
+
+func test_build_keeps_the_uid_of_an_existing_material() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_uid")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var text: String = FileAccess.get_file_as_string(material_path)
+	assert_true(text.contains(" format=3"), "header has the format attribute the test edits")
+	var edited: FileAccess = FileAccess.open(material_path, FileAccess.WRITE)
+	edited.store_string(text.replace(" format=3", " format=3 uid=\"%s\"" % TEST_UID))
+	edited.close()
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	var header: String = _header_line(built["bytes"])
+	assert_true(header.contains("uid=\"%s\"" % TEST_UID), "header keeps the existing uid: %s" % header)
+	assert_eq(header.count("uid="), 1, "one uid attribute")
+	assert_true(header.begins_with("[gd_resource ") and header.ends_with("]"), "header stays one bracketed line: %s" % header)
+
+
+func test_build_treats_a_material_without_uid_as_a_first_export() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_nouid")
+	GSTExport.write(stack, lib, shader_path, true)
+	assert_false(_header_line(FileAccess.get_file_as_bytes(GSTExportMaterial.material_path(shader_path))).contains("uid="), "the user:// save wrote no uid (phase 1 uid_user_save)")
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	assert_false(_header_line(built["bytes"]).contains("uid="), "no uid invented for a first export")
+
+
+func test_build_for_a_first_export_writes_no_uid() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_first")
+	GSTExport.write(stack, lib, shader_path, true)
+	_remove(GSTExportMaterial.material_path(shader_path))
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, {})
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	assert_false(_header_line(built["bytes"]).contains("uid="), "no material on disk: no uid")
+	assert_false(FileAccess.file_exists(GSTExportMaterial.material_path(shader_path)), "build wrote no target")
+
+
+func test_build_leaves_the_target_material_untouched() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_untouched")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var bytes_before: PackedByteArray = FileAccess.get_file_as_bytes(material_path)
+	var time_before: int = FileAccess.get_modified_time(material_path)
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	assert_eq(FileAccess.get_file_as_bytes(material_path), bytes_before, "target bytes unchanged")
+	assert_eq(FileAccess.get_modified_time(material_path), time_before, "target modified time unchanged")
+
+
+func test_build_removes_its_staging_file() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_staging")
+	GSTExport.write(stack, lib, shader_path, true)
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok: %s" % built["reason"])
+	assert_false(FileAccess.file_exists(STAGING_PATH), "no staging file after a successful build")
+	var refused: Dictionary = GSTExportMaterial.build(stack, lib, "%s/missing_dir/nothing.gdshader" % DIR)
+	assert_false(refused["ok"], "a missing shader refuses")
+	assert_false(FileAccess.file_exists(STAGING_PATH), "no staging file after a failed build")
+
+
+func test_build_removes_a_stale_staging_file() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_stale_staging")
+	GSTExport.write(stack, lib, shader_path, true)
+	var stale: FileAccess = FileAccess.open(STAGING_PATH, FileAccess.WRITE)
+	stale.store_string("stale")
+	stale.close()
+	var built: Dictionary = GSTExportMaterial.build(stack, lib, shader_path, _old_defaults(shader_path))
+	assert_true(built["ok"], "build ok over a stale staging file: %s" % built["reason"])
+	assert_false(FileAccess.file_exists(STAGING_PATH), "staging file removed")
+
+
+func test_build_refuses_a_missing_shader() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var result: Dictionary = GSTExportMaterial.build(_clouds(lib), lib, "%s/missing_dir/nothing.gdshader" % DIR)
+	assert_false(result["ok"], "a shader that does not exist refuses")
+	assert_false(String(result["reason"]).is_empty(), "reason given")
+	assert_eq((result["bytes"] as PackedByteArray).size(), 0, "no bytes returned")
+
+
+func test_reload_cached_replaces_a_cached_material() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	var shader_path: String = _fresh("build_reload")
+	GSTExport.write(stack, lib, shader_path, true)
+	var material_path: String = GSTExportMaterial.material_path(shader_path)
+	var texture_uniform: String = (_uniform_split(stack, lib)["texture"] as Array)[0]
+	var cached: ShaderMaterial = ResourceLoader.load(material_path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REUSE) as ShaderMaterial
+	var replacement: GradientTexture1D = GradientTexture1D.new()
+	replacement.gradient = Gradient.new()
+	var replacement_path: String = "%s/build_reload_replacement.tres" % DIR
+	assert_eq(ResourceSaver.save(replacement, replacement_path), OK, "replacement texture saved")
+	var edited: ShaderMaterial = _load_material(material_path)
+	edited.set_shader_parameter(texture_uniform, load(replacement_path))
+	assert_eq(ResourceSaver.save(edited, material_path), OK, "material rewritten with another texture")
+	GSTExportMaterial.reload_cached(material_path)
+	assert_eq((cached.get_shader_parameter(texture_uniform) as Texture2D).resource_path, replacement_path, "cached instance reloaded in place")
+	GSTExportMaterial.reload_cached("%s/never_loaded_material.tres" % DIR)

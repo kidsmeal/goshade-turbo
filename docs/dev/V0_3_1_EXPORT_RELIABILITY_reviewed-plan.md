@@ -177,7 +177,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 4: Material builder through user:// staging
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Add `GSTExportMaterial.build` (P3), which returns verified material bytes with the existing `uid=` kept, without touching the target.
 
