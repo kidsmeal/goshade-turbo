@@ -882,6 +882,7 @@ func _run_phase6(plugin: EditorPlugin) -> void:
 	await _run_phase6_export_dialog_opens(plugin, panel)
 	await _run_phase6_open(plugin, panel, stack_path, ids)
 	await _run_phase6_export_and_overwrite_gate(plugin, panel, export_path)
+	await _run_phase6_export_refusal(plugin, panel, export_path)
 	await _run_phase6_reopen(plugin, panel, export_path, ids)
 	await _run_phase6_headerless_reopen_refusal(plugin, panel, headerless_path)
 	await _run_phase6_older_export(plugin, panel, older_path)
@@ -1025,6 +1026,27 @@ func _run_phase6_export_and_overwrite_gate(plugin: EditorPlugin, panel: GSTMainP
 	var overwritten: bool = _read_file(export_path) != mutated_text
 	var dialog_hidden: bool = not panel.is_overwrite_dialog_visible()
 	_check("7", overwritten and dialog_hidden, "_on_overwrite_confirmed overwrites: overwritten=%s (expect true) dialog_hidden=%s (expect true)" % [overwritten, dialog_hidden])
+
+
+## Item 7b (V0_3_1 decision 50): a fault on the second staged file (the
+## material) makes Export refuse. The reason shows under `Export` and the
+## shader keeps the bytes it held before the export.
+func _run_phase6_export_refusal(plugin: EditorPlugin, panel: GSTMainPanel, export_path: String) -> void:
+	var before: String = _read_file(export_path)
+	var mutated: String = _mutate_body_line(before)
+	_write_file(export_path, mutated)
+	GSTSafeWrite.clear_fault()
+	GSTSafeWrite.fault = {"step": "stage", "n": 2}
+	var result: Dictionary = await panel.export_to_path(export_path, true)
+	GSTSafeWrite.clear_fault()
+	await plugin.get_tree().process_frame
+	var reason: String = String(result.get("reason", ""))
+	var message: String = panel.get_message_label().text
+	var refused: bool = not result["ok"] and not reason.is_empty() and message == "Export: %s" % reason
+	var shader_unchanged: bool = _read_file(export_path) == mutated
+	var no_leftovers: bool = not FileAccess.file_exists(export_path + GSTSafeWrite.TMP_SUFFIX) and not FileAccess.file_exists(export_path + GSTSafeWrite.BAK_SUFFIX)
+	_check("7b", refused and shader_unchanged and no_leftovers, "material staging fault: refused=%s message='%s' shader_unchanged=%s no_leftovers=%s" % [refused, message, shader_unchanged, no_leftovers])
+	_write_file(export_path, before)
 
 
 ## Item 8: _on_reopen_shader_file_selected rebuilds a stack with the same
@@ -1643,16 +1665,15 @@ func _run_phase7_history_anchor_reopen_shader(plugin: EditorPlugin, panel: GSTMa
 
 
 func _cleanup_phase6_files(paths: Array[String]) -> void:
+	GSTSafeWrite.clear_fault()
 	for path: String in paths:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
-		var uid_path: String = path + ".uid"
-		if FileAccess.file_exists(uid_path):
-			DirAccess.remove_absolute(uid_path)
+		var targets: Array[String] = [path]
 		if path.ends_with(".gdshader"):
-			var material_file: String = GSTExportMaterial.material_path(path)
-			if FileAccess.file_exists(material_file):
-				DirAccess.remove_absolute(material_file)
+			targets.append(GSTExportMaterial.material_path(path))
+		for target: String in targets:
+			for suffix: String in ["", ".uid", GSTSafeWrite.TMP_SUFFIX, GSTSafeWrite.BAK_SUFFIX]:
+				if FileAccess.file_exists(target + suffix):
+					DirAccess.remove_absolute(target + suffix)
 
 
 func _read_file(path: String) -> String:

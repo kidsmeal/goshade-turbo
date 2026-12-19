@@ -64,6 +64,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3) -> fixed in phase 12
 - [ ] docs/canon/codegen.md:71, docs/USAGE.md:250-252, docs/dev/V0_3_DESIGN_reviewed.md decision 41: say a value "equal to" the old default is dropped; code drops values within relative `1e-5` (phase 13, v0.3)
 - [ ] docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md:38: "whether a `user://` save writes a uid at all" is answered (no, all three engines); "a first export keeps the uid `ResourceSaver` wrote" means no `uid=` in the file (phase 1, v0.3.1 export reliability)
+- [ ] docs/canon/codegen.md:70: says a material failure leaves the shader written and cites `GSTExportMaterial.write`; export now refuses and rolls back (phase 5, v0.3.1 export reliability)
+- [ ] docs/USAGE.md:255: `Material not written` behavior removed; scheduled in plan phase 9 (phase 5, v0.3.1 export reliability)
 
 ## Deferred review notes
 

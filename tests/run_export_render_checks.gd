@@ -557,10 +557,16 @@ func _run_schema3_regression_case(library: GSTLibrary, sprite_texture: Texture2D
 	if not write_result["ok"]:
 		_print_case(case_name, false, -1.0, ["re-export: %s" % write_result["reason"]])
 		return false
-	var old_material_result: Dictionary = GSTExportMaterial.write(stack, library, old_path)
+	var old_material_result: Dictionary = GSTExportMaterial.build(stack, library, old_path)
 	if not old_material_result["ok"]:
 		_print_case(case_name, false, -1.0, ["old export material: %s" % old_material_result["reason"]])
 		return false
+	var old_material_file: FileAccess = FileAccess.open(old_material_result["path"], FileAccess.WRITE)
+	if old_material_file == null:
+		_print_case(case_name, false, -1.0, ["old export material: cannot open %s for writing" % old_material_result["path"]])
+		return false
+	old_material_file.store_buffer(old_material_result["bytes"])
+	old_material_file.close()
 	var old_material: ShaderMaterial = _material_from_path(old_path, reasons)
 	var new_material: ShaderMaterial = _material_from_path(new_path, reasons)
 	if old_material == null or new_material == null:

@@ -2,7 +2,7 @@
 class_name GSTExportMaterial
 extends RefCounted
 
-## Writes `<name>_material.tres` beside an exported `<name>.gdshader`: a
+## Builds `<name>_material.tres` for an exported `<name>.gdshader`: a
 ## ShaderMaterial on that shader holding the stack's texture params and
 ## nothing else (V0_3 decision 41). ResourceSaver writes one `shader_parameter/`
 ## line per declared uniform (the shader default under a renderer, `null`
@@ -14,7 +14,8 @@ extends RefCounted
 ## default is dropped too. A uniform absent from `old_defaults` (first export,
 ## or not in the old shader) keeps any non-null disk value. A param whose uniform is no longer in
 ## the shader is dropped (ResourceSaver does not write it). A material already
-## in the resource cache is reloaded in place after the save.
+## in the resource cache is reloaded in place by `reload_cached` once
+## GSTExport has replaced the file.
 
 const MATERIAL_SUFFIX: String = "_material.tres"
 const PARAM_PREFIX: String = "shader_parameter/"
@@ -31,65 +32,15 @@ static func material_path(shader_path: String) -> String:
 	return "%s%s" % [shader_path.get_basename(), MATERIAL_SUFFIX]
 
 
-## `{ok, reason, path}`. `shader_path` must already hold the exported shader.
-## A missing or unparsable shader, or a failed save, refuses with `ok = false`.
-## `old_defaults` is `shader_defaults` of the shader text the export replaced.
-static func write(stack: GSTStack, library: GSTLibrary, shader_path: String, old_defaults: Dictionary = {}) -> Dictionary:
-	var path: String = material_path(shader_path)
-	if not FileAccess.file_exists(shader_path):
-		return {"ok": false, "reason": "%s does not exist" % shader_path, "path": path}
-	var shader: Shader = ResourceLoader.load(shader_path, "Shader", ResourceLoader.CACHE_MODE_IGNORE) as Shader
-	if shader == null:
-		return {"ok": false, "reason": "%s did not load as a Shader" % shader_path, "path": path}
-
-	var found_on_disk: Dictionary = _user_params_on_disk(path, old_defaults)
-	var material: ShaderMaterial = null
-	if FileAccess.file_exists(path):
-		material = ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
-	if material == null:
-		material = ShaderMaterial.new()
-	material.shader = shader
-
-	var uniform_names: Dictionary = {}
-	for uniform: Dictionary in shader.get_shader_uniform_list():
-		uniform_names[String(uniform["name"])] = true
-	var textures: Dictionary = _texture_params(stack, library)
-	for uniform_name: String in textures:
-		material.set_shader_parameter(uniform_name, textures[uniform_name] if uniform_names.has(uniform_name) else null)
-
-	# Probe writability first: a failing ResourceSaver.save prints an engine
-	# "ERROR: Cannot save file" instead of returning a readable reason.
-	var existed: bool = FileAccess.file_exists(path)
-	var probe: FileAccess = FileAccess.open(path, FileAccess.READ_WRITE if existed else FileAccess.WRITE)
-	if probe == null:
-		return {"ok": false, "reason": "cannot open %s for writing: %s" % [path, error_string(FileAccess.get_open_error())], "path": path}
-	probe.close()
-	if not existed:
-		DirAccess.remove_absolute(path)
-
-	var save_error: Error = ResourceSaver.save(material, path)
-	if save_error != OK:
-		if not existed:
-			DirAccess.remove_absolute(path)
-		return {"ok": false, "reason": "cannot write %s: %s" % [path, error_string(save_error)], "path": path}
-
-	var allowed: Dictionary = found_on_disk.duplicate()
-	allowed.merge(textures)
-	var filter_error: String = _keep_only_params(path, allowed)
-	if not filter_error.is_empty():
-		return {"ok": false, "reason": filter_error, "path": path}
-	if ResourceLoader.has_cached(path):
-		ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REPLACE)
-	return {"ok": true, "reason": "", "path": path}
-
-
-## `{ok, reason, path, bytes}`. Builds the material text `write` would save, without
+## `{ok, reason, path, bytes}`. `shader_path` must already hold the exported
+## shader. Builds the material text for `GSTExport.write` to stage, without
 ## touching `path`: saved to `STAGING_PATH` (user://), filtered by
 ## `_keep_only_params`, given the `uid=` of the material already at `path`
 ## (a staged `user://` save writes none on any engine), loaded with
 ## `CACHE_MODE_IGNORE` as the verify step, then read back as `bytes`. The
 ## staging file is removed on every outcome. A material with no `uid=` is a
-## first export. Wired-by: phase 5.
+## first export. A missing or unparsable shader refuses.
+## `old_defaults` is `shader_defaults` of the shader text the export replaced.
 static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old_defaults: Dictionary = {}) -> Dictionary:
 	var path: String = material_path(shader_path)
 	var failed: Dictionary = {"ok": false, "reason": "", "path": path, "bytes": PackedByteArray()}
@@ -143,7 +94,7 @@ static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old
 
 
 ## Reloads `path` in place when it is in the resource cache, so a material
-## instance a scene holds sees the new file. Wired-by: phase 5.
+## instance a scene holds sees the new file.
 static func reload_cached(path: String) -> void:
 	if ResourceLoader.has_cached(path):
 		ResourceLoader.load(path, "ShaderMaterial", ResourceLoader.CACHE_MODE_REPLACE)

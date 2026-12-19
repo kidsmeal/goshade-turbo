@@ -14,17 +14,26 @@ static func build(stack: GSTStack, library: GSTLibrary) -> GSTCodegenResult:
 
 
 ## `{ok, reason, needs_confirmation, older}` plus `code` (the written text),
-## `material_path`, `material_ok` and `material_reason` on success: after the
-## shader write, GSTExportMaterial writes `<name>_material.tres` beside it, and
-## a material failure leaves `ok` true. The replaced shader's uniform defaults
-## are read first and passed along (decision 41). A codegen failure refuses with nothing written. When `path`
-## exists and `confirm_overwrite` is false, a body that differs from a fresh
-## codegen of its own header, or an export from an older codegen revision
-## (`older`), refuses with `needs_confirmation = true`.
+## `material_path` and `leftover_backups` on success. The shader and
+## `<name>_material.tres` change together or not at all (V0_3_1 decisions 50
+## and 51): each is staged and verified through GSTSafeWrite, the shader is
+## replaced, the material is built from that shader on disk and replaced, and
+## any failure after the first replace restores both. Any refusal or failure is
+## `ok = false` with `reason`, both files keep their previous bytes, and no
+## `.gst_tmp` is left. A failed restore keeps a `.gst_bak` and names it in
+## `reason`; GSTSafeWrite.preflight then refuses every later export of that
+## path until the backup is moved or deleted. When both files are replaced and
+## a `.gst_bak` cannot be removed, `ok` stays true, `leftover_backups` lists
+## the backups and `reason` carries the removal error. The replaced shader's
+## uniform defaults are read first and passed along (decision 41). A codegen
+## failure refuses with nothing written. When `path` exists and
+## `confirm_overwrite` is false, a body that differs from a fresh codegen of
+## its own header, or an export from an older codegen revision (`older`),
+## refuses with `needs_confirmation = true`.
 static func write(stack: GSTStack, library: GSTLibrary, path: String, confirm_overwrite: bool) -> Dictionary:
 	var result: GSTCodegenResult = build(stack, library)
 	if not result.ok():
-		return {"ok": false, "reason": result.error, "needs_confirmation": false, "older": false}
+		return _refused(result.error)
 
 	if FileAccess.file_exists(path) and not confirm_overwrite:
 		var check_result: Dictionary = GSTOverwriteCheck.check(path, library)
@@ -34,21 +43,59 @@ static func write(stack: GSTStack, library: GSTLibrary, path: String, confirm_ov
 	var old_defaults: Dictionary = {}
 	if FileAccess.file_exists(path):
 		old_defaults = GSTExportMaterial.shader_defaults(FileAccess.get_file_as_string(path))
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return {
-			"ok": false,
-			"reason": "cannot open %s for writing: %s" % [path, error_string(FileAccess.get_open_error())],
-			"needs_confirmation": false,
-			"older": false,
-		}
-	file.store_string(result.code)
-	file.close()
-	var material_result: Dictionary = GSTExportMaterial.write(stack, library, path, old_defaults)
+
+	var material_path: String = GSTExportMaterial.material_path(path)
+	var targets: Array[String] = [path, material_path]
+	var preflight: Dictionary = GSTSafeWrite.preflight(targets)
+	if not preflight["ok"]:
+		return _refused(preflight["reason"])
+
+	var staged: Array[String] = []
+	var replaced: Array[Dictionary] = []
+	var shader_stage: Dictionary = GSTSafeWrite.stage_bytes(path, result.code.to_utf8_buffer())
+	staged.append(path)
+	if not shader_stage["ok"]:
+		return _roll_back(shader_stage["reason"], replaced, staged)
+	var shader_swap: Dictionary = GSTSafeWrite.replace(path)
+	if shader_swap["ok"] or shader_swap["backed_up"]:
+		replaced.append(shader_swap)
+	if not shader_swap["ok"]:
+		return _roll_back(shader_swap["reason"], replaced, staged)
+
+	var built: Dictionary = GSTExportMaterial.build(stack, library, path, old_defaults)
+	if not built["ok"]:
+		return _roll_back(built["reason"], replaced, staged)
+	var material_stage: Dictionary = GSTSafeWrite.stage_bytes(material_path, built["bytes"])
+	staged.append(material_path)
+	if not material_stage["ok"]:
+		return _roll_back(material_stage["reason"], replaced, staged)
+	var material_swap: Dictionary = GSTSafeWrite.replace(material_path)
+	if material_swap["ok"] or material_swap["backed_up"]:
+		replaced.append(material_swap)
+	if not material_swap["ok"]:
+		return _roll_back(material_swap["reason"], replaced, staged)
+
+	var finished: Dictionary = GSTSafeWrite.finish(replaced)
+	GSTExportMaterial.reload_cached(material_path)
+	var leftover_backups: Array[String] = []
+	leftover_backups.assign(finished["backups"])
 	return {
-		"ok": true, "reason": "", "needs_confirmation": false, "older": false, "code": result.code,
-		"material_path": material_result["path"], "material_ok": material_result["ok"], "material_reason": material_result["reason"],
+		"ok": true, "reason": finished["reason"], "needs_confirmation": false, "older": false, "code": result.code,
+		"material_path": material_path, "leftover_backups": leftover_backups,
 	}
+
+
+static func _refused(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason, "needs_confirmation": false, "older": false}
+
+
+## Undoes the replaces and removes the staged tmp files, then returns the
+## failure. A failed restore appends its reason, which names each kept `.gst_bak`.
+static func _roll_back(reason: String, replaced: Array[Dictionary], staged: Array[String]) -> Dictionary:
+	var rolled: Dictionary = GSTSafeWrite.rollback(replaced, staged)
+	if not rolled["ok"]:
+		reason = "%s; %s" % [reason, rolled["reason"]]
+	return _refused(reason)
 
 
 ## Reopens a stack from an exported .gdshader's embedded header.

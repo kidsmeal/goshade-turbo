@@ -203,7 +203,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 5: Export as a staged pair
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** `GSTExport.write` stages, verifies and replaces the shader then the material through `GSTSafeWrite`, rolls back on any failure, and the panel reports a refusal through the existing `Export` branch.
 
@@ -277,6 +277,8 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 - `addons/goshade_turbo/ui/gst_document_recovery.gd` (`write_record` calls it after `:61`).
 - `tests/test_missing_params.gd`.
 
+**Amendment (phase 5 review):** also add a `remove` fault step to `GSTSafeWrite.fault` (fails the `n`th `.gst_bak` removal in `finish`; `addons/goshade_turbo/io/gst_safe_write.gd`) and a B4 test in `tests/test_export_staging.gd`: export succeeds, `leftover_backups` names the `.gst_bak`, `reason` holds `was not removed`, the next export refuses naming it.
+
 **Tests first:**
 - Load, save, reload: the path is in `missing_textures` again and in `missing_params`.
 - Saved text: one `[ext_resource type="Texture2D" path=...]` per entry, no `uid=` attribute, id distinct from every `ResourceSaver` id; `load_steps` per phase `1` result.
@@ -327,6 +329,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 **Goal:** Record the v0.3.1 contracts in user docs, canon and a release-note draft.
 
 **Files:**
+- `docs/canon/codegen.md:70` (material failure rule: export now refuses and restores the pair; phase 5 review).
 - `docs/dev/V0_3_1_RELEASE_NOTES.md` (new: missing texture references survive save, reopen and export; export replaces shader and material together or not at all; `.gst_bak` recovery by hand; `GSTExport.write` result keys removed).
 - `docs/USAGE.md` (`:174-175` missing image keeps its path; `:255-256` replace the `Material not written` text with the refusal and `.gst_bak` behavior).
 - `docs/TESTING.md` (file fact probe command, `file_facts` selector, fault seam note, new unit files).

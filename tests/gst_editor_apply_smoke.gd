@@ -184,7 +184,7 @@ func _run_second_apply(plugin: EditorPlugin, panel: GSTMainPanel, nodes: Diction
 
 ## A texture param change re-exports to the stored path without the dialog.
 ## The material instance already on the node keeps its identity and shows the
-## new texture (CACHE_MODE_REPLACE in GSTExportMaterial.write).
+## new texture (CACHE_MODE_REPLACE in GSTExportMaterial.reload_cached).
 func _run_reexport_after_change(plugin: EditorPlugin, panel: GSTMainPanel, nodes: Dictionary, layer: GSTLayer) -> void:
 	var sprite: Sprite2D = nodes["sprite"]
 	var doc: GSTDocument = panel.get_active_document()
@@ -332,8 +332,9 @@ func _save_toolbar(plugin: EditorPlugin, state: String) -> void:
 
 
 func _cleanup() -> void:
+	GSTSafeWrite.clear_fault()
 	for path: String in [STACK_PATH, SHADER_PATH, GSTExportMaterial.material_path(SHADER_PATH)]:
-		for target: String in [path, path + ".uid"]:
+		for target: String in [path, path + ".uid", path + GSTSafeWrite.TMP_SUFFIX, path + GSTSafeWrite.BAK_SUFFIX]:
 			if FileAccess.file_exists(target):
 				DirAccess.remove_absolute(target)
 

@@ -2012,14 +2012,14 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool, apply_
 		return result
 	doc.export_path = path
 	_refresh_exported_shader(path, result["code"])
-	if result["material_ok"]:
-		if Engine.is_editor_hint():
-			EditorInterface.get_resource_filesystem().update_file(result["material_path"])
-		_set_operation_message_for(doc, "Export", "Wrote %s and %s." % [path.get_file(), String(result["material_path"]).get_file()])
-		if apply_after:
-			await _assign_to_selection(doc, String(result["material_path"]))
-	else:
-		_set_operation_message_for(doc, "Export", "Wrote %s. Material not written: %s" % [path.get_file(), result["material_reason"]])
+	if Engine.is_editor_hint():
+		EditorInterface.get_resource_filesystem().update_file(result["material_path"])
+	var message: String = "Wrote %s and %s." % [path.get_file(), String(result["material_path"]).get_file()]
+	if not (result["leftover_backups"] as Array).is_empty():
+		message += " %s" % result["reason"]
+	_set_operation_message_for(doc, "Export", message)
+	if apply_after:
+		await _assign_to_selection(doc, String(result["material_path"]))
 	return result
 
 
