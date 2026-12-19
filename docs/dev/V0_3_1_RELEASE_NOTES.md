@@ -1,6 +1,6 @@
 # GoShade Turbo v0.3.1 release notes
 
-Status: draft. Source: `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decisions 49 to 52, `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed-plan.md` phases 1 to 9. Version matrix results (phase 10) are not recorded yet. Paste the text below `## Changes to existing exports` into the GitHub release.
+Status: final for tag `v0.3.1`. Source: `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decisions 49 to 52, `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed-plan.md` phases 1 to 10. `release.yml` creates the GitHub release with empty notes; paste the text below `## Changes to existing exports` there.
 
 ## Changes to existing exports
 
@@ -29,6 +29,7 @@ Status: draft. Source: `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision
 - Code that calls `GSTExport.write` and reads `material_ok` or `material_reason` breaks. The bundled `sandbox/` export scripts read neither key.
 - The editor scan ignores `.gst_tmp` and `.gst_bak`: no import, no `.uid` sidecar, no error on `4.4`, `4.6.2`, `4.7` (`docs/dev/SPIKE_NOTES.md`, `### v0.3.1 editor file facts (phase 2)`).
 - `DirAccess.rename_absolute` overwrites an existing file on `4.4`, `4.6.2`, `4.7` on Windows (`docs/dev/SPIKE_NOTES.md`, `## v0.3.1 file facts`).
+- Tested on Godot `4.4`, `4.6.2`, `4.7`: unit tests, file fact probe, export render checks on Compatibility, Mobile and Forward+; editor smokes on `4.4` and `4.7` (`docs/dev/EDITOR_SMOKE.md`, v0.3.1 phase 10). CI `tests` has not run on the v0.3.1 commits; it runs on push.
 
 ## Recovering a `.gst_bak`
 
