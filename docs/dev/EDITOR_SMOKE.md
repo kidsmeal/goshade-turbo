@@ -5774,3 +5774,11 @@ Release checklist:
 - Result: exit `0` and `run_file_fact_probe: PASS` on all three. No `res://.gst_probe/` or `user://gst_file_fact_probe/` left. Fact table in `docs/dev/SPIKE_NOTES.md` `## v0.3.1 file facts`.
 - Unit baseline before any addon change, `4.4`: `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit re-run after adding the probe: same line.
 - `.godot/.recovery_mode_lock` removed after each run.
+
+### v0.3.1 phase 2: editor file fact probe (2026-12-18)
+
+- Command, per engine, in an isolated copy synced from the repo (robocopy via PowerShell, `.git` and `.godot` excluded), `--import` once, one `--editor --quit-after 120` warm-up, `editor_layout.cfg` and `project_metadata.cfg` deleted, `APPDATA=C:\Users\atk67\AppData\Local\Temp\gst-v0-3\appdata`, `LOCALAPPDATA=...\localappdata`: `GST_EDITOR_SMOKE=file_facts <godot> --editor --path <copy> --screen 0 --rendering-method gl_compatibility`. Engines: `4.4` (`4c311cbee`), `4.6.2` (`71f334935`), `4.7` (`5b4e0cb0f`, console build).
+- Result: all four items PASS on all three engines, `SMOKE SUMMARY pass=5 fail=0`, exit `0`, `0` `ERROR:` lines in each capture. Table in `docs/dev/SPIKE_NOTES.md` `### v0.3.1 editor file facts (phase 2)`. No G1 trigger.
+- Regression: `GST_EDITOR_SMOKE=ui_apply` on `4.4` still dispatches, `SMOKE SUMMARY pass=41 fail=0`, exit `0`.
+- Unit, `4.4`, before and after the phase 2 diff: `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
+- `.godot/.recovery_mode_lock` removed in the repo and each copy; `project.godot` untouched.

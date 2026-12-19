@@ -159,3 +159,19 @@ Decisions from the table:
 - The saved material carries no `uid=` on any engine for a path without a registered uid. Phase 4 `build` must insert `uid=` into the `[gd_resource ...]` line when the existing material has one, not only replace; insertion loads cleanly (`uid_rewrite_load`). Whether the editor then resolves it is phase 2.
 - `4.6.2` and `4.7` omit default-valued layer properties (`slots`, `label`, `enabled`, `param_links`, `unit`, `exposed`, empty `params`). The decision 49 write-back must insert a `params = {...}` line when the layer block has none, and replace the dictionary when it has one (`4.4`, or a non-empty `params`).
 - A failed `FileAccess.open` prints no `ERROR:` line, so staging failure tests that cause a real open failure do not trip the unit wrapper.
+
+### v0.3.1 editor file facts (phase 2)
+
+Run 2026-12-18 by `GST_EDITOR_SMOKE=file_facts` (`tests/gst_editor_file_facts_probe.gd`), windowed `--editor --screen 0 --rendering-method gl_compatibility`, isolated project copies (`p2proj44`, `p2proj46`, `p2proj47`) after one warm-up launch, isolated `APPDATA` and `LOCALAPPDATA`. Probe files live in `res://gst_file_facts_probe/` (a dot folder is hidden from the scan), removed before quit. Engine `ERROR:`, `WARNING:`, `SCRIPT ERROR` and `Parse error` lines counted in each captured run: `0` on every engine. `0` `WARNING:` lines means the scene resolved the material by uid, not by Godot's text-path fallback, which logs a `WARNING:`. Each run exits `0`, `SMOKE SUMMARY pass=5 fail=0`.
+
+| Item | 4.4 | 4.6.2 | 4.7 |
+|---|---|---|---|
+| `scan_ignores`: `x.gdshader.gst_tmp`, `.gst_bak`, `x_material.tres.gst_tmp`, `.gst_bak` after `EditorFileSystem.scan()` | PASS: no `.import`, no `.uid`, not listed (`listed=["x.gdshader"]`), `0` errors | PASS, same | PASS, same |
+| `first_export_uid`: material staged in `user://` with `uid=` inserted, renamed into `res://`, `update_file` | PASS: `get_resource_uid` equals header uid, `ResourceUID.get_id_path` equals the material path | PASS, same | PASS, same |
+| `reexport_uid`: scene references the material by uid; staged copy with the original `uid=` and a changed param renamed over it (target to `.gst_bak` first, then removed), `update_file` | PASS: scene loads (`CACHE_MODE_IGNORE`), material resolves to the path with the new param value, uid unchanged | PASS, same | PASS, same |
+| `shader_sidecar`: `x.gdshader` renamed to `.gst_bak`, new file renamed in, `update_file` | PASS: `x.gdshader.uid` content unchanged, `get_resource_uid` unchanged, new content on disk | PASS, same | PASS, same |
+
+- G1 (rewritten `uid=` resolves to the target path after `update_file`): holds on `4.4`, `4.6.2`, `4.7`.
+- G1 (editor scan imports or errors on `.gst_tmp` / `.gst_bak`): holds, no import, sidecar or error on any engine.
+- The material `uid=` was inserted by text into the `[gd_resource ...]` line; the staged save itself carries none (phase 1).
+- Scope: the probe renames while the editor is idle between awaited frames. Editor reaction to a file replaced and restored mid-scan is not measured.

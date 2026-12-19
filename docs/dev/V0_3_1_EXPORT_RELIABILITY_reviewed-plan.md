@@ -125,7 +125,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 2: Editor filesystem probe
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Record on `4.4`, `4.6.2`, `4.7` how the editor scan and the uid cache treat `.gst_tmp`, `.gst_bak` and a renamed-in material.
 
