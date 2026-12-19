@@ -63,6 +63,7 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [ ] docs/dev/V0_3_DESIGN_reviewed.md:115: decision 43 validation omits library function parameter and local names (plan B6 amendment 2026-12-18) (phase 9, v0.3)
 - [x] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3) -> fixed in phase 12
 - [ ] docs/canon/codegen.md:71, docs/USAGE.md:250-252, docs/dev/V0_3_DESIGN_reviewed.md decision 41: say a value "equal to" the old default is dropped; code drops values within relative `1e-5` (phase 13, v0.3)
+- [ ] docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md:38: "whether a `user://` save writes a uid at all" is answered (no, all three engines); "a first export keeps the uid `ResourceSaver` wrote" means no `uid=` in the file (phase 1, v0.3.1 export reliability)
 
 ## Deferred review notes
 
@@ -115,6 +116,17 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [x] addons/goshade_turbo/ui/gst_main_panel.tscn:75-82: `%ApplyStatus` uses `clip_text` with ellipsis; below about `600px` panel width the `local` reason truncates and only the tooltip carries it: record in `docs/canon/editor-ui.md` Apply entry, or revisit wrapping once the selector 6 check 4 flake is isolated (phase 11, v0.3) -> fixed in phase 12
 - [x] tests/gst_editor_apply_smoke.gd:70-73: 4.7 prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` at exit after teardown frees a selected Sprite2D; isolate in phase 13, whose exit criterion bans `ERROR:` lines (phase 11, v0.3) -> fixed in phase 13
 - [ ] docs/dev/EDITOR_SMOKE.md phase 13 section: "No run prints `ERROR:`" omits the 8 documented Godot 4.4.0 progress-dialog `ERROR:` lines in the `--import` setup log `p13_imp44.txt`; add one line at the next append (phase 13, v0.3)
+- [ ] docs/dev/SPIKE_NOTES.md `## v0.3.1 file facts` `readonly_file` row: "attribute stays set" reads before the remove (`tests/run_file_fact_probe.gd:377`); reword to "backup keeps the read-only attribute": S3 wording, phase 9 docs (phase 1, v0.3.1 export reliability)
+- [ ] tests/run_file_fact_probe.gd:433: `failed_open_prints` opens a path in a missing folder, not an unwritable path; `readonly_file` and `denied_dir` also show `engine_errors=0` on failed opens: S4, revisit only if phase 10 differs (phase 1, v0.3.1 export reliability)
+- [ ] docs/dev/EDITOR_SMOKE.md phase 1 evidence: isolation root `gst-v0-3`, plan names `gst-v0-3-1`; evidence records what ran: S4 (phase 1, v0.3.1 export reliability)
+- [ ] docs/TESTING.md and docs/canon/testing.md: `tests/run_file_fact_probe.gd` not listed: owned by plan phase 9 (phase 1, v0.3.1 export reliability)
+
+## Post-release findings (v0.3.0)
+
+- [ ] `io/gst_stack_io.gd:142`: `_erase_missing_params` drops a missing texture param from the loaded stack; the next save writes the stack without the reference. Reported 2026-12-18, verified by code read (no save path restores it).
+- [ ] `io/gst_export.gd:37`: `FileAccess.open(path, WRITE)` truncates the existing `.gdshader` before writing; a failed write leaves it empty or partial. Reported 2026-12-18, verified by code read.
+- [ ] `io/gst_export.gd:46`: shader is written before `GSTExportMaterial.write`; a material failure leaves the new shader beside the old `_material.tres`. Panel reports `Material not written` (`gst_main_panel.gd:2022`). Reported 2026-12-18, verified by code read.
+- [ ] `ui/gst_main_panel.gd`: `2709` lines at `v0.2.3`, `2824` at `v0.3.0`. Reported 2026-12-18, verified with `wc -l`.
 
 ## Rule of thumb
 - Roadmap says what to do next.

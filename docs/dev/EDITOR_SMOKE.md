@@ -5767,3 +5767,10 @@ Release checklist:
 - Green unit, exit `0`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`: `4.4`, `4.6.2`, `4.7` each `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`.
 - `run_export_render_checks.gd` (`--screen 0`, fresh `gst_export_render`, isolated copies synced from the repo): `4.4` Compatibility, Mobile, Forward+ each `run_export_render_checks: PASS, 108 case(s)`, exit `0`; `4.7` Compatibility `run_export_render_checks: PASS, 108 case(s)`, exit `0`. `0` `ERROR:`, `SCRIPT ERROR`, `Parse error` or `FAIL` lines in all four.
 - Release checklist, appended result: "harness passes on three renderers" pass after the fix (`4.4`, `4.6.2`, `4.7`); "runs on `4.4`, `4.6`, `4.7`" pass after the fix. Render, motion, probe and editor smoke runs were not re-run (no code they exercise changed besides the tolerance).
+
+### v0.3.1 phase 1: headless file fact probe (2026-12-18)
+
+- Command, per engine, with `APPDATA=C:\Users\atk67\AppData\Local\Temp\gst-v0-3\appdata` and `LOCALAPPDATA=...\localappdata`: `<godot> --headless --path . -s res://tests/run_file_fact_probe.gd`. Engines: `4.4` console build, `4.6.2`, `4.7` console build.
+- Result: exit `0` and `run_file_fact_probe: PASS` on all three. No `res://.gst_probe/` or `user://gst_file_fact_probe/` left. Fact table in `docs/dev/SPIKE_NOTES.md` `## v0.3.1 file facts`.
+- Unit baseline before any addon change, `4.4`: `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`. Unit re-run after adding the probe: same line.
+- `.godot/.recovery_mode_lock` removed after each run.

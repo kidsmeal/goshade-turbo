@@ -124,3 +124,38 @@ consistent with the plan's verified `--headless` readback limitation.
 Per the plan: "A failure here changes the design, not the code." All four
 spike items pass on 4.6.2. B9 is closed; no blocker remains from the phase 1
 spike.
+
+## v0.3.1 file facts
+
+Run 2026-12-18, headless, isolated `APPDATA` and `LOCALAPPDATA`, by `tests/run_file_fact_probe.gd` (plan `V0_3_1_EXPORT_RELIABILITY_reviewed-plan.md`, phase 1). Engines: `4.4` console build, `4.6.2` (`Godot_v4.6.2-stable_win64.exe`), `4.7` console build. Each run exits `0`, prints `run_file_fact_probe: PASS`, and leaves no `res://.gst_probe/` or `user://gst_file_fact_probe/`. `engine_errors` counts `ERROR:` lines in the item's output segment of a child process; the control item `raw_load_missing_control` (a missing `Texture2D` loaded with plain `ResourceLoader.load`) prints `2` on every engine, so the capture works.
+
+| Item | 4.4 | 4.6.2 | 4.7 |
+|---|---|---|---|
+| `uid_user_save`: `uid=` in saved `[gd_resource]` line | no | no | no |
+| same, saved to a new `res://` path | no | no | no |
+| `staged_shader_ref`: shader `[ext_resource]` | `type="Shader" path="res://..."`, no `uid=` | same | same |
+| same, shader `.uid` sidecar registered with `ResourceUID.add_id` | still no `uid=` | same | same |
+| `uid_rewrite_load`: `uid=` inserted into the header, copied to `res://`, loaded | `ShaderMaterial`, shader set, path kept, `0` errors | same | same |
+| `load_steps_written` | yes, `load_steps=8` | no | no |
+| layer with empty `params` in saved text | `params = {}` line | no `params` line | no `params` line |
+| layer block holds `id = &"<id>"` | yes (`2` of `2`) | yes | yes |
+| `inject_load`, stale `load_steps`: injected missing `Texture2D` in a non-empty `params` (a) and in an empty-params layer (b), `GSTStackIO.load` | ok, path in `missing_textures`, `0` errors, both forms | same | same |
+| `inject_exists_load`: injected existing texture, same two forms, plus plain `ResourceLoader.load` of form (a) | `Texture2D` set, `0` errors, both forms | same | same |
+| `rename_over_existing` (`res://` and `user://`) | `OK`, destination holds source, source gone | same | same |
+| `readonly_file`: rename read-only target away / rename file into its place | `OK` / `OK` | same | same |
+| `readonly_file`: `DirAccess.remove_absolute` on the renamed read-only file | `Failed`, file remains, attribute stays set | same | same |
+| `readonly_file`: rename a file directly over a read-only target | `Failed`, destination unchanged | same | same |
+| `readonly_file`: `FileAccess.open(WRITE)` on a read-only file | `Can't open file` | same | same |
+| `readonly_dir_attr`: `open(<dir>/x.gst_tmp, WRITE)` in a directory with the read-only attribute | opened | opened | opened |
+| `denied_dir`: `open` after `icacls <dir> /deny %USERNAME%:(W)` | `Can't open file`, `0` errors | same | same |
+| `failed_open_prints`: failed `FileAccess.open` prints `ERROR:` | no | no | no |
+
+Decisions from the table:
+
+- G1, `inject_load` and `inject_exists_load`: no `ERROR:` line and no load failure with a stale or absent `load_steps`. Decision 49 holds on all three engines.
+- G1, `rename_over_existing`: `DirAccess.rename_absolute` overwrites on `4.4`, `4.6.2` and `4.7`. Decision 51 restore holds.
+- G1, editor scan of `.gst_tmp` / `.gst_bak` and the `uid=` resolve after `EditorFileSystem.update_file`: not measurable headless, phase 2.
+- B3 applies. Removing a read-only `.gst_bak` fails, and a rename over a read-only target fails, so phase 5 preflight refuses a read-only target with `<target> is read-only`.
+- The saved material carries no `uid=` on any engine for a path without a registered uid. Phase 4 `build` must insert `uid=` into the `[gd_resource ...]` line when the existing material has one, not only replace; insertion loads cleanly (`uid_rewrite_load`). Whether the editor then resolves it is phase 2.
+- `4.6.2` and `4.7` omit default-valued layer properties (`slots`, `label`, `enabled`, `param_links`, `unit`, `exposed`, empty `params`). The decision 49 write-back must insert a `params = {...}` line when the layer block has none, and replace the dictionary when it has one (`4.4`, or a non-empty `params`).
+- A failed `FileAccess.open` prints no `ERROR:` line, so staging failure tests that cause a real open failure do not trip the unit wrapper.
