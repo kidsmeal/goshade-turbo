@@ -124,6 +124,7 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [ ] docs/TESTING.md and docs/canon/testing.md: `tests/run_file_fact_probe.gd` not listed: owned by plan phase 9 (phase 1, v0.3.1 export reliability)
 - [ ] addons/goshade_turbo/model/gst_layer.gd:51: doc says save and recovery write the path back; true only once plan phase 7 lands `write_missing_params`; re-check in the phase 7 review (phase 6, v0.3.1 export reliability)
 - [ ] addons/goshade_turbo/ui/gst_document_recovery.gd `remove_record`: does not remove a leftover `<id>.tres.gst_bak`; a later `write_record` for that id refuses naming it; no v0.3.1 phase owns recovery cleanup: S4 (phase 7, v0.3.1 export reliability)
+- [ ] tests/gst_editor_native_undo_smoke.gd:167-195 `tabs_native_repeated_gestures_separate_actions`: failed once on 4.4 (`two_actions=false`, replay correct), passed on 2 reruns; no flake record exists; not caused by phase 8 (float row, unchanged path): record or fix the flake (phase 8, v0.3.1 export reliability)
 
 ## Post-release findings (v0.3.0)
 

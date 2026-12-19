@@ -207,7 +207,7 @@ func finish_pending_edits() -> void:
 			continue
 		var state: Dictionary = entry["state"]
 		if bool(state["active"]):
-			_commit_row(key, state["original"], state["final"], bool(state["original_present"]))
+			_commit_row(key, state["original"], state["final"], bool(state["original_present"]), String(state.get("original_missing_path", "")))
 	await _force_close_color_popups()
 
 
@@ -624,7 +624,7 @@ func _build_property_row(box: VBoxContainer, kind: String, target: Object, prope
 	box.add_child(row)
 
 	var key: String = _row_key(target, property_name)
-	var state: Dictionary = {"original": target.get(property_name), "final": target.get(property_name), "final_present": _param_present(target, property_name), "active": false, "boundary": "", "original_present": _param_present(target, property_name), "genuine_edit": false, "suppress_live_edit": false}
+	var state: Dictionary = {"original": target.get(property_name), "final": target.get(property_name), "final_present": _param_present(target, property_name), "active": false, "boundary": "", "original_present": _param_present(target, property_name), "original_missing_path": _missing_path(target, property_name), "genuine_edit": false, "suppress_live_edit": false}
 	_property_rows[key] = {"row": row, "editor": editor, "target": target, "property": property_name, "state": state}
 	editor.property_changed.connect(_on_bound_property_changed.bind(key))
 	for spin_node: Node in editor.find_children("*", "EditorSpinSlider", true, false):
@@ -712,7 +712,7 @@ func _on_bound_property_changed(property: StringName, value: Variant, field: Str
 	if _find_color_button(entry["editor"] as Node) != null and state.has("last_committed_final") and GSTUndo.values_equal(new_value, state["last_committed_final"]) and not GSTUndo.values_equal(current_value, new_value):
 		return
 	var old_present: bool = _param_present(target, property_name)
-	_commit_row(key, current_value, new_value, old_present)
+	_commit_row(key, current_value, new_value, old_present, _missing_path(target, property_name))
 
 
 func _merge_component_value(current: Variant, value: Variant, field: StringName) -> Variant:
@@ -750,6 +750,7 @@ func _begin_native_interaction(key: String, boundary: String) -> void:
 		_detached_layer.coord = _detached_coord
 	state["original"] = target.get(property_name)
 	state["original_present"] = _param_present(target, property_name)
+	state["original_missing_path"] = _missing_path(target, property_name)
 	state["final"] = state["original"]
 	state["active"] = true
 	state["boundary"] = boundary
@@ -764,7 +765,7 @@ func _finish_native_interaction(key: String, _boundary: String) -> void:
 	var state: Dictionary = entry["state"]
 	if not bool(state["active"]):
 		return
-	_commit_row(key, state["original"], state["final"], bool(state["original_present"]))
+	_commit_row(key, state["original"], state["final"], bool(state["original_present"]), String(state.get("original_missing_path", "")))
 
 
 ## A native color popup's live preview (ColorPicker.color_changed, re-emitted
@@ -890,6 +891,13 @@ static func _param_present(target: Object, property_name: StringName) -> bool:
 	return true
 
 
+## The `missing_params` path of a texture param on a layer target, else "".
+static func _missing_path(target: Object, property_name: StringName) -> String:
+	if target is GSTLayer:
+		return String((target as GSTLayer).missing_params.get(String(property_name), ""))
+	return ""
+
+
 ## Registers one mutation-first action only when final content differs;
 ## resets gesture state so the next begin captures a fresh original value.
 ## Passes _refresh_row bound to this row's stable key (never the row/editor
@@ -899,7 +907,9 @@ static func _param_present(target: Object, property_name: StringName) -> bool:
 ## old_present is the presence of property_name's explicit params entry
 ## before this gesture began: a no-op finish restores that exact presence or
 ## absence, not just the value, since the dirty fingerprint includes
-## serialized param-key presence.
+## serialized param-key presence. old_missing_path is the layer's
+## `missing_params` entry for the property before the gesture, re-added on a
+## no-op finish and passed to the commit for undo.
 ##
 ## Colors compare equal at 1/255-per-channel hex-bucket granularity when
 ## genuine_edit is false, not GSTUndo.values_equal's exact epsilon: a native
@@ -916,7 +926,7 @@ static func _gesture_values_equal(old_value: Variant, new_value: Variant, genuin
 	return GSTUndo.values_equal(old_value, new_value)
 
 
-func _commit_row(key: String, old_value: Variant, new_value: Variant, old_present: bool) -> void:
+func _commit_row(key: String, old_value: Variant, new_value: Variant, old_present: bool, old_missing_path: String = "") -> void:
 	var entry: Variant = _property_rows.get(key)
 	if entry == null:
 		return
@@ -936,7 +946,7 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 			if old_present:
 				target.set(property_name, old_value)
 			else:
-				GSTUndo.restore_absent_param(target, property_name)
+				GSTUndo.restore_absent_param(target, property_name, old_missing_path)
 		state["final"] = target.get(property_name)
 		state["final_present"] = _param_present(target, property_name)
 		state["original_present"] = state["final_present"]
@@ -968,7 +978,7 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 		target.set(property_name, old_value)
 		_undo.set_link_amount(proxy.layer.id, proxy.param_name, float(new_value), _refresh_row.bind(key))
 	else:
-		_undo.commit_property_change(target, property_name, old_value, new_value, _refresh_row.bind(key), old_present)
+		_undo.commit_property_change(target, property_name, old_value, new_value, _refresh_row.bind(key), old_present, old_missing_path)
 
 
 ## Refreshes one row's displayed value and the shared context hints without

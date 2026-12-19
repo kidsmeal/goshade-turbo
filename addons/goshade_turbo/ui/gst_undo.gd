@@ -824,15 +824,21 @@ func _undo_add_warp(layer_id: StringName, anchor_id: StringName, axis: String, o
 ## (EditorProperty.update_property()) without rebuilding any row; a rebuild
 ## would free the control a live gesture, an open color popup, or a test
 ## still holds.
-func commit_property_change(target: Object, property_name: StringName, old_value: Variant, new_value: Variant, on_replayed: Callable = Callable(), old_present: bool = true) -> void:
+##
+## old_missing_path is the target's `missing_params` path for property_name
+## before the gesture began (V0_3_1 decision 49), "" when none: setting a
+## texture param erases that entry, so undo and the no-op restore re-add it.
+func commit_property_change(target: Object, property_name: StringName, old_value: Variant, new_value: Variant, on_replayed: Callable = Callable(), old_present: bool = true, old_missing_path: String = "") -> void:
 	if _values_equal(old_value, new_value):
 		if not old_present:
-			_restore_absent_param(target, property_name)
+			_restore_absent_param(target, property_name, old_missing_path)
 		return
 	_create_action("GST: edit %s" % property_name)
 	var undo_method: Callable = target.set.bind(property_name, old_value)
 	if not old_present and target.has_method(&"erase_param_value"):
 		undo_method = target.erase_param_value.bind(property_name)
+	if not old_missing_path.is_empty():
+		undo_method = _undo_property_with_missing_path.bind(undo_method, target, property_name, old_missing_path)
 	_undo_redo.add_do_method(target.set.bind(property_name, new_value))
 	_undo_redo.add_undo_method(undo_method)
 	if on_replayed.is_valid():
@@ -848,13 +854,23 @@ func commit_property_change(target: Object, property_name: StringName, old_value
 
 ## Public so gst_inspector_column.gd can restore an absent params entry for a
 ## no-op gesture finish without routing it through commit_property_change.
-static func restore_absent_param(target: Object, property_name: StringName) -> void:
-	_restore_absent_param(target, property_name)
+## missing_path, when not empty, is written back to target.missing_params.
+static func restore_absent_param(target: Object, property_name: StringName, missing_path: String = "") -> void:
+	_restore_absent_param(target, property_name, missing_path)
 
 
-static func _restore_absent_param(target: Object, property_name: StringName) -> void:
+static func _restore_absent_param(target: Object, property_name: StringName, missing_path: String = "") -> void:
 	if target.has_method(&"erase_param_value"):
 		target.call(&"erase_param_value", property_name)
+	if not missing_path.is_empty() and target is GSTLayer:
+		(target as GSTLayer).missing_params[String(property_name)] = missing_path
+
+
+## Runs the value undo, then re-adds the missing texture path the set erased.
+static func _undo_property_with_missing_path(undo_method: Callable, target: Object, property_name: StringName, missing_path: String) -> void:
+	undo_method.call()
+	if target is GSTLayer:
+		(target as GSTLayer).missing_params[String(property_name)] = missing_path
 
 
 ## Notifies material sync for an intermediate (still-active) native property

@@ -91,6 +91,7 @@ static func duplicate_layer(stack: GSTStack, layer_id: StringName, library: GSTL
 	copy.slots = original.slots.duplicate(true)
 	copy.params = original.params.duplicate(true)
 	copy.param_links = original.param_links.duplicate(true)
+	copy.missing_params = original.missing_params.duplicate()
 	copy.enabled = original.enabled
 	copy.unit = original.unit
 	copy.label = "%s copy" % display_name(original, library)

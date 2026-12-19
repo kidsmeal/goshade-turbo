@@ -300,7 +300,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 8: missing_params through duplicate, undo and fingerprint
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Duplicate copies `missing_params`, undo of a texture set restores it, and the document fingerprint covers it.
 

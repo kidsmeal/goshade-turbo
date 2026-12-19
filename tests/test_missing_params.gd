@@ -459,3 +459,93 @@ func test_missing_params_is_not_a_storage_property() -> void:
 		assert_eq(int(property["usage"]) & PROPERTY_USAGE_STORAGE, 0, "missing_params has no storage usage")
 		return
 	assert_true(false, "missing_params is a script variable")
+
+
+func _undo_for(stack: GSTStack, lib: GSTLibrary, history: UndoRedo) -> GSTUndo:
+	return GSTUndo.new(history, stack, lib, Callable(), Callable())
+
+
+func test_duplicate_copies_missing_params_as_a_separate_dictionary() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var original: GSTLayer = stack.layers[0]
+	var copy: GSTLayer = GSTStackOps.duplicate_layer(stack, original.id, lib)
+	assert_eq(copy.missing_params, {"image": MISSING_PATH}, "the copy holds an equal entry")
+	copy.missing_params["image"] = "res://other.png"
+	assert_eq(original.missing_params, {"image": MISSING_PATH}, "the dictionaries are separate")
+
+
+func test_remove_layer_undo_keeps_the_entry() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var history: UndoRedo = UndoRedo.new()
+	var undo: GSTUndo = _undo_for(stack, lib, history)
+	var image: GSTLayer = stack.layers[0]
+	undo.remove_layer(image.id)
+	assert_true(stack.layers.is_empty(), "the layer is removed")
+	history.undo()
+	assert_eq(stack.layers.size(), 1, "undo reinserts the layer")
+	assert_eq(stack.layers[0].missing_params, {"image": MISSING_PATH}, "the reinserted layer keeps its entry")
+	history.free()
+
+
+func test_texture_set_undo_restores_entry_and_fingerprint_redo_clears_it() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var history: UndoRedo = UndoRedo.new()
+	var undo: GSTUndo = _undo_for(stack, lib, history)
+	var image: GSTLayer = stack.layers[0]
+	var baseline: String = GSTDocument.compute_fingerprint(stack)
+	var texture: Texture2D = load(TEXTURE_PATH) as Texture2D
+	var old_missing: String = String(image.missing_params.get("image", ""))
+	image.set(&"image", texture)
+	undo.commit_property_change(image, &"image", null, texture, Callable(), false, old_missing)
+	assert_true(image.missing_params.is_empty(), "the set erased the entry")
+	assert_true(GSTDocument.compute_fingerprint(stack) != baseline, "the fingerprint moved")
+	history.undo()
+	assert_false(image.has_param_value(&"image"), "undo: the param key is absent")
+	assert_eq(image.missing_params, {"image": MISSING_PATH}, "undo: the entry is back")
+	assert_eq(GSTDocument.compute_fingerprint(stack), baseline, "undo: the fingerprint equals the baseline")
+	history.redo()
+	assert_true(image.has_param_value(&"image"), "redo: the param holds the texture")
+	assert_true(image.missing_params.is_empty(), "redo: the entry is cleared")
+	history.free()
+
+
+func test_no_op_gesture_on_a_missing_texture_row_leaves_the_entry() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var history: UndoRedo = UndoRedo.new()
+	var undo: GSTUndo = _undo_for(stack, lib, history)
+	var image: GSTLayer = stack.layers[0]
+	var baseline: String = GSTDocument.compute_fingerprint(stack)
+	image.set(&"image", null)
+	assert_true(image.missing_params.is_empty(), "the live write erased the entry")
+	undo.commit_property_change(image, &"image", null, null, Callable(), false, MISSING_PATH)
+	assert_eq(image.missing_params, {"image": MISSING_PATH}, "the no-op finish re-adds the entry")
+	assert_false(image.has_param_value(&"image"), "the param key is absent again")
+	assert_eq(GSTDocument.compute_fingerprint(stack), baseline, "the fingerprint equals the baseline")
+	history.free()
+
+
+func test_restore_absent_param_re_adds_the_missing_path() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var image: GSTLayer = stack.layers[0]
+	image.set(&"image", null)
+	GSTUndo.restore_absent_param(image, &"image", MISSING_PATH)
+	assert_false(image.has_param_value(&"image"), "the column's no-op restore erases the param key")
+	assert_eq(image.missing_params, {"image": MISSING_PATH}, "the column's no-op restore re-adds the entry")
+
+
+func test_fingerprint_changes_when_an_entry_is_added_or_removed() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _missing_stack(lib)
+	var with_entry: String = GSTDocument.compute_fingerprint(stack)
+	stack.layers[0].missing_params = {}
+	var without_entry: String = GSTDocument.compute_fingerprint(stack)
+	assert_true(with_entry != without_entry, "removing the entry changes the fingerprint")
+	stack.layers[0].missing_params = {"image": MISSING_PATH}
+	assert_eq(GSTDocument.compute_fingerprint(stack), with_entry, "adding it back restores the fingerprint")
+	stack.layers[0].missing_params = {"image": "res://other.png"}
+	assert_true(GSTDocument.compute_fingerprint(stack) != with_entry, "a different path changes the fingerprint")

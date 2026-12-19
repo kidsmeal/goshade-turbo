@@ -140,9 +140,9 @@ func is_dirty() -> bool:
 
 ## Deterministic content fingerprint: every field of the on-disk schema
 ## (coord_space, next_id, output_color, output_alpha, each layer's
-## id/entry/kind_out/slots/params/coord/label/enabled/param_links), keys
-## sorted. Excludes paths, layout, selection, history position, and session
-## metadata. Never uses ResourceSaver's text: it assigns each sub_resource id
+## id/entry/kind_out/slots/params/coord/label/enabled/param_links, plus the
+## runtime-only missing_params paths), keys sorted. Excludes paths, layout,
+## selection, history position, and session metadata. Never uses ResourceSaver's text: it assigns each sub_resource id
 ## a fresh random suffix on every save. Includes next_id (ids are never
 ## reused, so undoing an add can leave a different next_id with identical
 ## layers) and raw params-key presence (absent keys read as absent, matching
@@ -170,6 +170,7 @@ static func compute_fingerprint(stack: GSTStack) -> String:
 		parts.append("param_links=%s" % _sorted_links(layer.param_links))
 		parts.append("unit=%s" % String(layer.unit))
 		parts.append("exposed=%s" % _sorted_pairs(layer.exposed))
+		parts.append("missing_params=%s" % _sorted_pairs(layer.missing_params))
 		if layer.coord != null:
 			var coord: GSTCoordBlock = layer.coord
 			parts.append("coord=%s|%s|%s|%s|%s|%s|%s" % [var_to_str(coord.scale), var_to_str(coord.offset), var_to_str(coord.rotation), var_to_str(coord.scroll), String(coord.warp_x), String(coord.warp_y), var_to_str(coord.warp_strength)])
