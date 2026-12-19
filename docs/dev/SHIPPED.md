@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- record v0.3.1 version matrix on 4.4, 4.6.2 and 4.7
 - document v0.3.1 staged export and missing texture paths
 - carry missing texture paths through duplicate and undo
 - write missing texture paths back on stack save and recovery

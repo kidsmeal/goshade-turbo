@@ -43,5 +43,6 @@ A `.gst_bak` stays only when a restore failed or a removal failed. It can be the
 - A read-only target file refuses the export. Clear the attribute. A read-only directory fails at staging and refuses the same way.
 - A stack Save with a missing texture refuses while `<path>.gst_bak` exists; the same holds for Save as Recipe, which calls `GSTStackIO.save`. A Save with no missing texture is one `ResourceSaver.save` and is not staged.
 - A recovery record's `<id>.tres.gst_bak` is not removed when the record is removed; a later write for that id refuses and names it.
-- Unverified: a first stack Save with a missing texture writes no `uid=` into the `.tres`. Whether the editor adds one on the next scan is not measured. Plan phase 10.
+- A first stack Save with a missing texture writes no `uid=` into the `.tres` header. Measured on `4.4`: the header stays without `uid=` after `EditorFileSystem.update_file` and after a scan.
+- Such a stack is referenced by path only; GoShade holds no `uid://` reference to a stack. A later Save while a texture is still missing keeps the file without `uid=`. Unverified: whether a later Save with every texture resolved writes `uid=`.
 - Unverified: editor reaction to a file replaced and restored during a scan. The probe renames while the editor is idle.

@@ -353,7 +353,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 10: Version matrix
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Prove v0.3.1 on `4.4`, `4.6.2`, `4.7`.
 

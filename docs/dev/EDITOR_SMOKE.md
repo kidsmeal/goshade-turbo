@@ -5789,3 +5789,31 @@ Release checklist:
 - The test is now `test_write_refuses_and_keeps_the_shader_when_the_material_cannot_be_replaced` in `tests/test_export_material.gd`. It asserts `ok == false` and the previous shader bytes.
 - `GSTExport.write` returns no `material_ok` or `material_reason`. It returns `leftover_backups`. `GSTExportMaterial.write` was removed; `GSTExportMaterial.build` stages the bytes.
 - No run recorded in this entry; the phase 5 results are in the `8053eff` commit message.
+
+### v0.3.1 phase 10: version matrix (2026-12-18)
+
+- Engines: `4.4` (`4c311cbee`, console build), `4.6.2` (`Godot_v4.6.2-stable_win64.exe`, output captured with `> file 2>&1`), `4.7` (console build). `APPDATA=C:\Users\atk67\AppData\Local\Temp\gst-v0-3\appdata`, `LOCALAPPDATA=...\localappdata`. Every run under `timeout`; `.godot/.recovery_mode_lock` removed after each run.
+- Unit wrapper `<godot> --headless --path . -s res://tests/run_codegen_tests.gd` from the repo: `4.4`, `4.6.2`, `4.7` each `GST tests: 43 file(s), 562 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`, exit `0`. Golden `81` with no fixture diff: render, motion and tap probe runners not re-run.
+- `tests/run_file_fact_probe.gd` on each engine: exit `0`, `run_file_fact_probe: PASS`, no `res://.gst_probe/` or `user://gst_file_fact_probe/` left. Every value matches the phase 1 table in `docs/dev/SPIKE_NOTES.md` `## v0.3.1 file facts`: `uid_user_save` no `uid=`, `load_steps_written` yes (`4.4`) / no (`4.6.2`, `4.7`), `params = {}` line on `4.4` only, `inject_load` and `inject_exists_load` ok with `engine_errors=0`, `rename_over_existing` `OK` on `res://` and `user://`, `readonly_file` `rename_target_away=OK rename_over_into_place=OK backup_keeps_ro_attr=true remove_ro_backup=Failed rename_over_readonly_target=Failed open_write_readonly=Can't open file`, `readonly_dir_attr` opened, `denied_dir` `Can't open file`, `failed_open_prints` no, control `raw_load_missing_control engine_errors=2`.
+- `tests/run_export_render_checks.gd`, isolated copies synced from the repo (`p10proj44`, `p10proj46`, `p10proj47`, `--import` once), `--screen 0`, Compatibility via `--rendering-driver opengl3` (the file's named command), Mobile and Forward+ via `--rendering-method`: all nine runs `run_export_render_checks: PASS, 108 case(s)`, exit `0`, `0` `ERROR:`, `SCRIPT ERROR`, `Parse error` or `FAIL` lines.
+- Editor smokes, windowed `--editor --screen 0 --rendering-method gl_compatibility` in `p10proj44` and `p10proj47` (robocopy `/MIR`, `.git` and `.godot` excluded, one `--quit-after 120` warm-up, `editor_layout.cfg` and `project_metadata.cfg` deleted before each launch). No flaky check; no run repeated.
+
+| Selector | `4.4` | `4.7` |
+|---|---|---|
+| `6` | `SMOKE SUMMARY pass=20 fail=0`, exit `0` | `SMOKE SUMMARY pass=20 fail=0`, exit `0` |
+| `ui_apply` | `SMOKE SUMMARY pass=41 fail=0`, exit `0` | `SMOKE SUMMARY pass=41 fail=0`, exit `0` |
+| `ui_texture_param` | `SMOKE SUMMARY pass=9 fail=0`, exit `0` | `SMOKE SUMMARY pass=9 fail=0`, exit `0` |
+| `file_facts` | `SMOKE SUMMARY pass=5 fail=0`, exit `0` | `SMOKE SUMMARY pass=5 fail=0`, exit `0` |
+| `tabs_recovery` stage 1 | `39` PASS, `0` FAIL, ends `SAVE_AND_QUIT_ACTIVATION_DISPATCHED`, exit `0` | same |
+| `tabs_recovery` stage 2 | `SMOKE SUMMARY pass=5 fail=0`, exit `0` | `SMOKE SUMMARY pass=5 fail=0`, exit `0` |
+
+- `0` `ERROR:`, `SCRIPT ERROR` or `Parse error` lines in the unit, probe, render and smoke captures except `tabs_recovery` stage 1, `p10m_imp44.txt` and `p10m_uid44.txt`.
+- `tabs_recovery` stage 1: `18` `ERROR:` lines on each engine from the selector's deliberate negative-path fixtures (blocked save, blocked directory, corrupt recovery stack, simulated recovery write failure, `Parse Error: Expected '['`).
+- `tabs_recovery` stage 1 on `4.4` adds `1` shutdown line, `ERROR: 1 resources still in use at exit` (`19` total); pre-existing on every `4.4` real-quit stage 1 (line `4445`), not shown on `4.7` (line `3848`).
+- `p10m_imp44.txt`: `8` known Godot `4.4` `--import` progress-dialog `ERROR:` lines (`Do not use progress dialog`, `!tasks.has(p_task)`); the same lines appear in the phase 13 setup log `p13_imp44.txt`.
+- `p10m_uid44.txt`: `1` `ERROR:` line from the throwaway probe, explained below.
+- Coverage rows: "panel refusal on material staging failure" is `6`; "editor scan ignores `.gst_tmp`/`.gst_bak`" and "re-export keeps material `uid=`" are `file_facts` (`file_facts_scan_ignores`, `file_facts_first_export_uid`, `file_facts_reexport_uid`, `file_facts_shader_sidecar` PASS on both engines). The unit-test rows run in the unit wrapper.
+- First stack Save `uid=` (phase 7 review). Method: throwaway `@tool` script `tests/gst_p10_uid_probe.gd` plus a `p10_uid` branch in `tests/gst_editor_smoke.gd`, both in the `4.4` copy only, run as `GST_EDITOR_SMOKE=p10_uid` in the editor. It loads a stack whose image layer names a missing texture, calls `GSTStackIO.save` to a new `res://` path, then `EditorInterface.get_resource_filesystem().update_file(path)`, then a full `scan()`, reading the header after each step.
+- Result on `4.4`: header after save, after `update_file` and after the scan is `[gd_resource type="Resource" script_class="GSTStack" load_steps=7 format=3]`. No `uid=` appears; `ResourceLoader.get_resource_uid(path)` returns `-1`. The probe's `reimport_files` call printed `ERROR: BUG: File queued for import, but can't be imported, importer for type '' not found.` (a `.tres` has no importer); that line comes from the throwaway script and does not count against the exit criteria. The probe folder was removed before quit. Recorded in `docs/dev/V0_3_1_RELEASE_NOTES.md` Limits.
+- Docs changed: `docs/dev/SPIKE_NOTES.md` `readonly_file` row reads "backup keeps the read-only attribute" (audit entry ticked in `docs/dev/CURRENTNESS_AUDIT.md`).
+- Repo state after the runs: `project.godot` `config/features` reads `"4.4"`; `git status` shows no `.uid` or `.import` churn.

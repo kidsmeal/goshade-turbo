@@ -143,7 +143,7 @@ Run 2026-12-18, headless, isolated `APPDATA` and `LOCALAPPDATA`, by `tests/run_f
 | `inject_exists_load`: injected existing texture, same two forms, plus plain `ResourceLoader.load` of form (a) | `Texture2D` set, `0` errors, both forms | same | same |
 | `rename_over_existing` (`res://` and `user://`) | `OK`, destination holds source, source gone | same | same |
 | `readonly_file`: rename read-only target away / rename file into its place | `OK` / `OK` | same | same |
-| `readonly_file`: `DirAccess.remove_absolute` on the renamed read-only file | `Failed`, file remains, attribute stays set | same | same |
+| `readonly_file`: `DirAccess.remove_absolute` on the renamed read-only file | `Failed`, file remains, backup keeps the read-only attribute | same | same |
 | `readonly_file`: rename a file directly over a read-only target | `Failed`, destination unchanged | same | same |
 | `readonly_file`: `FileAccess.open(WRITE)` on a read-only file | `Can't open file` | same | same |
 | `readonly_dir_attr`: `open(<dir>/x.gst_tmp, WRITE)` in a directory with the read-only attribute | opened | opened | opened |
