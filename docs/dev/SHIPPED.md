@@ -5,6 +5,7 @@ Finished work, newest first. Written automatically at the commit boundary; run `
 <!-- last-sha: 9b3b15d3efbd6ab1c2c391227b7f62f930f18eb9 -->
 
 ### 2026-12-18
+- add GSTSafeWrite staged replace with rollback
 - add v0.3.1 editor file facts probe
 - add v0.3.1 file fact probe
 - bump plugin version to 0.3.0

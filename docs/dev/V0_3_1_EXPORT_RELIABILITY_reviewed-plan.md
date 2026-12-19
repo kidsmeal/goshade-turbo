@@ -55,7 +55,7 @@ Each item names the phase it blocks. All four resolved by the owner 2026-12-18. 
   - `rollback(replaced: Array[Dictionary], staged: Array[String]) -> {ok, reason, backups}`: reverse order; a backed-up target gets its `.gst_bak` renamed over it, a new target is removed; every `.gst_tmp` is removed. A failed restore keeps the `.gst_bak` files and names them.
   - `finish(replaced: Array[Dictionary]) -> {ok, reason, backups}`: removes the `.gst_bak` files.
   - Every reason names the step (`stage`, `verify`, `backup`, `replace`, `restore`, `remove backup`) and the path.
-- **P2.** Fault seam: `static var fault: Dictionary = {}`, doc line `Wired-by: none (test fault seam)` (`docs/canon/conventions.md` code rules). Keys `step` (`stage`, `verify`, `rename`, `restore`) and `n` (1-based). `stage`/`verify` count `stage_bytes` calls (`1` shader, `2` material); `rename` counts backup and replace renames (`1` shader backup, `2` shader replace, `3` material backup, `4` material replace, fewer when a target is new); `restore` fails the `n`th restore rename. An injected fault returns `ERR_*` before any engine call, so no `ERROR:` line prints. `clear_fault()` resets the counters.
+- **P2.** Fault seam: `static var fault: Dictionary = {}`, doc line `Wired-by: none (test fault seam)` (`docs/canon/conventions.md` code rules). Keys `step` (`stage`, `verify`, `rename`, `restore`) and `n` (1-based). `stage`/`verify` count `stage_bytes` calls (`1` shader, `2` material); `rename` counts backup and replace renames (`1` shader backup, `2` shader replace, `3` material backup, `4` material replace, fewer when a target is new); `restore` fails the `n`th restore rename. An injected fault returns `ERR_*` before any engine call, so no `ERROR:` line prints. `clear_fault()` resets the counters. An optional `then` key holds a second `{step, n}` fault checked alongside the first (added in the phase 3 fix pass to reach the `replace` self-undo failure).
 - **P3.** `GSTExportMaterial.write` is replaced by `build(stack, library, shader_path, old_defaults = {}) -> {ok, reason, path, bytes}` and `reload_cached(path)`.
   - `build` saves to `user://gst_export_material_staging.tres`, runs `_keep_only_params` there, inserts `uid=` into the `[gd_resource ...]` header with the existing `_material.tres` uid when that file has one (the staged save writes none on any engine, phase `1` `uid_user_save`), loads the staging file with `CACHE_MODE_IGNORE` as the verify step, returns its bytes, removes the staging file.
   - An existing material with no `uid=` is treated as a first export.
@@ -148,7 +148,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 3: Staged pair write helper
 
-**Status:** pending
+**Status:** committed (2026-12-18)
 
 **Goal:** Add `GSTSafeWrite` (P1, P2) with stage, verify, backup, replace, rollback and the test fault seam.
 
@@ -159,6 +159,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 **Tests first:**
 - `stage_bytes` writes `<target>.gst_tmp` with identical bytes; target untouched.
 - `preflight` removes a leftover `.gst_tmp`; refuses on a `.gst_bak`, reason names its path; leaves the `.gst_bak`.
+- `preflight` refuses a read-only target, reason `<target> is read-only`, nothing changes (B3).
 - `replace` on an existing target: target holds the new bytes, `.gst_bak` holds the old; on a new target: no `.gst_bak`.
 - `finish` removes the `.gst_bak` files.
 - `rollback` after two replaces: both targets hold the old bytes, no `.gst_tmp`, no `.gst_bak`; a new target is removed.
@@ -233,9 +234,11 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 **Exit criteria:** all pass; `grep -rn "material_ok\|material_reason\|Material not written" addons tests` returns nothing; `GSTExportMaterial.write` has no caller.
 
-**Blockers:** G1; B3 applies only if phase `1` records a failed read-only `.gst_bak` removal.
+**Blockers:** none. G1 clear after phase `2`; B3 applies (phase `1`) and its refusal lives in `GSTSafeWrite.preflight` (phase `3`).
 
 **Wires:** `GSTSafeWrite` and `GSTExportMaterial.build` from `GSTExport.write`.
+
+**Fault seam use:** every test and smoke that sets `GSTSafeWrite.fault` calls `GSTSafeWrite.clear_fault()` first; the call counters span the process (phase 3 review).
 
 ## Phase 6: missing_params through load, header and reopen
 
