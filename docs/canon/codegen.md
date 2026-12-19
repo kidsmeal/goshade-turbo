@@ -67,7 +67,10 @@
 - Reopen refuses a missing header, an unparsable header or an unknown schema with a message naming the file and reason. No partial parse, no empty stack offered. (`PLAN.md B8`, `PLAN.md cross-cutting`)
 - Reopen from header warns when the body differs from a fresh codegen, except for an older export, which gets the older-version message. (`DESIGN.md d8`, `V0_3 d39`)
 - Export compares the target body to a fresh codegen of its own header and asks before overwriting a differing body or an older export. The older prompt states that hand edits are not detected. (`DESIGN.md d9`, `V0_3 d39`)
-- Export writes `<name>_material.tres` after a successful shader write. A material failure leaves the shader written and reports the reason. (`V0_3 d41`, plan P14, `GSTExport.write`, `GSTExportMaterial.write`)
+- Export writes `<name>_material.tres` beside the shader. The two files change together or not at all: the shader is staged to `<target>.gst_tmp`, verified and replaced; the material is then built from the shader on disk, staged, verified and replaced; any failure restores both. Any failure is `ok = false` with a reason naming the path, and the step for stage, verify, backup, replace and restore failures. `GSTExport.write` returns `material_path` and `leftover_backups` on success. (`V0_3 d41`, `V0_3_1 d50`, `V0_3_1 d51`, `GSTExport.write`, `GSTSafeWrite`)
+- The staged material keeps the `uid=` of the existing `_material.tres` header. A first export writes no `uid=`. (`V0_3_1 d50`, `GSTExportMaterial.build`, `docs/dev/SPIKE_NOTES.md` `## v0.3.1 file facts`)
+- Export refuses before writing when a target is read-only, or when `<target>.gst_bak` exists beside a target (it can be the only copy of a previous file). Nothing deletes a `.gst_bak`; a stale `.gst_tmp` is removed. (`V0_3_1 d51`, `GSTSafeWrite.preflight`)
+- The header writes a missing texture param's path as the param's value, the same JSON form a resolved texture uses. A param present in both `params` and `missing_params` writes the `params` value. (`V0_3_1 d49`, `GSTHeader._params_to_json`)
 - The material holds texture params. A re-export keeps a non-texture value on disk only when it differs from that uniform's default in the shader being replaced, drops a value equal to it, and drops params whose uniform no longer exists. (`V0_3 d41`, `GSTExportMaterial`)
 
 ## Errors

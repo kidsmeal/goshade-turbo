@@ -326,7 +326,7 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 
 ## Phase 9: Docs, canon and release notes
 
-**Status:** pending
+**Status:** ready to commit
 
 **Goal:** Record the v0.3.1 contracts in user docs, canon and a release-note draft.
 
@@ -381,6 +381,8 @@ APPDATA="$ISO/appdata" LOCALAPPDATA="$ISO/localappdata" "$GODOT" --headless --pa
 | editor scan ignores `.gst_tmp`/`.gst_bak` | `file_facts` |
 
 **Added (phase 7 review):** an editor run saves a new stack with a missing texture, calls `update_file`, and records whether the `.tres` header gets a `uid=` (a `user://` staging save writes none).
+
+**Added (phase 9 review):** reword the `docs/dev/SPIKE_NOTES.md` `## v0.3.1 file facts` `readonly_file` row to "backup keeps the read-only attribute" and tick its audit entry.
 
 **Exit criteria:** every run exits `0` with no `ERROR:`, `SCRIPT ERROR` or `Parse error` line outside the probes; `project.godot` `config/features` reads `"4.4"`; no manifest churn. Version bump and tag are outside this plan.
 

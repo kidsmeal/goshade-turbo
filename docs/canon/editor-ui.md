@@ -63,6 +63,8 @@
 - Codegen errors show above the preview until a later codegen succeeds. (`EDITOR_UI d6`)
 - After a failure, the last successful preview of the same stack stays, labelled Showing last successful preview. (`EDITOR_UI d29`)
 - An empty stack shows No effect yet and is not a codegen failure. (`EDITOR_UI d29`)
+- Export success reads `Wrote <name>.gdshader and <name>_material.tres.`; when a `.gst_bak` could not be removed the message appends the reason that names it. Export never reports a written shader beside an unwritten material: a failure shows the reason under `Export` and both files keep their previous bytes. A read-only target and a leftover `<target>.gst_bak` refuse before any write. (`V0_3_1 d50`, `V0_3_1 d51`, `GSTMainPanel._export_stack_to_path`, `GSTSafeWrite.preflight`)
+- A stack Save with a missing texture path that fails shows `stack not saved to <path>, missing texture paths <paths> not written: <reason>` under `Save`. The previous file is byte-unchanged. (`V0_3_1 d49`, `V0_3_1 d51`, `GSTStackIO.save`)
 - File-operation messages are kept per document and re-shown on tab activation. (`SHADER_TABS d8`, `EDITOR_UI d6` supersede note)
 
 ## Undo

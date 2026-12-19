@@ -19,6 +19,7 @@
 - Particle process shaders are never new layers in the canvas stack; they would be a separate stack type. (`DESIGN.md` Expansions)
 - Blend, opacity and mask are layers, never per-layer properties. One way to do one thing. (`DESIGN.md d14`)
 - Export writes one self-contained `.gdshader` with no runtime dependency on the addon, and a `<name>_material.tres` beside it holding the texture params. (`DESIGN.md d6`, `V0_3 d41`)
+- Export changes the shader and the material together or not at all; a failed export leaves both files with their previous bytes. A stack save never drops a texture reference whose file is missing. (`V0_3_1 d49`, `V0_3_1 d50`, `V0_3_1 d51`)
 - Preview and export compile the same text through one code path. (`DESIGN.md d6`)
 - Hand edits to exported shaders are allowed; export asks before overwriting a differing body. An export whose header `gen` is below `GSTCodegen.BODY_REVISION` is reported as older instead of hand-edited; export asks before overwriting it and hand edits in it are not detected. (`DESIGN.md d9`, `V0_3 d39`)
 - Godot minimum `4.4`. No API newer than `4.4`. Tested on `4.4`, `4.6`, `4.7`. (`DESIGN.md d17`, `README.md` Requirements)

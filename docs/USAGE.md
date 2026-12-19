@@ -174,7 +174,14 @@ Matches are case-sensitive.
 3. Scale, offset, rotation, scroll and distortion apply through the
    entry's own Position and movement group.
 4. Reopening a stack whose image file is missing still opens the stack
-   and reports the missing path in the document's message label.
+   and reports the missing path in the document's message label. The
+   layer keeps the path: Save, Export and the recovery copy write it back,
+   and opening the stack again resolves it once the file exists. Assigning
+   a texture to the field replaces the kept path.
+5. A Save with a missing image path writes through a staged file and
+   replaces the `.tres` only when the write verified. A failure leaves the
+   previous file unchanged and the message names the missing paths that
+   were not written.
 
 ## Ramp presets
 
@@ -252,8 +259,25 @@ Material, or use Apply below.
   default is dropped, including one you set on purpose.
 - A re-export drops material params whose uniform no longer exists, for
   example after an exposed name changes.
-- When the material cannot be written, the shader is still written and the
-  message reads `Wrote <name>.gdshader. Material not written: <reason>`.
+- The shader is written to `<file>.gst_tmp`, read back and compared, then
+  replaced. The material is then built from the shader on disk, staged,
+  verified and replaced. If any step fails, both files are restored to
+  their previous bytes and the message under `Export` is the reason, which
+  names the path, and the step for stage, verify, backup, replace and
+  restore failures. A first export to a new path leaves no file
+  behind on failure.
+- The message on success reads `Wrote <name>.gdshader and
+  <name>_material.tres.`
+- Export refuses when a target file is read-only. The reason reads
+  `<path> is read-only`; clear the attribute and export again.
+- Export refuses while `<file>.gst_bak` exists beside either target. That
+  file can be the only copy of a previous file, left after a failed
+  restore. The reason reads `preflight: backup left by an earlier write,
+  restore or delete it: <path>.gst_bak`. Rename it over the target to keep
+  the previous file, or delete it, then export again.
+- When both files were replaced and a `.gst_bak` could not be removed, the
+  export stands and the message names the leftover `.gst_bak`. The next
+  export refuses until it is removed.
 - Deleting the material and exporting again writes a new file at the same
   path.
 

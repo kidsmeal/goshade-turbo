@@ -64,8 +64,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 - [x] docs/canon/editor-ui.md, docs/canon/codegen.md: no entry for the exposed row or the reserved name set; plan docs phase (phase 9, v0.3) -> fixed in phase 12
 - [ ] docs/canon/codegen.md:71, docs/USAGE.md:250-252, docs/dev/V0_3_DESIGN_reviewed.md decision 41: say a value "equal to" the old default is dropped; code drops values within relative `1e-5` (phase 13, v0.3)
 - [ ] docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md:38: "whether a `user://` save writes a uid at all" is answered (no, all three engines); "a first export keeps the uid `ResourceSaver` wrote" means no `uid=` in the file (phase 1, v0.3.1 export reliability)
-- [ ] docs/canon/codegen.md:70: says a material failure leaves the shader written and cites `GSTExportMaterial.write`; export now refuses and rolls back (phase 5, v0.3.1 export reliability)
-- [ ] docs/USAGE.md:255: `Material not written` behavior removed; scheduled in plan phase 9 (phase 5, v0.3.1 export reliability)
+- [x] docs/canon/codegen.md:70: says a material failure leaves the shader written and cites `GSTExportMaterial.write`; export now refuses and rolls back (phase 5, v0.3.1 export reliability) -> fixed in phase 9, 2026-12-18
+- [x] docs/USAGE.md:255: `Material not written` behavior removed; scheduled in plan phase 9 (phase 5, v0.3.1 export reliability) -> fixed in phase 9, 2026-12-18
 
 ## Deferred review notes
 
@@ -118,19 +118,19 @@ Retired 2026-09-15 (work landed, see SHIPPED.md and git): README import prerequi
 - [x] addons/goshade_turbo/ui/gst_main_panel.tscn:75-82: `%ApplyStatus` uses `clip_text` with ellipsis; below about `600px` panel width the `local` reason truncates and only the tooltip carries it: record in `docs/canon/editor-ui.md` Apply entry, or revisit wrapping once the selector 6 check 4 flake is isolated (phase 11, v0.3) -> fixed in phase 12
 - [x] tests/gst_editor_apply_smoke.gd:70-73: 4.7 prints `ERROR: Nonexistent signal: '_editor_region_rect_enabled'` at exit after teardown frees a selected Sprite2D; isolate in phase 13, whose exit criterion bans `ERROR:` lines (phase 11, v0.3) -> fixed in phase 13
 - [ ] docs/dev/EDITOR_SMOKE.md phase 13 section: "No run prints `ERROR:`" omits the 8 documented Godot 4.4.0 progress-dialog `ERROR:` lines in the `--import` setup log `p13_imp44.txt`; add one line at the next append (phase 13, v0.3)
-- [ ] docs/dev/SPIKE_NOTES.md `## v0.3.1 file facts` `readonly_file` row: "attribute stays set" reads before the remove (`tests/run_file_fact_probe.gd:377`); reword to "backup keeps the read-only attribute": S3 wording, phase 9 docs (phase 1, v0.3.1 export reliability)
+- [ ] docs/dev/SPIKE_NOTES.md `## v0.3.1 file facts` `readonly_file` row: "attribute stays set" reads before the remove (`tests/run_file_fact_probe.gd:377`); reword to "backup keeps the read-only attribute": S3 wording, plan phase 10 (phase 1, v0.3.1 export reliability)
 - [ ] tests/run_file_fact_probe.gd:433: `failed_open_prints` opens a path in a missing folder, not an unwritable path; `readonly_file` and `denied_dir` also show `engine_errors=0` on failed opens: S4, revisit only if phase 10 differs (phase 1, v0.3.1 export reliability)
 - [ ] docs/dev/EDITOR_SMOKE.md phase 1 evidence: isolation root `gst-v0-3`, plan names `gst-v0-3-1`; evidence records what ran: S4 (phase 1, v0.3.1 export reliability)
-- [ ] docs/TESTING.md and docs/canon/testing.md: `tests/run_file_fact_probe.gd` not listed: owned by plan phase 9 (phase 1, v0.3.1 export reliability)
-- [ ] addons/goshade_turbo/model/gst_layer.gd:51: doc says save and recovery write the path back; true only once plan phase 7 lands `write_missing_params`; re-check in the phase 7 review (phase 6, v0.3.1 export reliability)
+- [x] docs/TESTING.md and docs/canon/testing.md: `tests/run_file_fact_probe.gd` not listed: owned by plan phase 9 (phase 1, v0.3.1 export reliability) -> fixed in phase 9, 2026-12-18
+- [x] addons/goshade_turbo/model/gst_layer.gd:51: doc says save and recovery write the path back; true only once plan phase 7 lands `write_missing_params`; re-check in the phase 7 review (phase 6, v0.3.1 export reliability) Closed 2026-12-18: true since `c0ae8ac` (phase 7).
 - [ ] addons/goshade_turbo/ui/gst_document_recovery.gd `remove_record`: does not remove a leftover `<id>.tres.gst_bak`; a later `write_record` for that id refuses naming it; no v0.3.1 phase owns recovery cleanup: S4 (phase 7, v0.3.1 export reliability)
 - [ ] tests/gst_editor_native_undo_smoke.gd:167-195 `tabs_native_repeated_gestures_separate_actions`: failed once on 4.4 (`two_actions=false`, replay correct), passed on 2 reruns; no flake record exists; not caused by phase 8 (float row, unchanged path): record or fix the flake (phase 8, v0.3.1 export reliability)
 
 ## Post-release findings (v0.3.0)
 
-- [ ] `io/gst_stack_io.gd:142`: `_erase_missing_params` drops a missing texture param from the loaded stack; the next save writes the stack without the reference. Reported 2026-12-18, verified by code read (no save path restores it).
-- [ ] `io/gst_export.gd:37`: `FileAccess.open(path, WRITE)` truncates the existing `.gdshader` before writing; a failed write leaves it empty or partial. Reported 2026-12-18, verified by code read.
-- [ ] `io/gst_export.gd:46`: shader is written before `GSTExportMaterial.write`; a material failure leaves the new shader beside the old `_material.tres`. Panel reports `Material not written` (`gst_main_panel.gd:2022`). Reported 2026-12-18, verified by code read.
+- [x] `io/gst_stack_io.gd:142`: `_erase_missing_params` drops a missing texture param from the loaded stack; the next save writes the stack without the reference. Reported 2026-12-18, verified by code read (no save path restores it). -> fixed in `489d68e` (path kept on `GSTLayer.missing_params` through load and reopen) and `c0ae8ac` (written back on stack save and recovery) (phase 9, v0.3.1 export reliability, 2026-12-18)
+- [x] `io/gst_export.gd:37`: `FileAccess.open(path, WRITE)` truncates the existing `.gdshader` before writing; a failed write leaves it empty or partial. Reported 2026-12-18, verified by code read. -> fixed in `8053eff` (staged to `.gst_tmp`, verified, replaced with rollback) (phase 9, v0.3.1 export reliability, 2026-12-18)
+- [x] `io/gst_export.gd:46`: shader is written before `GSTExportMaterial.write`; a material failure leaves the new shader beside the old `_material.tres`. Panel reports `Material not written` (`gst_main_panel.gd:2022`). Reported 2026-12-18, verified by code read. -> fixed in `8053eff` (shader and material replaced as a pair; any failure restores both) (phase 9, v0.3.1 export reliability, 2026-12-18)
 - [ ] `ui/gst_main_panel.gd`: `2709` lines at `v0.2.3`, `2824` at `v0.3.0`. Reported 2026-12-18, verified with `wc -l`.
 
 ## Rule of thumb

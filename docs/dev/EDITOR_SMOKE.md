@@ -5782,3 +5782,10 @@ Release checklist:
 - Regression: `GST_EDITOR_SMOKE=ui_apply` on `4.4` still dispatches, `SMOKE SUMMARY pass=41 fail=0`, exit `0`.
 - Unit, `4.4`, before and after the phase 2 diff: `GST tests: 40 file(s), 502 test method(s), 0 failure(s)`, `golden fixtures checked: 81`, `run_codegen_tests: PASS, child exit 0 and no error markers in output`.
 - `.godot/.recovery_mode_lock` removed in the repo and each copy; `project.godot` untouched.
+
+### v0.3.1 phase 9: rewritten material failure test (2026-12-18)
+
+- `docs/dev/EDITOR_SMOKE.md` phase 10 (v0.3) records `test_write_reports_a_material_save_failure_without_failing_the_shader` asserting `ok == true`, `material_ok == false` and a non-empty `material_reason`. That is history; the contract changed in `8053eff` (`V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision 50, Contracts touched).
+- The test is now `test_write_refuses_and_keeps_the_shader_when_the_material_cannot_be_replaced` in `tests/test_export_material.gd`. It asserts `ok == false` and the previous shader bytes.
+- `GSTExport.write` returns no `material_ok` or `material_reason`. It returns `leftover_backups`. `GSTExportMaterial.write` was removed; `GSTExportMaterial.build` stages the bytes.
+- No run recorded in this entry; the phase 5 results are in the `8053eff` commit message.

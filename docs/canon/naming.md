@@ -21,6 +21,8 @@
 
 ## Export files
 - Shader: `<name>.gdshader`. Material beside it: `<name>_material.tres`. `<name>.tres` is not used because it would overwrite a stack saved under the same name. (`V0_3 d41`, `GSTExportMaterial.material_path`)
+- Staging siblings: `<target>.gst_tmp` (the new bytes, removed on success or failure) and `<target>.gst_bak` (the previous file, removed after a successful replace; kept after a failed restore or a failed removal). Both apply to the shader, the material and a stack `.tres` saved with a missing texture path. (`V0_3_1 d50`, `V0_3_1 d51`, `GSTSafeWrite.TMP_SUFFIX`, `GSTSafeWrite.BAK_SUFFIX`)
+- Staging files in `user://`: `gst_export_material_staging.tres` (material build) and `gst_stack_io_staging.tres` (stack save with a missing texture path). (`V0_3_1 d50`, `V0_3_1 d51`, `GSTExportMaterial`, `GSTStackIO.STAGING_PATH`)
 
 ## Recipes
 - File stem is `snake_case`. Sprite finishes are `sprite_<finish>`. (verified by glob of `addons/goshade_turbo/recipes/`)

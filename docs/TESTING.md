@@ -80,6 +80,29 @@ editor, prints `SMOKE <item> PASS|FAIL` lines and quits:
 GST_EDITOR_SMOKE=ui_apply godot --editor --path .
 ```
 
+File fact probe. Measures the engine file facts the v0.3.1 export staging
+depends on (uid on a `user://` save, rename over an existing file, read-only
+files) and prints one `FILE_FACT <item> <value>` line per item. It starts a
+child process to count engine `ERROR:` lines, so it runs apart from the unit
+wrapper. Exits `1` when an item prints no value or a probe folder remains:
+
+```bash
+godot --headless --path . -s res://tests/run_file_fact_probe.gd
+```
+
+Editor file facts, in a real editor: the `file_facts` selector checks that
+the editor scan ignores `.gst_tmp` and `.gst_bak`, and that a renamed-in
+material keeps its uid:
+
+```bash
+GST_EDITOR_SMOKE=file_facts godot --editor --path .
+```
+
+The unit wrapper also runs `tests/test_safe_write.gd`,
+`tests/test_export_staging.gd` and `tests/test_missing_params.gd`. They
+fail stage, verify, rename, restore and `.gst_bak` removal through the
+`GSTSafeWrite.fault` hook, so no test needs a real filesystem failure.
+
 `godot` is whatever resolves to a Godot 4.4+ binary on your system.
 
 Render and motion checks on the Mobile and Forward+ renderers (Vulkan):

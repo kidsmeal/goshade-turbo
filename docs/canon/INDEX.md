@@ -25,6 +25,7 @@ Stable rules a worker reads before a ticket. Rules and references only. Status, 
 - `FIELD_TAPS s<n>`: section `n` in `docs/dev/FIELD_TAPS_reviewed.md`.
 - `V0_3 d<n>`: decision `n` in `docs/dev/V0_3_DESIGN_reviewed.md`.
 - `V0_3 plan B<n>`, `V0_3 plan P<n>`: blocker resolution or planner decision in `docs/dev/V0_3_DESIGN_reviewed-plan.md`.
+- `V0_3_1 d<n>`: decision `n` in `docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md`.
 - `PLAN.md B<n>`: blocker resolution `B<n>` in `docs/dev/PLAN.md`.
 - `PLAN.md cross-cutting`: the Cross-cutting concerns section of `docs/dev/PLAN.md`.
 - A 7-char hex value is a commit hash.
@@ -35,4 +36,6 @@ Stable rules a worker reads before a ticket. Rules and references only. Status, 
 - `SHADER_TABS d8` supersedes the file-operation message lifetime in `EDITOR_UI d6`. (`docs/dev/EDITOR_UI_DESIGN_reviewed.md:35`)
 - `FIELD_TAPS` supersedes the source-only filter input and the filter-of-filter refusal in `DESIGN.md d21`, and the "source-only restrictions" in `EDITOR_UI d24`, for non-source inputs. (`docs/dev/FIELD_TAPS_reviewed.md` Contracts touched, `docs/dev/EDITOR_UI_DESIGN_reviewed.md:75`)
 - `V0_3 d43` supersedes the id-based uniform name rule of `V0_2 d25` and `docs/canon/codegen.md` "Uniform naming is frozen": an exposed param takes the user's name; unexposed names are unchanged. (`docs/dev/V0_3_DESIGN_reviewed.md` decision 43, plan Cross-cutting concerns)
+- `V0_3_1 d49` amends `V0_2 d27`: a missing texture still leaves the uniform unset and is reported on load; the path is no longer dropped on save or export. (`docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision 49)
+- `V0_3_1 d50` amends `V0_3 plan P14`: a material failure is an export failure, and the shader and material are staged and replaced as a pair. (`docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision 50)
 - A `*_reviewed.md` design supersedes its draft. (`docs/dev/CURRENTNESS_AUDIT.md` Likely Shipped)
