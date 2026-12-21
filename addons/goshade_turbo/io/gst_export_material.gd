@@ -77,6 +77,11 @@ static func build(stack: GSTStack, library: GSTLibrary, shader_path: String, old
 		return failed
 	var allowed: Dictionary = found_on_disk.duplicate()
 	allowed.merge(textures)
+	# Runtime samples cannot override the exported zero inputs or engine clock.
+	allowed.erase(GSTUniformNames.ANIMATION_TIME)
+	for layer: GSTLayer in stack.layers:
+		for param: String in layer.animation:
+			allowed.erase(GSTUniformNames.animation_uniform(layer.id, param, "input"))
 	var filter_error: String = _keep_only_params(STAGING_PATH, allowed)
 	if filter_error.is_empty():
 		filter_error = set_header_uid(STAGING_PATH, existing_uid)

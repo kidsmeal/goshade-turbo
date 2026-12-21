@@ -644,3 +644,26 @@ func test_reload_cached_replaces_a_cached_material() -> void:
 	GSTExportMaterial.reload_cached(material_path)
 	assert_eq((cached.get_shader_parameter(texture_uniform) as Texture2D).resource_path, replacement_path, "cached instance reloaded in place")
 	GSTExportMaterial.reload_cached("%s/never_loaded_material.tres" % DIR)
+
+
+func test_animation_reexport_keeps_settings_and_removes_live_values() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", lib)["stack"]
+	var layer: GSTLayer = stack.layers[1]
+	var shader: String = _fresh("animation")
+	var path: String = GSTExportMaterial.material_path(shader)
+	var binding: Dictionary = GSTAnimation.defaults(layer, "phase_offset", "mouse_position")
+	binding.idle = true
+	layer.animation.phase_offset = binding
+	var setting: String = "gst_anim_sensitivity_l1_phase_offset"
+	var input: String = "gst_anim_input_l1_phase_offset"
+	assert_true(GSTExport.write(stack, lib, shader, false).ok, "initial export")
+	assert_eq(_param_lines(path), [], "fresh material inherits all defaults")
+	_save_editor_material(shader, {setting: 0.75, input: 0.2, "gst_anim_time": 4.0})
+	binding.sensitivity = -0.5
+	assert_true(GSTExport.write(stack, lib, shader, true).ok, "changed sensitivity")
+	assert_eq(_param_lines(path), [setting], "input and time samples removed")
+	assert_eq(_load_material(path).get_shader_parameter(setting), 0.75, "disk override wins")
+	layer.animation.phase_offset = GSTAnimation.defaults(layer, "phase_offset", "manual")
+	assert_true(GSTExport.write(stack, lib, shader, true).ok, "manual")
+	assert_eq(_param_lines(path), [], "removed setting pruned")

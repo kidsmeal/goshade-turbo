@@ -132,7 +132,8 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** Preview controller calls phase 5 template and updates phase 4 read-only value.
 
 ## Phase 7: Helper generation and export transaction
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES round 2. All three engines passed 588 tests. The final comment-only change was retested on 4.6.2. Manual input is transient and clears on re-export.
 **Dependencies:** phase 6.
 **Goal:** Export optional self-contained helpers with safe overwrite and rollback behavior.
 **Files:**

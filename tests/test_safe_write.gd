@@ -305,3 +305,22 @@ func test_clear_fault_resets_counters() -> void:
 	GSTSafeWrite.clear_fault()
 	assert_true(GSTSafeWrite.stage_bytes(_b(), _bytes(NEW_B))["ok"], "cleared fault does not fire")
 	_reset()
+
+
+func test_three_target_rollback_keeps_failed_helper_restore() -> void:
+	_reset()
+	var helper: String = DIR + "/a_animation.gd"
+	var targets: Array[String] = [_a(), _b(), helper]
+	var replaced: Array[Dictionary] = []
+	for target: String in targets:
+		_write(target, OLD_A)
+		GSTSafeWrite.stage_bytes(target, _bytes(NEW_A))
+		replaced.append(GSTSafeWrite.replace(target))
+	GSTSafeWrite.fault = {"step": "restore", "n": 1}
+	var result: Dictionary = GSTSafeWrite.rollback(replaced, targets)
+	var backup: String = helper + GSTSafeWrite.BAK_SUFFIX
+	_assert_failed(result, "restore", backup, "helper rollback")
+	assert_eq(_read(backup), OLD_A, "old helper recoverable")
+	assert_eq(_read(_a()), OLD_A, "shader restored")
+	assert_eq(_read(_b()), OLD_A, "material restored")
+	_reset()

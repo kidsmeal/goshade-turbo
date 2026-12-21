@@ -39,7 +39,7 @@ func _remove(path: String) -> void:
 func _clean(shader_path: String) -> void:
 	GSTSafeWrite.clear_fault()
 	var material_path: String = GSTExportMaterial.material_path(shader_path)
-	for target: String in [shader_path, material_path]:
+	for target: String in [shader_path, material_path, shader_path.get_basename() + "_animation.gd"]:
 		for suffix: String in ["", GSTSafeWrite.TMP_SUFFIX, GSTSafeWrite.BAK_SUFFIX]:
 			_remove(target + suffix)
 
@@ -65,14 +65,14 @@ func _prepare(lib: GSTLibrary, shader_path: String, state: String) -> void:
 ## `{path: bytes}` for each present file of the pair; an absent file has no key.
 func _snapshot(shader_path: String) -> Dictionary:
 	var snapshot: Dictionary = {}
-	for path: String in [shader_path, GSTExportMaterial.material_path(shader_path)]:
+	for path: String in [shader_path, GSTExportMaterial.material_path(shader_path), shader_path.get_basename() + "_animation.gd"]:
 		if FileAccess.file_exists(path):
 			snapshot[path] = FileAccess.get_file_as_bytes(path)
 	return snapshot
 
 
 func _no_leftovers(shader_path: String) -> bool:
-	for target: String in [shader_path, GSTExportMaterial.material_path(shader_path)]:
+	for target: String in [shader_path, GSTExportMaterial.material_path(shader_path), shader_path.get_basename() + "_animation.gd"]:
 		if FileAccess.file_exists(target + GSTSafeWrite.TMP_SUFFIX) or FileAccess.file_exists(target + GSTSafeWrite.BAK_SUFFIX):
 			return false
 	return true
@@ -304,3 +304,43 @@ func test_the_success_result_carries_exactly_the_contract_keys() -> void:
 	assert_eq(result["leftover_backups"], [] as Array[String], "no leftover backups on a clean export")
 	assert_eq(result["code"], FileAccess.get_file_as_string(shader_path), "code is the written shader")
 	_clean(shader_path)
+
+
+func test_helper_transaction_faults_restore_all_selected_files() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", lib).stack
+	var layer: GSTLayer = stack.layers[1]
+	layer.animation.phase_offset = GSTAnimation.defaults(layer, "phase_offset", "mouse_position")
+	var path: String = _shader_path("transaction")
+	var helper: String = path.get_basename() + "_animation.gd"
+	_clean(path)
+	for step: String in ["stage", "verify", "rename"]:
+		GSTSafeWrite.fault = {"step": step, "n": 3}
+		var first: Dictionary = GSTExport.write(stack, lib, path, false, GSTExport.Helper.WRITE)
+		GSTSafeWrite.clear_fault()
+		_assert_rolled_back(path, {}, first, "replace" if step == "rename" else step, step)
+	_prepare(lib, path, "both")
+	_write_text(helper, "extends Node\n")
+	var before: Dictionary = _snapshot(path)
+	var faults: Dictionary = {
+		"stage": {"step": "stage", "n": 3}, "verify": {"step": "verify", "n": 3},
+		"backup": {"step": "rename", "n": 5}, "replace": {"step": "rename", "n": 6},
+		"restore": {"step": "rename", "n": 6, "then": {"step": "restore", "n": 1}},
+	}
+	for step: String in faults:
+		GSTSafeWrite.clear_fault()
+		GSTSafeWrite.fault = faults[step]
+		var result: Dictionary = GSTExport.write(stack, lib, path, true, GSTExport.Helper.OVERWRITE)
+		GSTSafeWrite.clear_fault()
+		_assert_rolled_back(path, before, result, step, step)
+		assert_true(result.reason.contains(helper), result.reason)
+	GSTSafeWrite.fault = {"step": "remove", "n": 3}
+	var finished: Dictionary = GSTExport.write(stack, lib, path, true, GSTExport.Helper.OVERWRITE)
+	GSTSafeWrite.clear_fault()
+	var bak: String = helper + GSTSafeWrite.BAK_SUFFIX
+	assert_true(finished.ok and finished.reason.contains(bak), finished.reason)
+	assert_eq(finished.leftover_backups, [bak], "leftover helper backup")
+	assert_eq(FileAccess.get_file_as_bytes(bak), before[helper], "backup recoverable")
+	var blocked: Dictionary = GSTExport.write(stack, lib, path, true, GSTExport.Helper.WRITE)
+	assert_true(not blocked.ok and blocked.reason.contains(bak), blocked.reason)
+	_clean(path)
