@@ -52,6 +52,21 @@ var _target_node: Control = null
 var _material: ShaderMaterial = null
 var _preset_name: String = GSTPreviewPresets.SPRITE
 var _preview_image: Texture2D = null
+var _wrapper: Control
+var _view: GSTPreviewAnimation
+var _toolbar: VBoxContainer
+var _interact: Button
+var _reset: Button
+var _pause: Button
+var _scrub: HSlider
+var _time: Label
+var _warning: Label
+var _manual_row: HBoxContainer
+var _choice: OptionButton
+var _manual: HSlider
+var _handle: Button
+var _drag_start: Vector2 = Vector2.INF
+var _rotating: bool = false
 
 
 func _ready() -> void:
@@ -102,6 +117,12 @@ func _ready() -> void:
 	_transparent_clear.material = clear_material
 	_viewport.add_child(_transparent_clear)
 
+	_wrapper = Control.new()
+	_wrapper.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_viewport.add_child(_wrapper)
+	_wrapper.resized.connect(_resize_wrapper)
+	_resize_wrapper()
+
 	_preview_image = load(DEFAULT_IMAGE_PATH) as Texture2D
 	_background.texture = _preview_image
 
@@ -125,9 +146,11 @@ func set_preset(preset_name: String) -> void:
 	new_node.set_anchors_preset(Control.PRESET_FULL_RECT)
 	new_node.material = _material
 	if _target_node != null:
-		_viewport.remove_child(_target_node)
+		_wrapper.remove_child(_target_node)
 		_target_node.queue_free()
-	_viewport.add_child(new_node)
+	_wrapper.add_child(new_node)
+	if _view != null:
+		_view.history.clear()
 	_target_node = new_node
 	_target_node.resized.connect(_on_target_resized)
 	target_rect_changed.emit(get_target_rect_size())
@@ -142,6 +165,8 @@ func _on_target_resized() -> void:
 ## Sets the preview image on the background and, when the active preset is a
 ## TextureRect (sprite), on the target node.
 func set_image(texture: Texture2D) -> void:
+	if _view != null:
+		_view.history.clear()
 	_preview_image = texture
 	_background.texture = texture
 	if _target_node is TextureRect:
@@ -187,3 +212,174 @@ func set_active(active: bool) -> void:
 ## Wired-by: none (editor smoke seam)
 func get_update_mode() -> SubViewport.UpdateMode:
 	return _viewport.render_target_update_mode
+
+
+func _resize_wrapper() -> void:
+	_wrapper.pivot_offset = _wrapper.size / 2
+	if _view != null:
+		_view.history.clear()
+
+
+func install_controls(area: VBoxContainer) -> void:
+	clip_contents = true
+	_toolbar = VBoxContainer.new()
+	area.add_child(_toolbar)
+	area.move_child(_toolbar, get_index() + 1)
+	_toolbar.hide()
+	var row: HBoxContainer = HBoxContainer.new()
+	_toolbar.add_child(row)
+	_interact = _button(row, "Interact", true)
+	_interact.tooltip_text = "Hover or drag the preview. Drag the round arrow to rotate."
+	_interact.toggled.connect(_on_interact)
+	_reset = _button(row, "Reset", false)
+	_reset.tooltip_text = "Restore position and rotation."
+	_reset.pressed.connect(_reset_transform)
+	_pause = _button(row, "Pause", true)
+	_pause.tooltip_text = "Pause Time and idle motion. Pointer and transform inputs stay live."
+	_pause.toggled.connect(_on_pause)
+	_time = Label.new()
+	row.add_child(_time)
+	_scrub = _slider(_toolbar, 10.0)
+	_scrub.tooltip_text = "Drag to pause and scrub time in seconds."
+	_scrub.value_changed.connect(_on_scrub)
+	_warning = Label.new()
+	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warning.text = "Clock and nonzero Movement speed keep running on engine time."
+	_toolbar.add_child(_warning)
+	_manual_row = HBoxContainer.new()
+	_toolbar.add_child(_manual_row)
+	_choice = OptionButton.new()
+	_choice.fit_to_longest_item = false
+	_choice.clip_text = true
+	_choice.size_flags_horizontal = SIZE_EXPAND_FILL
+	_manual_row.add_child(_choice)
+	_choice.item_selected.connect(_select_manual)
+	_manual = _slider(_manual_row, 1.0)
+	_manual.value_changed.connect(_on_manual)
+	_handle = Button.new()
+	_handle.icon = get_theme_icon(&"RotateRight", &"EditorIcons")
+	_handle.mouse_filter = MOUSE_FILTER_IGNORE
+	_handle.focus_mode = FOCUS_NONE
+	_handle.hide()
+	add_child(_handle)
+
+
+func _button(row: Control, title: String, toggle: bool) -> Button:
+	var button: Button = Button.new()
+	button.text = title
+	button.toggle_mode = toggle
+	row.add_child(button)
+	return button
+
+
+func _slider(row: Control, maximum: float) -> HSlider:
+	var slider: HSlider = HSlider.new()
+	slider.max_value = maximum
+	slider.step = 0.001
+	slider.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(slider)
+	return slider
+
+
+func bind_animation(view: GSTPreviewAnimation, stack: GSTStack) -> void:
+	if view != _view:
+		_drag_start = Vector2.INF
+		if view != null:
+			view.history.clear()
+	_view = view
+	if view != null:
+		view.configure(stack)
+	_toolbar.visible = view != null and stack.layers.any(func(layer: GSTLayer) -> bool: return not layer.animation.is_empty())
+	if not _toolbar.visible:
+		_wrapper.position = Vector2.ZERO
+		_wrapper.rotation = 0
+		_handle.hide()
+		return
+	var selected: int = _choice.selected
+	_choice.clear()
+	for key: String in view.manual_labels:
+		_choice.add_item("Manual: " + view.manual_labels[key])
+		_choice.set_item_metadata(_choice.item_count - 1, key)
+	if _choice.item_count > 0:
+		_choice.select(clampi(selected, 0, _choice.item_count - 1))
+		_select_manual(_choice.selected)
+	_interact.set_pressed_no_signal(view.interacting)
+	_on_interact(view.interacting)
+	advance(0.0)
+
+
+func is_processing_animation() -> bool:
+	return _toolbar.visible and _view != null
+
+
+func _on_interact(enabled: bool) -> void:
+	_drag_start = Vector2.INF
+	_view.interacting = enabled
+	_reset.visible = enabled
+	_handle.visible = enabled
+	_pause.visible = enabled and _view.uses_time
+	_scrub.visible = enabled and _view.uses_time
+	_time.visible = _scrub.visible
+	_manual_row.visible = enabled and not _view.manual.is_empty()
+	_pause.set_pressed_no_signal(enabled and _view.paused)
+	_on_pause(_pause.button_pressed)
+
+
+func _on_pause(enabled: bool) -> void:
+	_view.paused = enabled
+	_pause.text = "Resume" if enabled else "Pause"
+	_warning.visible = enabled and _view.engine_motion
+
+
+func _on_scrub(seconds: float) -> void:
+	_pause.button_pressed = true
+	_view.seconds = seconds
+
+
+func _select_manual(index: int) -> void:
+	_manual.set_value_no_signal(_view.manual[_choice.get_item_metadata(index)])
+	_manual.tooltip_text = _choice.get_item_text(index)
+
+
+func _on_manual(value: float) -> void:
+	_view.manual[_choice.get_item_metadata(_choice.selected)] = value
+
+
+func _reset_transform() -> void:
+	_view.reset_transform()
+	_drag_start = Vector2.INF
+
+
+func advance(delta: float) -> void:
+	_wrapper.position = _view.translation
+	_wrapper.rotation = _view.angle
+	_view.update(_wrapper, _material, delta, get_local_mouse_position())
+	if _handle.visible:
+		_handle.position = _handle_center() - _handle.size / 2
+	if _scrub.visible:
+		if _view.seconds > _scrub.max_value:
+			_scrub.max_value = ceilf(_view.seconds / 10) * 10
+		_scrub.set_value_no_signal(_view.seconds)
+		_time.text = "%.2f s" % _view.seconds
+
+
+func _handle_center() -> Vector2:
+	var radius: float = minf(size.x, size.y) * 0.38
+	return size / 2 + _view.translation + Vector2.UP.rotated(_view.angle) * radius
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _view == null or not _view.interacting or not _toolbar.visible:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_drag_start = event.position if event.pressed else Vector2.INF
+		_rotating = _handle.get_rect().has_point(event.position)
+		accept_event()
+	elif event is InputEventMouseMotion and _drag_start != Vector2.INF:
+		if _rotating:
+			var center: Vector2 = size / 2 + _view.translation
+			_view.angle += (_drag_start - center).angle_to(event.position - center)
+		else:
+			_view.translation += event.position - _drag_start
+		_drag_start = event.position
+		accept_event()

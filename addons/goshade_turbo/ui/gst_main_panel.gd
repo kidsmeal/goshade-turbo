@@ -188,6 +188,7 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var editor_scale: float = EditorInterface.get_editor_scale()
 	_preview.custom_minimum_size = PREVIEW_IMAGE_MINIMUM * editor_scale
+	_preview.install_controls(_preview_area)
 	_shader_tabs.max_tab_width = int(SHADER_TAB_MAX_WIDTH * editor_scale)
 	_error_scroll.custom_minimum_size.y = ERROR_SCROLL_MIN_HEIGHT * editor_scale
 	_tab_breakpoint = _measure_tab_breakpoint()
@@ -369,6 +370,13 @@ func _exit_tree() -> void:
 ## Wired-by: visibility_changed (_ready()).
 func _on_panel_visibility_changed() -> void:
 	_preview.set_active(is_visible_in_tree())
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or _active_document == null or not _preview.is_processing_animation():
+		return
+	_preview.advance(delta)
+	_inspector_column.refresh_animated_bases(_active_document.preview_animation)
 
 
 ## Wired-by: %ShaderTabs.resized (_ready()).
@@ -819,6 +827,7 @@ func _install_document_state(stack: GSTStack, undo: GSTUndo, preview_sync: GSTMa
 ## overwrite whichever document is active.
 func _install_document_state_for(doc: GSTDocument, stack: GSTStack, undo: GSTUndo, preview_sync: GSTMaterialSync, material: ShaderMaterial, preview_layer_id: StringName) -> void:
 	doc.stack = stack
+	doc.preview_animation = GSTPreviewAnimation.new()
 	doc.undo = undo
 	doc.preview_sync = preview_sync
 	doc.material = material
@@ -2386,6 +2395,8 @@ func _resync_material() -> void:
 	var rect_size: Vector2 = _preview.get_target_rect_size()
 	var result: GSTCodegenResult = _preview_sync.sync_preview(_stack, _library, _preview_layer_id, rect_size)
 	_preview.set_shader_material(_material)
+	if _active_document != null:
+		_preview.bind_animation(_active_document.preview_animation if result.ok() else null, _stack)
 	_codegen_message.text = result.error
 	_codegen_message.visible = not result.error.is_empty()
 	_error_scroll.visible = not result.error.is_empty()

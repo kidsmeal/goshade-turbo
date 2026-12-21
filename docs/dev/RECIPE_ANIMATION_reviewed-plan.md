@@ -113,10 +113,12 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wired-by:** phase 6 calls sampling methods explicitly in editor; phase 7 copies the same template unchanged with a validated table.
 
 ## Phase 6: Preview interaction and time controls
-**Status:** pending
+**Status:** committed
+**Results:** Opus passed round 2. All engines passed 581 unit tests and 93 ui_animation smoke checks. Incoming history resets on rebind. No observed false movement before or after the additional reset.
 **Dependencies:** phase 5.
 **Goal:** Drive live animation on existing preview targets using isolated viewing state.
 **Files:**
+- `addons/goshade_turbo/ui/gst_inspector_column.gd`
 - `addons/goshade_turbo/ui/gst_preview.gd`
 - `addons/goshade_turbo/ui/gst_preview_animation.gd` (new)
 - `addons/goshade_turbo/ui/gst_document.gd`

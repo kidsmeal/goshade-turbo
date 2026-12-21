@@ -47,6 +47,7 @@ var list_scroll_offset: float = 0.0
 
 ## Document-local preview/diagnostic state, restored on activation.
 var preview_preset: String = ""
+var preview_animation: GSTPreviewAnimation = GSTPreviewAnimation.new()
 var preview_image_path: String = ""
 ## Diagnostic solo-preview layer id (gst_main_panel.gd's _preview_layer_id).
 var preview_layer_id: StringName = &""

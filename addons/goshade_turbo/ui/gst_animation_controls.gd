@@ -89,7 +89,7 @@ func refresh_warning() -> void:
 		_warning.visible = _proxy.can_clamp()
 
 
-## Wired-by: phase 6 supplies the preview value before any link.
-func set_animated_base(value: float) -> void:
-	if _animated_base != null:
+func refresh_animated_base(view: GSTPreviewAnimation) -> void:
+	if _animated_base != null and is_visible_in_tree() and _proxy.layer.animation.has(_proxy.param_name):
+		var value: float = view.animated_base(_proxy.layer, _proxy.param_name)
 		_animated_base.text = "Animated base (before links)  %s" % String.num(value, 4)

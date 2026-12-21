@@ -1239,6 +1239,11 @@ func set_shared_picker(picker: GSTPicker) -> void:
 	_slot_picker = picker
 
 
+func refresh_animated_bases(view: GSTPreviewAnimation) -> void:
+	for controls: GSTAnimationControls in _animation_controls.values():
+		controls.refresh_animated_base(view)
+
+
 func set_mutations_blocked(blocked: bool) -> void:
 	_mutations_blocked = blocked
 	for controls: GSTAnimationControls in _animation_controls.values():
