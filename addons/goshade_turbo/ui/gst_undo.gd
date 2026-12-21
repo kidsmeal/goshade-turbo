@@ -600,6 +600,43 @@ func set_animation(layer_id: StringName, param_name: String, binding: Dictionary
 	return {"ok": true, "reason": ""}
 
 
+## Each change supplies layer_id, param and binding ({} for Off).
+## Wired-by: phase 5.
+func set_animations(changes: Array[Dictionary], slider: bool = false) -> Dictionary:
+	var writes: Array[Callable] = []
+	var restores: Array[Callable] = []
+	for change: Dictionary in changes:
+		var layer: GSTLayer = GSTStackOps.find_layer(_stack, change.get("layer_id", &""))
+		if layer == null:
+			return {"ok": false, "reason": "This layer no longer exists."}
+		var param: String = change.get("param", "")
+		var binding: Variant = change.get("binding")
+		if not (binding is Dictionary and binding.is_empty()):
+			var reason: String = GSTAnimation.binding_error(layer, param, binding)
+			if not reason.is_empty():
+				return {"ok": false, "reason": reason}
+		var previous: Dictionary = layer.animation.get(param, {})
+		if previous != binding:
+			writes.append(_write_animation.bind(layer, param, binding.duplicate(true)))
+			restores.append(_write_animation.bind(layer, param, previous.duplicate(true)))
+	if writes.is_empty():
+		return {"ok": true, "reason": ""}
+	for write: Callable in writes:
+		write.call()
+	_create_action("GST: animate %d parameters" % writes.size())
+	for index: int in range(writes.size()):
+		_undo_redo.add_do_method(writes[index])
+		_undo_redo.add_undo_method(restores[index])
+	_undo_redo.add_do_method(_notify)
+	_undo_redo.add_undo_method(_notify)
+	_undo_redo.commit_action(false)
+	if slider:
+		_notify_property()
+	else:
+		_notify()
+	return {"ok": true, "reason": ""}
+
+
 func _write_animation(layer: GSTLayer, param_name: String, binding: Dictionary) -> void:
 	if binding.is_empty():
 		layer.animation.erase(param_name)
