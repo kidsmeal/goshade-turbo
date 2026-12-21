@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## On a codegen error the material's shader and uniforms are left untouched
 ## and the GSTCodegenResult carries the error. On success shader.code is
-## written only when changed, then every uniform is written from the layer
+## written only when changed, then configuration uniforms are written from the layer
 ## resources, restricted to uniforms the compiled shader declares:
 ## GSTCodegen._coord_uniform_lines omits scroll/warp_strength at zero, and an
 ## unconditional write could hit a stale uniform from a previous compile.
@@ -69,7 +69,7 @@ func _set_safe_transparent_shader() -> void:
 
 
 ## Regenerates `material`'s shader from `stack` (solo variant when
-## `solo_layer_id` is non-empty) and writes every declared uniform.
+## `solo_layer_id` is non-empty). Live inputs and time belong to preview.
 ## `rect_size` feeds gst_rect_size (the preview node's rect, so `local` space
 ## matches `uv` at scale 1.0). Returns the GSTCodegenResult.
 static func sync(stack: GSTStack, library: GSTLibrary, material: ShaderMaterial, solo_layer_id: StringName, rect_size: Vector2) -> GSTCodegenResult:
@@ -141,8 +141,9 @@ static func _write_coord_uniforms(layer: GSTLayer, material: ShaderMaterial, dec
 ##
 ## A linked float or int param (decision 29) also writes its amount uniform,
 ## GSTUniformNames.layer_param_amount_uniform, so an amount edit reaches the
-## preview as a uniform write. Like every other uniform it is written only
-## when the compiled shader declares it.
+## preview as a uniform write. Animated params also write the binding's
+## GSTAnimationCodegen.settings. Only declared uniforms are written.
+## Sync never writes animation input or time uniforms.
 static func _write_param_uniform(layer: GSTLayer, function_name: String, param: Dictionary, material: ShaderMaterial, declared: Dictionary) -> void:
 	var param_name: String = param["name"]
 	var uniform_name: String = GSTUniformNames.layer_param_uniform(layer, function_name, param_name)
@@ -162,6 +163,11 @@ static func _write_param_uniform(layer: GSTLayer, function_name: String, param: 
 		_:
 			_set_if_declared(material, declared, uniform_name, float(value))
 	if param_type in GSTStackOps.LINKABLE_PARAM_TYPES:
+		if layer.animation.has(param_name):
+			var binding: Dictionary = layer.animation[param_name]
+			for setting: String in GSTAnimationCodegen.settings(binding):
+				var setting_name: String = GSTUniformNames.animation_uniform(layer.id, param_name, setting)
+				_set_if_declared(material, declared, setting_name, float(binding[setting]))
 		var link: Variant = layer.param_links.get(param_name, null)
 		if link is Dictionary:
 			_set_if_declared(material, declared, GSTUniformNames.layer_param_amount_uniform(layer, function_name, param_name), float((link as Dictionary).get("amount", 1.0)))

@@ -22,7 +22,7 @@ Planner-selected Object movement full-scale speed range: `1` to `10000` pixels p
 The reviewed amendments supersede conflicting older canon statements about time, export file count, raw animation fields and library prefixes.
 
 ## Phase 1: Binding persistence and document edits
-**Status:** ready to commit
+**Status:** committed
 **Results:** Opus PASS-WITH-NOTES, round 2. Verified the remaining test request on Godot 4.4 and 4.7. Both and 4.6.2 reported 569 test methods and 0 failures on the revised code.
 **Dependencies:** none.
 **Goal:** Validate and preserve animation configuration through existing stack and document lifecycles.
@@ -44,7 +44,8 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** Stack IO/header validation and document edit paths call the shared contract; native editing follows in phase 4.
 
 ## Phase 2: Animation shader expressions
-**Status:** pending
+**Status:** ready to commit
+**Results:** Opus PASS-WITH-NOTES round 2. Godot 4.4, 4.6.2 and 4.7 passed 576 tests on the implementation. The strengthened tap assertion passed on 4.6.2. The read-only reviewer could not execute tests.
 **Dependencies:** phase 1.
 **Goal:** Generate all source expressions with stable names and identical preview/export semantics.
 **Files:**

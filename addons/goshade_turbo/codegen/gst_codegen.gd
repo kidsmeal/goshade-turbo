@@ -68,6 +68,9 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 	result.error = _texel_range_error(stack, library)
 	if not result.error.is_empty():
 		return result
+	result.error = GSTAnimation.stack_error(stack)
+	if not result.error.is_empty():
+		return result
 	var lines: Array[String] = []
 
 	for header_line: String in _header_lines(stack, library):
@@ -86,11 +89,19 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 		lines.append("uniform sampler2D gst_screen_texture : hint_screen_texture, filter_linear_mipmap;")
 		lines.append("")
 
+	var uses_time: bool = GSTAnimationCodegen.uses_time(stack)
+	if uses_time:
+		lines.append("uniform float %s = -1.0;" % GSTUniformNames.ANIMATION_TIME)
+		lines.append("")
+
 	var uniform_lines: Array[String] = _uniform_lines(stack, library)
 	if not uniform_lines.is_empty():
 		for uniform_line: String in uniform_lines:
 			lines.append(uniform_line)
 		lines.append("")
+
+	if uses_time:
+		lines.append_array(GSTAnimationCodegen.seconds_function())
 
 	if _stack_has_generator(stack):
 		for transform_line: String in _gst_transform_function():
@@ -318,6 +329,8 @@ static func _layer_uniform_lines(layer: GSTLayer, entry: GSTManifestEntry) -> Ar
 				GSTUniformNames.layer_param_amount_uniform(layer, entry.function, param["name"]),
 				_glsl_float(float(link.get("amount", 1.0))),
 			])
+		if layer.animation.has(param["name"]):
+			lines.append_array(GSTAnimationCodegen.uniform_lines(layer, param["name"]))
 	return lines
 
 
@@ -334,28 +347,35 @@ static func _param_link(layer: GSTLayer, param: Dictionary) -> Dictionary:
 	return link
 
 
-## The value a layer's call or filter template reads for `param`: its
-## uniform, or for a linked param the base plus amount expression
-## clamp(base + (l<target> - 0.5) * amount * (max - min), min, max), wrapped
-## in int(round(...)) for an int param (decision 29). A color target reads
-## through luma (decision 2). Amount 0 reduces to the base.
+## A layer call or filter template reads the param uniform as its base.
+## Animation replaces the base before a link applies (decision 29)
+## clamp(base + (l<target> - 0.5) * amount * (max - min), min, max).
+## A color target reads through luma (decision 2). Animated or linked
+## integers round once at the end.
 static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, param: Dictionary, unit: StringName) -> String:
 	var param_name: String = param["name"]
 	var base: String = GSTUniformNames.layer_param_uniform(layer, function_name, param_name)
 	var link: Dictionary = _param_link(layer, param)
-	if link.is_empty():
+	var animated: bool = layer.animation.has(param_name)
+	if link.is_empty() and not animated:
 		return base
+	var is_int: bool = param["type"] == "int"
+	var param_range: Dictionary = GSTManifestEntry.param_range(param, unit)
+	var min_literal: String = _glsl_float(float(param_range["min"]))
+	var max_literal: String = _glsl_float(float(param_range["max"]))
+	if is_int:
+		base = "float(%s)" % base
+	if animated:
+		base = GSTAnimationCodegen.animated_base(layer, param, base, min_literal, max_literal)
+	if link.is_empty():
+		return "int(round(%s))" % base if is_int else base
 	var target_id: StringName = StringName(String(link["target"]))
 	var target_value: String = GSTUniformNames.local_var(target_id)
 	var target_layer: GSTLayer = GSTStackOps.find_layer(stack, target_id)
 	if target_layer != null and target_layer.kind_out == GSTLayer.Kind.COLOR:
 		target_value = "luma(%s)" % target_value
-	var is_int: bool = param["type"] == "int"
-	var param_range: Dictionary = GSTManifestEntry.param_range(param, unit)
-	var min_literal: String = _glsl_float(float(param_range["min"]))
-	var max_literal: String = _glsl_float(float(param_range["max"]))
 	var expression: String = "clamp(%s + (%s - %s) * %s * (%s - %s), %s, %s)" % [
-		"float(%s)" % base if is_int else base,
+		base,
 		target_value,
 		_glsl_float(0.5),
 		GSTUniformNames.layer_param_amount_uniform(layer, function_name, param_name),

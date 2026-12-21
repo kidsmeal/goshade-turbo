@@ -80,6 +80,7 @@ func test_every_stack_has_a_fixture() -> void:
 
 
 func test_generated_text_matches_fixture_and_compiles() -> void:
+	assert_eq(GSTCodegen.BODY_REVISION, 2, "animation keeps the unbound body revision")
 	var lib: GSTLibrary = _scanned_library()
 	var checked: int = 0
 	for entry: Dictionary in scope_entries():
@@ -96,6 +97,8 @@ func test_generated_text_matches_fixture_and_compiles() -> void:
 		var expected: String = read_fixture(fixture)
 		assert_true(result.code == expected, "%s: generated text differs from %s" % [entry["path"], fixture])
 		assert_true(GSTShaderCompile.compiles(result.code, true), "%s: generated shader compiles" % entry["path"])
+		if stack.layers.all(func(layer: GSTLayer) -> bool: return layer.animation.is_empty()):
+			assert_false(result.code.contains("gst_anim_"), "%s: unbound stack has no animation declarations" % entry["path"])
 		checked += 1
 	print("golden fixtures checked: %d" % checked)
 	assert_true(checked > 0, "at least one golden fixture was checked")

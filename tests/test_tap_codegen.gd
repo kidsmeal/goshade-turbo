@@ -351,6 +351,28 @@ func test_shipped_tap_box_blur_fbm_stack_generates_and_compiles() -> void:
 	assert_true(GSTStackOps.tap_violation(stack, lib)["ok"], "the shipped stack passes tap_violation")
 
 
+func test_animation_is_identical_in_shipped_tap_main_and_solo() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStackIO.load(TAP_BOX_BLUR_PATH, lib)["stack"]
+	var base: GSTLayer = stack.layers[0]
+	base.animation["gain"] = GSTAnimation.defaults(base, "gain", "time")
+	base.animation["octaves"] = GSTAnimation.defaults(base, "octaves", "time")
+	var main: String = _generate(stack, lib).code
+	var tap: String = _function_text(main, "vec4 gst_tap_l1(")
+	assert_eq(main.count("float gst_anim_seconds()"), 1, "one time function")
+	assert_true(main.find("float gst_anim_seconds()") < main.find("vec4 gst_tap_l1("), "time precedes taps")
+	assert_true(tap.contains("gst_anim_seconds()") and tap.contains("int(round("), "tap applies both bindings")
+	var solo: String = GSTCodegen.generate(stack, lib, base.id)
+	assert_true(GSTShaderCompile.compiles(solo), "animated solo compiles")
+	var found_assignment: bool = false
+	for line: String in tap.split("\n"):
+		if line.contains("float l0 = fbm("):
+			found_assignment = true
+			assert_eq(main.count(line), 2, "main and tap share the expression")
+			assert_eq(solo.count(line), 2, "solo and tap share the expression")
+	assert_true(found_assignment, "tap contains the fbm assignment")
+
+
 func test_shipped_tap_nested_stack_generates_and_holds_the_image_read_in_the_function() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var load_result: Dictionary = GSTStackIO.load(TAP_NESTED_PATH, lib)

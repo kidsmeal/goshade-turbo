@@ -15,6 +15,14 @@ extends RefCounted
 ## rename never changes either.
 
 
+const ANIMATION_TIME: String = "gst_anim_time"
+const ANIMATION_SECONDS: String = "gst_anim_seconds"
+
+
+static func animation_uniform(layer_id: StringName, param_name: String, setting: String) -> String:
+	return "gst_anim_%s_l%s_%s" % [setting, layer_id, param_name]
+
+
 ## The fragment() local a layer's value is stored in: l<id>.
 static func local_var(layer_id: StringName) -> String:
 	return "l%s" % String(layer_id)
