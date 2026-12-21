@@ -46,7 +46,7 @@ Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5:
 **Wired-by:** phases 3 and 5.
 
 ## Phase 3: Section and selection lifecycle
-**Status:** pending
+**Status:** committed
 **Goal:** Display the binding inventory below Final output with document-local selection.
 **Files:**
 - `addons/goshade_turbo/ui/gst_animation_section.gd` (new)

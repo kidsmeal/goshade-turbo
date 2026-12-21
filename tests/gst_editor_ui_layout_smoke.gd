@@ -44,6 +44,12 @@ func run(plugin: EditorPlugin) -> void:
 	_check_full_height(panel, measured)
 	_check_default_allocation(measured)
 	_check_preview_and_output(measured)
+	var section: Control = panel.get_node_or_null("%AnimationSection")
+	_check("animation_position", section != null and section.get_parent() == baseline_output.get_parent() and section.get_index() == baseline_output.get_index() + 1, "section=%s" % section)
+	if section != null:
+		var heading: Button = section.get_node("%Heading")
+		var message: Label = section.get_node("%Message")
+		_check("animation_empty", heading.is_visible_in_tree() and heading.text == "Animation (0)" and message.is_visible_in_tree() and message.text == "Add a parameter to choose how it moves." and not panel.get_preview()._toolbar.visible, heading.text)
 	await _check_file_menu(plugin, panel)
 	await _check_section_persistence(plugin, panel)
 	await _check_split_persistence(plugin, panel)
@@ -51,8 +57,26 @@ func run(plugin: EditorPlugin) -> void:
 	await _check_long_stack(plugin, panel)
 	await _check_long_content(plugin, panel)
 	await _check_native_preview_edit(plugin, panel)
+	if section != null:
+		await _check_animation_scroll(panel, section)
 	panel.restore_layout_metadata_snapshot(metadata_before)
 	_finish(plugin)
+
+
+func _check_animation_scroll(panel: GSTMainPanel, section: Control) -> void:
+	for i: int in range(10):
+		var layer: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
+		panel.get_undo().set_animation(layer.id, "gain", GSTAnimation.defaults(layer, "gain", "time"))
+	for i: int in range(5):
+		await panel.get_tree().process_frame
+	var body: ScrollContainer = section.get_node("%Body")
+	var heading: Button = section.get_node("%Heading")
+	var before: Rect2 = heading.get_global_rect()
+	var row: Control = section.get_node("%Rows").get_child(0)
+	_check("animation_row_fits", row.size.y <= body.size.y and row.size.x <= body.size.x, "body=%s row=%s" % [body.size, row.size])
+	body.scroll_vertical = 500
+	await panel.get_tree().process_frame
+	_check("animation_scroll", body.size.y > 0 and body.size.y <= section.get_parent().size.y * 0.4 and body.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and body.scroll_vertical > 0 and heading.get_global_rect() == before, "body=%s column=%s" % [body.size, section.get_parent().size])
 
 
 func _check_full_height(panel: GSTMainPanel, measured: Dictionary) -> void:

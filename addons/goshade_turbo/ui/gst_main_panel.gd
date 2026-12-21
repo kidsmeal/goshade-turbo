@@ -22,6 +22,7 @@ signal stack_changed
 
 @onready var _stack_list: GSTStackList = %StackList
 @onready var _output_block: GSTOutputBlock = %OutputBlock
+@onready var _animation_section: GSTAnimationSection = %AnimationSection
 @onready var _inspector_column: GSTInspectorColumn = %InspectorColumn
 @onready var _message_label: Label = %MessageLabel
 @onready var _preview: GSTPreview = %Preview
@@ -74,6 +75,7 @@ const DEFAULT_INNER_RATIO: float = 0.42
 ## EditorInterface.get_editor_scale() where applied; the Android editor runs
 ## near 2.5, where unscaled sizes clip tab titles and shrink the preview.
 const PREVIEW_IMAGE_MINIMUM: Vector2 = Vector2(220.0, 180.0)
+const PREVIEW_WITH_ANIMATION_MIN_HEIGHT: float = 96.0
 const SHADER_TAB_MAX_WIDTH: float = 160.0
 const RECIPE_BUTTON_HEIGHT: float = 48.0
 const ERROR_SCROLL_MIN_HEIGHT: float = 64.0
@@ -206,6 +208,7 @@ func _ready() -> void:
 	resized.connect(_on_editing_area_resized)
 	_editing_tabs.tab_changed.connect(_on_editing_tab_changed)
 	_inspector_column.section_state_changed.connect(_on_section_state_changed)
+	_animation_section.collapse_changed.connect(func(collapsed: bool) -> void: _persist_metadata("animation_collapsed", collapsed))
 	_inspector_column.color_popup_undo_redo_requested.connect(_apply_keyboard_undo_redo)
 	_library = GSTLibrary.new()
 	_library.scan()
@@ -219,6 +222,7 @@ func _ready() -> void:
 	_picker.cancelled.connect(_close_picker)
 	_picker.tab_changed.connect(_on_picker_tab_changed)
 	stack_changed.connect(_resync_material)
+	stack_changed.connect(_rebuild_animation_section)
 	stack_changed.connect(_refresh_apply_state)
 
 	# _resync_material must run before the material is handed to the preview
@@ -690,6 +694,7 @@ func restore_layout_metadata() -> void:
 	_restoring_layout = true
 	var sections: Variant = _metadata_value("sections", {})
 	_inspector_column.set_section_states(sections as Dictionary if sections is Dictionary else {})
+	_animation_section.set_collapsed(bool(_metadata_value("animation_collapsed", false)))
 	_preferred_narrow_tab = clampi(int(_metadata_value("narrow_tab", 0)), 0, 1)
 	_apply_restored_layout.call_deferred(_metadata_float("main_ratio", DEFAULT_MAIN_RATIO), _metadata_float("inner_ratio", DEFAULT_INNER_RATIO))
 
@@ -714,6 +719,7 @@ func get_layout_metadata_snapshot() -> Dictionary:
 		"inner_ratio": _metadata_value("inner_ratio", DEFAULT_INNER_RATIO),
 		"narrow_tab": _metadata_value("narrow_tab", 0),
 		"sections": _metadata_value("sections", {}),
+		"animation_collapsed": _metadata_value("animation_collapsed", false),
 	}
 
 
@@ -801,12 +807,20 @@ func _install_stack(stack: GSTStack, undo: GSTUndo) -> void:
 		_active_document.undo = undo
 	_stack_list.setup(_stack, _library, _undo)
 	_output_block.setup(_stack, _library, _undo)
+	_rebuild_animation_section()
 	_inspector_column.setup(_stack, _library, _undo)
 	_inspector_column.edit(_stack_list.get_selected_layer_id())
 	_syncing_coord_space = true
 	_coord_space_option.select(int(_stack.coord_space))
 	_syncing_coord_space = false
 	_resync_material()
+
+
+func _rebuild_animation_section() -> void:
+	_animation_section.rebuild(null if _start_screen.visible else _active_document, _library)
+	# Leave room for a complete binding row when transport controls are present.
+	var animated: bool = _animation_section.visible and _stack.layers.any(func(layer: GSTLayer) -> bool: return not layer.animation.is_empty())
+	_preview.custom_minimum_size.y = (PREVIEW_WITH_ANIMATION_MIN_HEIGHT if animated else PREVIEW_IMAGE_MINIMUM.y) * EditorInterface.get_editor_scale()
 
 
 func _notify_replace() -> void:
@@ -898,6 +912,7 @@ func _create_document(new_stack: GSTStack, new_path: String, new_recipe_open: bo
 ## against a stack they are not bound to.
 func _on_document_stack_changed(doc: GSTDocument) -> void:
 	if doc != _active_document:
+		doc.sync_animation_selection(GSTAnimationSection.binding_rows(doc.stack))
 		return
 	_on_stack_changed()
 
@@ -1367,6 +1382,7 @@ func _close_document_now(doc: GSTDocument) -> void:
 	if _documents.is_empty():
 		_activate_document(_create_document(GSTStack.new(), "", false))
 		_start_screen.show()
+		_rebuild_animation_section()
 		_editing_content.hide()
 		_set_picker_modality(false)
 		return
@@ -2301,6 +2317,7 @@ func _on_stack_changed() -> void:
 ## current: a property edit changes is_dirty()'s fingerprint without passing
 ## through _on_stack_changed.
 func _on_property_changed() -> void:
+	_animation_section.refresh()
 	_resync_material()
 	_refresh_tabs()
 

@@ -17,6 +17,7 @@ func run(plugin: EditorPlugin) -> void:
 	var count: int = scene.get_history_count()
 	EditorInterface.set_main_screen_editor("GoShade Turbo")
 	var panel: GSTMainPanel = plugin.get_panel()
+	await _inventory_checks(panel)
 	panel.open_recipe("sprite_classic_holographic")
 	await plugin.get_tree().process_frame
 	_column = panel.get_inspector_column()
@@ -101,6 +102,90 @@ func run(plugin: EditorPlugin) -> void:
 	await _preview_checks(panel, phase)
 	_check("scene", scene.get_history_count() == count)
 	_finish(plugin)
+
+
+func _inventory_checks(panel: GSTMainPanel) -> void:
+	var section: Control = panel.get_node_or_null("%AnimationSection")
+	_check("start_hidden", section != null and not section.visible)
+	if section == null:
+		return
+	await panel.open_recipe("sprite_classic_holographic")
+	var recipe: GSTDocument = panel.get_active_document()
+	var rows: VBoxContainer = section.get_node("%Rows")
+	var heading: Button = section.get_node("%Heading")
+	var message: Label = section.get_node("%Message")
+	var first: CheckBox = rows.get_child(0).get_child(0)
+	_check("first_display", first.button_pressed and heading.text == "Animation (1)" and panel.get_preview()._toolbar.visible)
+	var path: String = "user://inventory.tres"
+	await panel.save_to_path(path)
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	var fingerprint: String = GSTDocument.compute_fingerprint(recipe.stack)
+	var metadata_before: Dictionary = panel.get_layout_metadata_snapshot()
+	heading.button_pressed = false
+	first.button_pressed = false
+	_check("no_selection", message.is_visible_in_tree() and message.text == "Select parameters to edit them together.")
+	heading.button_pressed = true
+	var stored: Dictionary = panel.get_layout_metadata_snapshot()
+	heading.button_pressed = false
+	panel.restore_layout_metadata_snapshot(stored)
+	_check("collapse", heading.button_pressed and not rows.is_visible_in_tree() and heading.is_visible_in_tree())
+	panel.restore_layout_metadata_snapshot(metadata_before)
+	_check("view_state", not bytes.is_empty() and bytes == FileAccess.get_file_as_bytes(path) and not recipe.is_dirty() and not recipe.undo_redo.has_undo() and fingerprint == GSTDocument.compute_fingerprint(recipe.stack))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	panel.stack_changed.emit()
+	_check("refresh_empty", not rows.get_child(0).get_child(0).button_pressed)
+	var doc: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
+	var a: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
+	var b: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
+	for layer: GSTLayer in [a, b]:
+		doc.undo.set_animation(layer.id, "gain", GSTAnimation.defaults(layer, "gain", "manual"))
+	doc.undo.set_animation(a.id, "octaves", GSTAnimation.defaults(a, "octaves", "time"))
+	_check("order", heading.text == "Animation (3)" and rows.get_child(0).get_child(0).text == "Detail layers" and rows.get_child(1).get_child(0).text == "Fine detail strength")
+	var reference: Label = rows.get_child(2).get_child(2)
+	_check("duplicate", reference.text == "fbm (l%s)" % b.id and reference.clip_text and reference.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS and reference.tooltip_text == reference.text)
+	rows.get_child(2).get_child(0).button_pressed = true
+	doc.undo.reorder_layer(b.id, 0)
+	first = rows.get_child(0).get_child(0)
+	_check("reorder", first.button_pressed and not rows.get_child(2).get_child(0).button_pressed)
+	var changed: Dictionary = b.animation.gain.duplicate()
+	changed.amount = -0.25
+	doc.undo.set_animation(b.id, "gain", changed, true)
+	_check("property_in_place", first == rows.get_child(0).get_child(0) and first.button_pressed)
+	await panel.activate_document(recipe)
+	_check("tab_empty", not rows.get_child(0).get_child(0).button_pressed)
+	await panel.activate_document(doc)
+	_check("tab_selected", rows.get_child(0).get_child(0).button_pressed)
+	doc.undo.set_animation(b.id, "gain", {})
+	doc.undo_redo.undo()
+	_check("off_pruned", not rows.get_child(0).get_child(0).button_pressed)
+	rows.get_child(0).get_child(0).button_pressed = true
+	doc.undo.remove_layer(b.id)
+	doc.undo_redo.undo()
+	_check("delete_pruned", not rows.get_child(0).get_child(0).button_pressed)
+	rows.get_child(0).get_child(0).button_pressed = true
+	var original: GSTLayer = doc.stack.layers[0]
+	var replacement: GSTLayer = GSTLayer.new()
+	replacement.id = b.id
+	replacement.entry = "generative/hash"
+	replacement.coord = GSTCoordBlock.new()
+	replacement.manifest = panel.get_library().get_entry(replacement.entry)
+	doc.stack.layers[0] = replacement
+	panel.stack_changed.emit()
+	doc.stack.layers[0] = original
+	panel.stack_changed.emit()
+	_check("replacement_pruned", not rows.get_child(0).get_child(0).button_pressed)
+	rows.get_child(0).get_child(0).button_pressed = true
+	await panel.replace_stack(GSTStack.new(), "", false)
+	doc.undo_redo.undo()
+	_check("stack_reset", not rows.get_child(0).get_child(0).button_pressed)
+	doc.undo.set_animation(b.id, "gain", {})
+	doc.undo.set_animation(b.id, "gain", changed)
+	rows.get_child(0).get_child(0).button_pressed = true
+	await panel.activate_document(recipe)
+	doc.undo_redo.undo()
+	doc.undo_redo.redo()
+	await panel.activate_document(doc)
+	_check("inactive_undo_pruned", not rows.get_child(0).get_child(0).button_pressed)
 
 
 func _preview_checks(panel: GSTMainPanel, phase: GSTLayer) -> void:

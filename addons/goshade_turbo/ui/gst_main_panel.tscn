@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://addons/goshade_turbo/ui/gst_main_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_stack_list.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_preview.tscn" id="5"]
 
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_picker.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_animation_section.tscn" id="7"]
 
 [sub_resource type="StyleBoxEmpty" id="EditingStyle"]
 
@@ -317,6 +318,10 @@ theme_type_variation = &"HeaderSmall"
 layout_mode = 2
 
 [node name="OutputBlock" parent="MainSplit/PreviewArea" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AnimationSection" parent="MainSplit/PreviewArea" instance=ExtResource("7")]
 unique_name_in_owner = true
 layout_mode = 2
 
