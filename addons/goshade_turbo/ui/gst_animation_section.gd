@@ -3,6 +3,8 @@ class_name GSTAnimationSection
 extends VBoxContainer
 
 signal collapse_changed(collapsed: bool)
+signal add_requested(button: Button)
+signal action_requested(session_id: int, target: GSTAnimationProxy, remove: bool)
 
 @onready var _heading: Button = %Heading
 @onready var _body: ScrollContainer = %Body
@@ -12,10 +14,21 @@ signal collapse_changed(collapsed: bool)
 
 var _doc: GSTDocument
 var _targets: Array[GSTAnimationProxy] = []
+var _add: Button = Button.new()
+var _reason: Label = Label.new()
+var _blocked: bool = false
 
 
 func _ready() -> void:
 	_heading.toggled.connect(_on_toggled)
+	_add.name = "Add"
+	_add.text = "Add parameter"
+	_add.pressed.connect(_on_add)
+	_heading.get_parent().add_child(_add)
+	_reason.name = "AddReason"
+	_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_reason)
+	move_child(_reason, _body.get_index())
 	# The preview and section share the column's remaining height 60/40.
 	size_flags_stretch_ratio = 2.0 / 3.0
 
@@ -56,6 +69,21 @@ func rebuild(doc: GSTDocument, library: GSTLibrary) -> void:
 	if doc == null:
 		return
 	_targets = binding_rows(doc.stack)
+	var eligible: bool = false
+	var available: bool = false
+	for layer: GSTLayer in doc.stack.layers:
+		if layer.manifest == null:
+			continue
+		for param: Dictionary in layer.manifest.params:
+			if not GSTAnimation.defaults(layer, param.name, "time").is_empty():
+				eligible = true
+				if not layer.animation.has(param.name):
+					available = true
+					break
+		if available:
+			break
+	_reason.visible = not available
+	_reason.text = "Every setting that can animate already does." if eligible else "No layer has a setting that can animate."
 	_heading.text = "Animation (%d)" % _targets.size()
 	set_collapsed(_heading.button_pressed)
 	for target: GSTAnimationProxy in _targets:
@@ -73,7 +101,45 @@ func rebuild(doc: GSTDocument, library: GSTLibrary) -> void:
 		check.toggled.connect(_on_selected.bind(doc.session_id, target))
 		row.add_child(_label(""))
 		row.add_child(_label("%s (l%s)" % [GSTStackOps.display_name(layer, library), layer.id]))
+		for action: String in ["Edit", "Remove"]:
+			var button: Button = Button.new()
+			button.name = action
+			button.text = action
+			button.pressed.connect(_on_action.bind(doc.session_id, target, action == "Remove"))
+			row.add_child(button)
+	set_mutations_blocked(_blocked)
 	refresh()
+
+
+func set_mutations_blocked(blocked: bool) -> void:
+	_blocked = blocked
+	_add.disabled = blocked or _reason.visible
+	for row: Node in _rows.get_children():
+		row.get_node("Edit").disabled = blocked
+		row.get_node("Remove").disabled = blocked
+
+
+func _on_add() -> void:
+	if not _add.disabled and _doc != null:
+		add_requested.emit(_add)
+
+
+func _on_action(session_id: int, target: GSTAnimationProxy, remove: bool) -> void:
+	if not _blocked and _targets.has(target):
+		action_requested.emit(session_id, target, remove)
+
+
+func add_settings() -> Dictionary:
+	var selected: Array[GSTAnimationProxy] = _doc.sync_animation_selection(_targets)
+	var batch: GSTAnimationBatchProxy = GSTAnimationBatchProxy.new(selected)
+	if selected.is_empty() or batch.is_mixed(&"source"):
+		return {"source": "time"}
+	var first: Dictionary = selected[0].layer.animation[selected[0].param_name]
+	var shared: Dictionary = {}
+	for info: Dictionary in batch.settings():
+		if not batch.is_mixed(info.name):
+			shared[info.name] = first[info.name]
+	return shared
 
 
 func _label(text: String) -> Label:

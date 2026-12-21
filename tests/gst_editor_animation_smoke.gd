@@ -18,6 +18,7 @@ func run(plugin: EditorPlugin) -> void:
 	EditorInterface.set_main_screen_editor("GoShade Turbo")
 	var panel: GSTMainPanel = plugin.get_panel()
 	await _inventory_checks(panel)
+	await _action_checks(panel)
 	panel.open_recipe("sprite_classic_holographic")
 	await plugin.get_tree().process_frame
 	_column = panel.get_inspector_column()
@@ -186,6 +187,109 @@ func _inventory_checks(panel: GSTMainPanel) -> void:
 	doc.undo_redo.redo()
 	await panel.activate_document(doc)
 	_check("inactive_undo_pruned", not rows.get_child(0).get_child(0).button_pressed)
+
+
+func _action_checks(panel: GSTMainPanel) -> void:
+	var section: Control = panel.get_node("%AnimationSection")
+	var add: Button = section.get_node_or_null("Header/Add")
+	_check("add_present", add != null)
+	if add == null:
+		return
+	var doc: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
+	var reason: Label = section.get_node("AddReason")
+	_check("none_eligible", add.disabled and reason.visible and reason.text == "No layer has a setting that can animate.")
+	var a: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
+	var b: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
+	var picker: GSTPicker = panel.get_picker()
+	var rows: VBoxContainer = section.get_node("%Rows")
+	var before: int = doc.undo_redo.get_history_count()
+	add.pressed.emit()
+	await panel.get_tree().process_frame
+	var choices: Array[Dictionary] = picker.get_visible_rows()
+	_check("group_order", choices.front().category == "fbm (l%s)" % a.id and choices.back().category == "fbm (l%s)" % b.id)
+	picker.set_search_text("FBM (L%s)" % a.id)
+	_check("layer_search", picker.get_visible_rows().size() * 2 == choices.size())
+	picker.set_search_text("FINE DETAIL")
+	_check("param_search", picker.get_visible_rows().size() == 2 and picker.get_node("%Heading").text == "Adds with Time")
+	var escape: InputEventKey = InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	picker.get_search_control().gui_input.emit(escape)
+	await panel.get_tree().process_frame
+	_check("cancel", add.has_focus() and not panel.is_picker_open() and a.animation.is_empty() and doc.undo_redo.get_history_count() == before)
+	add.pressed.emit()
+	picker.set_search_text("fine detail")
+	picker.get_search_control().text_submitted.emit("fine detail")
+	_check("add_time", a.animation.get("gain") == GSTAnimation.defaults(a, "gain", "time") and rows.get_child(0).get_child(0).button_pressed and doc.undo_redo.get_history_count() == before + 1)
+	var edit: Button = rows.get_child(0).get_node("Edit")
+	var remove: Button = rows.get_child(0).get_node("Remove")
+	section.set_mutations_blocked(true)
+	_check("blocked", add.disabled and remove.disabled)
+	section.set_mutations_blocked(false)
+	add.pressed.emit()
+	var time: Variant = doc.material.get_shader_parameter("gst_anim_time")
+	await panel.get_tree().process_frame
+	await panel.get_tree().process_frame
+	_check("picker_preview", panel.get_preview().is_visible_in_tree() and doc.material.get_shader_parameter("gst_anim_time") != time)
+	_check("picker_blocked", add.disabled and edit.disabled and remove.disabled)
+	picker.set_search_text("fine detail")
+	var stale: String = picker.get_visible_rows()[0].value
+	b.animation.gain = GSTAnimation.defaults(b, "gain", "manual")
+	picker.activate_value(stale)
+	var refusal: Label = picker.get_node("%Refusal")
+	_check("stale", panel.is_picker_open() and refusal.is_visible_in_tree() and refusal.text == "This setting can no longer animate. Choose another." and b.animation.gain.source == "manual" and doc.undo_redo.get_history_count() == before + 1)
+	b.animation.clear()
+	picker.cancelled.emit()
+	for layer: GSTLayer in [a, b]:
+		var binding: Dictionary = GSTAnimation.defaults(layer, "gain", "object_movement")
+		binding.mapping = "both"
+		binding.sensitivity = -1.0
+		binding.smoothing = 0.3 if layer == a else 0.4
+		doc.undo.set_animation(layer.id, "gain", binding)
+	rows.get_child(1).get_child(0).button_pressed = true
+	var original: Dictionary = a.animation.duplicate(true)
+	add.pressed.emit()
+	_check("shared_source", picker.get_node("%Heading").text == "Adds with Object movement")
+	picker.set_search_text("detail layers")
+	picker.activate_value(picker.get_visible_rows()[0].value)
+	var expected: Dictionary = GSTAnimation.defaults(a, "octaves", "object_movement")
+	expected.mapping = "both"
+	_check("inherit", a.animation.octaves == expected and a.animation.gain == original.gain and section.get_node("%Selection").text == "Edit together: 3 selected")
+	before = doc.undo_redo.get_history_count()
+	rows.get_child(0).get_node("Remove").pressed.emit()
+	_check("remove", a.animation == original and b.animation.has("gain") and doc.undo_redo.get_history_count() == before + 1)
+	doc.undo_redo.undo()
+	_check("remove_undo", a.animation.octaves == expected and not rows.get_child(0).get_child(0).button_pressed)
+	var layout: Dictionary = panel.get_layout_metadata_snapshot()
+	panel.restore_layout_metadata_snapshot({"main_ratio": 0.05, "narrow_tab": 0, "sections": {"parameters": true}})
+	for i: int in range(4):
+		await panel.get_tree().process_frame
+	rows.get_child(1).get_node("Edit").pressed.emit()
+	for i: int in range(5):
+		await panel.get_tree().process_frame
+	var column: GSTInspectorColumn = panel.get_inspector_column()
+	var controls: GSTAnimationControls = column.get_animation_controls("gain")
+	_check("reveal", panel.get_layout_measurements().narrow and panel.get_narrow_tab() == 1 and column.get_edited_object() == a and controls.is_visible_in_tree() and column.get_settings_scroll().get_global_rect().intersects(controls.get_global_rect()))
+	panel.restore_layout_metadata_snapshot(layout)
+	for layer: GSTLayer in [a, b]:
+		for param: Dictionary in layer.manifest.params:
+			var binding: Dictionary = GSTAnimation.defaults(layer, param.name, "manual")
+			if not binding.is_empty():
+				doc.undo.set_animation(layer.id, param.name, binding)
+	_check("all_bound", add.disabled and reason.visible and reason.text == "Every setting that can animate already does.")
+	var manifest: GSTManifestEntry = b.manifest
+	b.manifest = GSTManifestEntry.new()
+	b.manifest.params = [{"name": "radius", "type": "float", "min": 0, "max": 0, "default": 0, "texel_min": 0, "texel_max": 8, "texel_default": 1}]
+	section.rebuild(doc, panel.get_library())
+	_check("zero_hidden", add.disabled)
+	b.unit = &"texel"
+	section.rebuild(doc, panel.get_library())
+	add.pressed.emit()
+	_check("texel_visible", picker.get_visible_rows().size() == 1 and picker.get_visible_rows()[0].title == "Radius")
+	picker.cancelled.emit()
+	b.manifest = manifest
+	b.unit = &"uv"
+	section.rebuild(doc, panel.get_library())
 
 
 func _preview_checks(panel: GSTMainPanel, phase: GSTLayer) -> void:

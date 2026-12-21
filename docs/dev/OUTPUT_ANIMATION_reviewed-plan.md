@@ -61,7 +61,7 @@ Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5:
 **Wires:** main panel installs section for the active document and routes document notifications to it.
 
 ## Phase 4: Add, remove and inspector navigation
-**Status:** pending
+**Status:** committed
 **Goal:** Connect binding inventory actions to existing picker and inspector flows.
 **Files:**
 - `addons/goshade_turbo/ui/gst_animation_section.gd`

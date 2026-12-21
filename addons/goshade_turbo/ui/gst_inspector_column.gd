@@ -185,6 +185,24 @@ func edit(layer_id: StringName) -> void:
 	_schedule_context_update()
 
 
+func get_animation_controls(param: String) -> GSTAnimationControls:
+	return _animation_controls.get(param)
+
+
+## Expands the parameter's animation settings and scrolls them into view.
+func reveal_animation(param: String) -> void:
+	var controls: GSTAnimationControls = _animation_controls.get(param)
+	if controls == null or _mutations_blocked:
+		return
+	_section_buttons.parameters.button_pressed = false
+	controls.toggle.button_pressed = true
+	# Wait for queued rows from the previous edit to leave the scroll layout.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(controls) and _animation_controls.get(param) == controls and controls.is_visible_in_tree() and not _mutations_blocked:
+		_scroll.ensure_control_visible(controls.get_child(0))
+
+
 ## Before rebind, Save/Save As, shutdown save, or undo/redo: finishes any
 ## active numeric gesture and closes any open native color popup, so the
 ## pending value reaches its original target before the caller continues.

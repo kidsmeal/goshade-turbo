@@ -209,6 +209,8 @@ func _ready() -> void:
 	_editing_tabs.tab_changed.connect(_on_editing_tab_changed)
 	_inspector_column.section_state_changed.connect(_on_section_state_changed)
 	_animation_section.collapse_changed.connect(func(collapsed: bool) -> void: _persist_metadata("animation_collapsed", collapsed))
+	_animation_section.add_requested.connect(_on_animation_add)
+	_animation_section.action_requested.connect(_on_animation_action)
 	_inspector_column.color_popup_undo_redo_requested.connect(_apply_keyboard_undo_redo)
 	_library = GSTLibrary.new()
 	_library.scan()
@@ -2523,14 +2525,43 @@ func _on_recipes_pressed() -> void:
 	_on_chooser_requested("recipe", &"", "", _recipes_button)
 
 
+func _on_animation_action(session_id: int, target: GSTAnimationProxy, remove: bool) -> void:
+	await _finish_pending_edits()
+	if is_picker_open() or _active_document == null or _active_document.session_id != session_id:
+		return
+	var layer: GSTLayer = target.layer
+	if GSTStackOps.find_layer(_stack, layer.id) != layer or not layer.animation.has(target.param_name):
+		return
+	if remove:
+		_undo.set_animation(layer.id, target.param_name, {})
+		return
+	_stack_list.select_layer(layer.id)
+	if _narrow_layout:
+		set_narrow_tab(1)
+	_inspector_column.reveal_animation(target.param_name)
+
+
+func _on_animation_add(button: Button) -> void:
+	var doc: GSTDocument = _active_document
+	await _finish_pending_edits()
+	if doc != null and _active_document == doc and not button.disabled:
+		_on_chooser_requested("animation", &"", "", button)
+
+
 func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: String, initiator: Control) -> void:
-	if purpose not in ["add", "recipe", "output_color", "output_alpha", "input", "warp", "link"]:
+	if purpose not in ["add", "recipe", "output_color", "output_alpha", "input", "warp", "link", "animation"]:
 		return
 	if is_picker_open():
 		return
 	_picker_context = {"stack": _stack, "purpose": purpose, "layer_id": layer_id, "slot_name": slot_name}
 	_picker_focus = weakref(initiator)
 	var title: String = {"add": "Add Layer", "recipe": "Recipes", "output_color": "Output color", "output_alpha": "Transparency", "input": "Choose input", "warp": "Choose distortion", "link": "Link to layer"}.get(purpose, "Choose layer")
+	if purpose == "animation":
+		var settings: Dictionary = _animation_section.add_settings()
+		_picker_context["settings"] = settings
+		_picker_context["session_id"] = _active_document.session_id
+		var source: String = settings.source
+		title = "Adds with " + source.left(1).to_upper() + source.substr(1).replace("_", " ")
 	if purpose in ["input", "warp", "link"]:
 		var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
 		if layer != null:
@@ -2551,6 +2582,7 @@ func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: Str
 
 
 func _set_picker_modality(blocked: bool) -> void:
+	_animation_section.set_mutations_blocked(blocked)
 	_stack_list.set_mutations_blocked(blocked)
 	_inspector_column.set_mutations_blocked(blocked)
 	_output_block.set_mutations_blocked(blocked or _start_screen.visible)
@@ -2687,6 +2719,8 @@ func _destination_error() -> String:
 	if _picker_context.get("stack") != _stack:
 		return "The open stack changed. Close this chooser and choose again."
 	var purpose: String = _picker_context["purpose"]
+	if purpose == "animation" and (_active_document == null or _active_document.session_id != _picker_context.session_id):
+		return "The document changed. Close this chooser and choose again."
 	if purpose not in ["input", "warp", "link"]:
 		return ""
 	var layer: GSTLayer = GSTStackOps.find_layer(_stack, _picker_context["layer_id"])
@@ -2711,6 +2745,19 @@ func _choice_rows(tab: int) -> Array[Dictionary]:
 	if not _destination_error().is_empty():
 		return rows
 	var purpose: String = _picker_context["purpose"]
+	if purpose == "animation":
+		for layer: GSTLayer in _stack.layers:
+			if layer.manifest == null:
+				continue
+			var category: String = "%s (l%s)" % [GSTStackOps.display_name(layer, _library), layer.id]
+			for param: Dictionary in layer.manifest.params:
+				if layer.animation.has(param.name) or GSTAnimation.defaults(layer, param.name, _picker_context.settings.source).is_empty():
+					continue
+				var value: String = "%s:%s:%s:%s" % [layer.get_instance_id(), layer.id, layer.entry, param.name]
+				rows.append({"value": value, "layer_id": layer.id, "param": param.name,
+					"title": param.get("label", String(param.name).capitalize()), "category": category,
+					"kind": param.type, "description": category, "conversion": ""})
+		return rows
 	var dest: GSTLayer = GSTStackOps.find_layer(_stack, _picker_context["layer_id"])
 	var wanted_kind: int = GSTLayer.Kind.FIELD if purpose == "warp" else -1
 	var filter_input: bool = false
@@ -2806,6 +2853,8 @@ func _conversion(kind: int, wanted: int) -> String:
 ## refusal reason of the validator that rejected it, else the generic
 ## unavailable text.
 func _ineligible_reason(value: String) -> String:
+	if _picker_context["purpose"] == "animation":
+		return "This setting can no longer animate. Choose another."
 	var generic: String = "This choice is no longer available for this input."
 	if _picker_context["purpose"] != "input":
 		return generic
@@ -2832,12 +2881,12 @@ func _on_picker_choice(choice: Dictionary) -> void:
 		_picker_refusal(error)
 		return
 	var value: String = String(choice.get("value", ""))
-	var eligible: bool = false
+	var eligible: Dictionary = {}
 	for row: Dictionary in _choice_rows(_picker.get_tab_index()):
 		if row["value"] == value:
-			eligible = true
+			eligible = row
 			break
-	if not eligible:
+	if eligible.is_empty():
 		_picker_refusal(_ineligible_reason(value))
 		return
 	var purpose: String = _picker_context["purpose"]
@@ -2846,6 +2895,19 @@ func _on_picker_choice(choice: Dictionary) -> void:
 	var result: Dictionary = {"ok": true, "reason": ""}
 	_applying_choice = true
 	match purpose:
+		"animation":
+			var layer: GSTLayer = GSTStackOps.find_layer(_stack, eligible.layer_id)
+			var settings: Dictionary = _picker_context.settings
+			var binding: Dictionary = GSTAnimation.defaults(layer, eligible.param, settings.source)
+			for key: String in settings:
+				var candidate: Dictionary = binding.duplicate()
+				candidate[key] = settings[key]
+				if GSTAnimation.binding_error(layer, eligible.param, candidate).is_empty():
+					binding = candidate
+			result = _undo.set_animation(layer.id, eligible.param, binding)
+			if result.ok:
+				_active_document.set_animation_selected(layer.id, eligible.param, true)
+				_animation_section.refresh()
 		"add":
 			result = _undo.add_layer_for_ui(value)
 			if result["ok"]:
