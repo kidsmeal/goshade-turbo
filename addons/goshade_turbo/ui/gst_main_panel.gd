@@ -771,7 +771,7 @@ func get_layout_measurements() -> Dictionary:
 		"preview_rect": _preview.get_global_rect(),
 		"output_rect": _output_block.get_global_rect(),
 		"editing_minimum": Vector2(editing_minimum, 0.0),
-		"preview_minimum": PREVIEW_IMAGE_MINIMUM,
+		"preview_minimum": _preview.get_combined_minimum_size(),
 		"main_divider_width": float(_main_split.get_theme_constant("separation")),
 		"main_minimums_permit_default": main_children_width * DEFAULT_MAIN_RATIO >= editing_minimum and main_children_width * (1.0 - DEFAULT_MAIN_RATIO) >= preview_minimum_width,
 		"main_ratio": _current_main_ratio(),

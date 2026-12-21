@@ -137,6 +137,8 @@ func _inventory_checks(panel: GSTMainPanel) -> void:
 	_check("collapse", heading.button_pressed and not rows.is_visible_in_tree() and heading.is_visible_in_tree())
 	panel.restore_layout_metadata_snapshot(metadata_before)
 	_check("view_state", not bytes.is_empty() and bytes == FileAccess.get_file_as_bytes(path) and not recipe.is_dirty() and not recipe.undo_redo.has_undo() and fingerprint == GSTDocument.compute_fingerprint(recipe.stack))
+	var saved: Dictionary = await panel.save_to_path(path)
+	_check("view_resave", saved.ok and bytes == FileAccess.get_file_as_bytes(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	panel.stack_changed.emit()
 	_check("refresh_empty", not _checkbox(rows, 0).button_pressed)

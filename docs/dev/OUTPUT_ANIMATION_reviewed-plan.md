@@ -5,7 +5,7 @@ Verification commands: `godot --headless --path . --import`, then `godot --headl
 
 ## Summary
 Implement the native Animation section in six dependency-ordered phases. Preserve existing bindings and runtime behavior; all shared edits modify real bindings through document-owned undo.
-Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5: 3; phase 6: 0. Tests and documentation are excluded from these counts; scenes are included.
+Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5: 3; phase 6: up to 3. Tests and documentation are excluded from these counts; scenes are included.
 
 ## Blockers / Open Questions
 - No unresolved design decisions block phase 1.
@@ -89,13 +89,15 @@ Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5:
 **Wires:** native shared editors call batch undo; per-row strength calls single-target undo; main-panel pending-edit boundary includes section; inspector committed non-strength edits update document selection.
 
 ## Phase 6: Compatibility and documented entry point
-**Status:** pending
+**Status:** committed
 **Goal:** Prove the completed editor behavior across supported engines and viewport sizes.
 **Files:**
 - `tests/gst_editor_animation_smoke.gd`
 - `tests/gst_editor_ui_layout_smoke.gd`
 - `tests/gst_editor_animation_export_smoke.gd`
 - `docs/USAGE.md`
+- `docs/canon/naming.md` for the new section
+- `addons/goshade_turbo/ui/gst_main_panel.gd`, `gst_animation_section.gd`, `gst_main_panel.tscn` as required by measured preview sizing, layout metrics and shutdown findings from phase reviews 3 and 5
 **Verification:** Run existing animation/layout editor smoke and full headless suite on Godot `4.4`, `4.6` and `4.7`, recording exact versions and failures against baseline. Use synthetic stacks and shipped `addons/goshade_turbo/recipes/sprite_classic_holographic.tres`. Capture the actual editor at `1366x768`, `1000x560`, `720x600` and `1920x1080`; verify readable preview, reachable controls and no clipping/horizontal scroll. Exercise object motion with Interact, Manual preview, save/reopen and export recovery. Compare stack, saved bytes and export artifacts before/after viewing, selecting and collapsing.
 **Exit criteria:** Required assertions pass or pre-existing failures are documented with isolated-copy evidence. Visual review passes all four sizes. Usage documents Add parameter, explicit shared selection, per-row strength and inspector override behavior. No recipe content or runtime artifacts change.
 **Blockers:** Missing supported engine/GPU access blocks this phase's verification completion.

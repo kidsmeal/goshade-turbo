@@ -38,6 +38,7 @@
 - Layer menu item: `Preview this layer`; back control: `Return to finished effect`. (`EDITOR_UI d14`, `d26`)
 - States: `No effect yet`, `Showing last successful preview`. (`EDITOR_UI d6`, `d29`)
 - Output: `Output color`, `Transparency`. (`docs/USAGE.md` Panel, `EDITOR_UI d28`)
+- Animation: `Add parameter`, `Edit together`, `Edit`, `Remove`. Per-row strength is `Amount` or `Sensitivity`. (`GSTAnimationSection`)
 
 ## UI term to code term
 | UI | Code | Source |
@@ -47,6 +48,7 @@
 | Distortion inputs, Distortion strength | `warp_x`, `warp_y`, `warp_strength` | `EDITOR_UI d30`, `d33` |
 | Transparency | `output_alpha` | `EDITOR_UI d28` |
 | Final output | output block, `gst_output_block.gd` | `EDITOR_UI d13`, `DESIGN.md d12` |
+| Animation | `GSTAnimationSection`, `gst_animation_section.gd` | `OUTPUT_ANIMATION_reviewed.md` |
 | Preview this layer | solo, `solo_layer_id` | `EDITOR_UI d14`, `GSTCodegen.generate` |
 | Input | slot, `GSTLayer.slots` | `EDITOR_UI d3`, `DESIGN.md` Data model |
 | Color center | palette param `a` | `EDITOR_UI d31` |

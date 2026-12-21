@@ -77,6 +77,27 @@ func run(plugin: EditorPlugin) -> void:
 	panel.hide_export_dialog(false)
 	await panel._on_export_file_selected(path)
 	_check("triple", FileAccess.file_exists(helper) and doc.operation_messages.Export.begins_with("Wrote %s.gdshader, %s_material.tres and %s_animation.gd." % [stem.get_file(), stem.get_file(), stem.get_file()]))
+	var section: GSTAnimationSection = panel.get_node("%AnimationSection")
+	var heading: Button = section.get_node("%Heading")
+	var selected: CheckBox = section.get_node("%Rows").find_children("*", "CheckBox", true, false)[0]
+	var artifacts: Dictionary = {}
+	for file: String in [path, stem + "_material.tres", helper]:
+		artifacts[file] = FileAccess.get_file_as_bytes(file)
+	var fingerprint: String = GSTDocument.compute_fingerprint(doc.stack)
+	selected.button_pressed = not selected.button_pressed
+	heading.button_pressed = not heading.button_pressed
+	await plugin.get_tree().process_frame
+	_check("view_stack", fingerprint == GSTDocument.compute_fingerprint(doc.stack))
+	var success: String = doc.operation_messages.Export
+	doc.operation_messages.erase("Export")
+	panel._on_export_pressed()
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	_check("view_reexport", doc.operation_messages.get("Export", "") == success)
+	for file: String in artifacts:
+		_check("view_" + file.get_extension(), not artifacts[file].is_empty() and artifacts[file] == FileAccess.get_file_as_bytes(file))
+	heading.button_pressed = not heading.button_pressed
+	selected.button_pressed = not selected.button_pressed
 	var original: String = FileAccess.get_file_as_string(helper) + "# edited\n"
 	_write(helper, original)
 	_write(path, FileAccess.get_file_as_string(path) + "// edited\n")

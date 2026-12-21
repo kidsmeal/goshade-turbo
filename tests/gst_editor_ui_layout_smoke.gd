@@ -59,6 +59,7 @@ func run(plugin: EditorPlugin) -> void:
 	await _check_native_preview_edit(plugin, panel)
 	if section != null:
 		await _check_animation_scroll(panel, section)
+		await _check_animation_sizes(panel, section)
 	panel.restore_layout_metadata_snapshot(metadata_before)
 	_finish(plugin)
 
@@ -77,6 +78,49 @@ func _check_animation_scroll(panel: GSTMainPanel, section: Control) -> void:
 	body.scroll_vertical = 500
 	await panel.get_tree().process_frame
 	_check("animation_scroll", body.size.y > 0 and body.size.y <= section.get_parent().size.y * 0.4 and body.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and body.scroll_vertical > 0 and heading.get_global_rect() == before, "body=%s column=%s" % [body.size, section.get_parent().size])
+
+
+func _check_animation_sizes(panel: GSTMainPanel, section: Control) -> void:
+	var original_window_size: Vector2i = DisplayServer.window_get_size()
+	await panel.open_recipe("sprite_classic_holographic")
+	var body: ScrollContainer = section.get_node("%Body")
+	var heading: Button = section.get_node("%Heading")
+	var add: Button = section.get_node("Header/Add")
+	heading.button_pressed = false
+	body.scroll_vertical = 0
+	var root: Window = panel.get_window()
+	var original_scale: float = root.content_scale_factor
+	var minimum: Vector2i = DisplayServer.window_get_min_size()
+	var distraction_free: bool = EditorInterface.is_distraction_free_mode_enabled()
+	DisplayServer.window_set_min_size(Vector2i.ZERO)
+	for window: Vector2i in [Vector2i(1366, 768), Vector2i(1000, 560), Vector2i(720, 600), Vector2i(1920, 1080)]:
+		EditorInterface.set_distraction_free_mode(window.x < 1024 or distraction_free)
+		# The editor chrome alone exceeds both small clients at native scale.
+		root.content_scale_factor = minf(original_scale, minf(window.x / 1280.0, window.y / 768.0))
+		DisplayServer.window_set_size(window)
+		for frame: int in range(8):
+			await panel.get_tree().process_frame
+		var metrics: Dictionary = panel.get_layout_measurements()
+		var host: Rect2 = metrics.host_rect.intersection(panel.get_viewport_rect())
+		var preview: GSTPreview = panel.get_preview()
+		var id: String = "%dx%d" % [window.x, window.y]
+		var actual: Vector2i = DisplayServer.window_get_size()
+		print("ANIMATION ", id, " actual=", actual, " logical=", panel.get_viewport_rect().size, " scale=", root.content_scale_factor, " distraction_free=", EditorInterface.is_distraction_free_mode_enabled(), " host=", host, " preview=", metrics.preview_rect, " heading=", heading.get_global_rect(), " body=", body.get_global_rect(), " column=", metrics.preview_area_rect)
+		_check(id + "_preview", actual == window and preview.size.y >= metrics.preview_minimum.y - 0.5 and preview.size.x >= metrics.preview_minimum.x - 0.5 and host.encloses(metrics.preview_rect), str(metrics.preview_rect))
+		_check(id + "_header", heading.is_visible_in_tree() and add.is_visible_in_tree() and host.encloses(heading.get_global_rect()) and host.encloses(add.get_global_rect()), str(add.get_global_rect()))
+		_check(id + "_body", host.encloses(body.get_global_rect()) and body.size.y >= heading.size.y and body.size.y <= metrics.preview_area_rect.size.y * 0.4 and not body.get_h_scroll_bar().visible and body.get_child(0).size.x <= body.size.x, str(body.size))
+		await RenderingServer.frame_post_draw
+		var image: Image = panel.get_viewport().get_texture().get_image()
+		_check(id + "_capture", image != null and image.get_size() == window and image.save_png("user://animation_" + id + ".png") == OK, id)
+		var remove: Button = section.get_node("%Rows").find_child("Remove", true, false)
+		body.ensure_control_visible(remove)
+		await panel.get_tree().process_frame
+		_check(id + "_remove", body.get_global_rect().encloses(remove.get_global_rect()), str(remove.get_global_rect()))
+		body.scroll_vertical = 0
+	root.content_scale_factor = original_scale
+	DisplayServer.window_set_min_size(minimum)
+	EditorInterface.set_distraction_free_mode(distraction_free)
+	DisplayServer.window_set_size(original_window_size)
 
 
 func _check_full_height(panel: GSTMainPanel, measured: Dictionary) -> void:

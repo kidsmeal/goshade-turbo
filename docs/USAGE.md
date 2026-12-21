@@ -232,6 +232,30 @@ Save a recipe:
 4. The saved recipe lists in `Recipes` after the bundled ones; a user
    recipe can share a bundled recipe's name.
 
+## Animation
+
+Below Final output, open **Animation**. The count includes every animated
+parameter in this tab. Choose **Add parameter** and search by layer or
+parameter. The picker shows which source it will use. With no selection
+or a mix of sources, it uses Time. Otherwise the new row uses the selected
+source and copies matching settings that apply to it. It starts with its
+own default strength and joins the selection.
+
+- Check the rows you want to edit together. The first binding starts
+  selected. Unchecked rows keep moving. Scroll down past the shared
+  controls to see every row.
+- Changing a shared setting updates all checked rows in one undo step.
+  **Mixed** means their values differ. Pick a source under **Animate by**
+  to give them the same source.
+- Adjust **Amount** for Time or Manual, or **Sensitivity** for other
+  sources, on each row. Strength changes keep the selection.
+- **Edit** opens that parameter's Animate controls in Layer settings.
+  Changing any other animation setting there takes that row out of a
+  multi-selection. Check it again to include it in later edits.
+- **Remove** stops animation for that parameter only. Collapse Animation
+  to give the preview more room. Selection and collapse stay out of saves
+  and exports.
+
 ## Animate a card
 
 1. Open `sprite_classic_holographic`. On `gst_diagonal_phase`, open
