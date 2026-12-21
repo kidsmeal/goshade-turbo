@@ -5825,3 +5825,8 @@ Release checklist:
 - The Classic Holographic recipe covered Time and Manual visibility, interactive input ranges and the per-document helper preference.
 - Apply assigned the material without writing a helper. Export checked shader consent before helper consent. Declining after switching documents preserved the edited script and wrote the initiating document's shader and material.
 - The smoke verified undo and saved stack reload, shader header recovery, helper replacement and the stale-helper message after removing interactive input.
+
+## Recipe animation verification record
+
+- Forward+ editor runs on Godot `4.4`, `4.6.2` and `4.7` each reported `SMOKE SUMMARY pass=93 fail=0` for `ui_animation` and `SMOKE SUMMARY pass=17 fail=0` for `ui_animation_export`.
+- The export counts use the corrected `4.4` and `4.7` reruns. Compatibility and Mobile coverage in `docs/TESTING.md` applies to GPU runners only.

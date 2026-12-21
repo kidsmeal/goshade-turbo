@@ -22,7 +22,7 @@
 - Parameters use native editors from `EditorInspector.instantiate_property_editor`. No custom slider widgets. (`EDITOR_UI d30`, `SHADER_TABS d7`)
 - Native rows bind through `set_object_and_property`; no Godot editor internals are patched. (`SHADER_TABS d7`)
 - Ineffective controls are read-only with the reason shown below them. (`EDITOR_UI d33`)
-- Raw `id`, `entry`, `kind_out`, `slots`, `params`, `coord`, `unit`, `exposed` stay off the editing surface. (`EDITOR_UI d30`, `V0_3 d38`)
+- Raw `id`, `entry`, `kind_out`, `slots`, `params`, `coord`, `unit`, `exposed`, `animation` stay off the editing surface. (`EDITOR_UI d30`, `V0_3 d38`)
 
 ## Exposed row
 - A `float`, `int`, `color` or `vec3` param row has an `Expose` toggle on the slider line, after `Link`. `color` and `vec3` rows have no `Link`. Texture params have neither. (`V0_3 d43`, plan B6, `GSTInspectorColumn._add_expose_controls`)
@@ -32,6 +32,12 @@
 - A refused name stays typed, its reason shows below the field in the refusal label style, and the stored name and history do not change. (plan B6, `EDITOR_UI d6`)
 - A linked exposed param's amount slider tooltip names `<exposed>_amount`. (plan B6)
 - Refusal strings name the text and the rule; the rules are in `codegen.md` Exposed names. (plan B6, `GSTStackOps._exposed_refusal`)
+
+## Animation
+- `Animate` follows `Expose` on bounded float and int rows. Opening `Animate by` is viewing state. Choosing a source installs its defaults. Off clears only the binding. Each configuration gesture is one document undo action. (`GSTAnimationControls`)
+- Display the animated base before per-pixel links. Explain zero-span targets and disabled Reverse under Pulse. Warn when limits flatten motion. (`RECIPE_ANIMATION` Editor)
+- `Interact` enables hover, drag and the rotation handle. Reset restores the transform. Pause and scrub control Time and idle only. Pointer and transform input remain live. Manual preview sliders, transform and playback are document viewing state. (`GSTPreview`)
+- Preview and helper share `gst_animation_template.gd`. Sample the pointer in local space and the transformed rect center in viewport space. Movement uses center velocity. Clear history on target changes, reset and pause transitions. (`RECIPE_ANIMATION` Preview)
 
 ## Apply
 - Toolbar order: `File`, `Save`, `Recipes`, `Randomize`, `Export...`, `Apply`. (plan B10)
@@ -63,7 +69,8 @@
 - Codegen errors show above the preview until a later codegen succeeds. (`EDITOR_UI d6`)
 - After a failure, the last successful preview of the same stack stays, labelled Showing last successful preview. (`EDITOR_UI d29`)
 - An empty stack shows No effect yet and is not a codegen failure. (`EDITOR_UI d29`)
-- Export success reads `Wrote <name>.gdshader and <name>_material.tres.`; when a `.gst_bak` could not be removed the message appends the reason that names it. Export never reports a written shader beside an unwritten material: a failure shows the reason under `Export` and both files keep their previous bytes. A read-only target and a leftover `<target>.gst_bak` refuse before any write. (`V0_3_1 d50`, `V0_3_1 d51`, `GSTMainPanel._export_stack_to_path`, `GSTSafeWrite.preflight`)
+- Export lists input uniforms and ranges. `Also write animation helper` defaults off per document session and appears only for interactive Export. Apply omits it. Confirmation stays with the initiating document. (`RECIPE_ANIMATION` Runtime and export)
+- Success names the shader and material plus the helper if written. Report declined or stale scripts and retained backups. Read-only targets and existing backups block writes. (`GSTMainPanel._export_stack_to_path`, `GSTSafeWrite.preflight`)
 - A stack Save with a missing texture path that fails shows `stack not saved to <path>, missing texture paths <paths> not written: <reason>` under `Save`. The previous file is byte-unchanged. (`V0_3_1 d49`, `V0_3_1 d51`, `GSTStackIO.save`)
 - File-operation messages are kept per document and re-shown on tab activation. (`SHADER_TABS d8`, `EDITOR_UI d6` supersede note)
 

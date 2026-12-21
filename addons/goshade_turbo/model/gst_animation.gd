@@ -12,7 +12,7 @@ const RANGES: Dictionary = {
 }
 
 
-## Wired-by: phase 4. Off and ineligible targets have no binding.
+## Off and ineligible targets have no binding.
 static func defaults(layer: GSTLayer, param_name: String, source: String) -> Dictionary:
 	var param: Dictionary = layer.get_param_schema(StringName(param_name))
 	if source not in SOURCES or not _target_error(param, layer.unit).is_empty():

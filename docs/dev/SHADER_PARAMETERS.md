@@ -148,7 +148,7 @@ Shared controls include RGBA `(1,0.85,0.4,1)` and pulse frequency `0.5 Hz`. The 
 
 ### Classic Holographic verification
 
-Godot `4.6.2` on RTX 5070 Ti Laptop GPU. `tests/run_recipe_motion_checks.gd` compared the shipped recipe with an independent CPU formula on a synthetic `192 × 64` RGBA sprite. The test disables blending to read straight RGB at partial alpha. It checks visible RGB and every alpha value at `0`, `0.25`, `0.5` and `1.25` seconds.
+Godot `4.4`, `4.6.2` and `4.7` each passed every row on the RTX 5070 Ti Laptop GPU. Results are per engine and renderer. `tests/run_recipe_motion_checks.gd` compared the shipped recipe with an independent CPU formula on a synthetic `192 × 64` RGBA sprite. The test disables blending to read straight RGB at partial alpha. It checks visible RGB and every alpha value at `0`, `0.25`, `0.5` and `1.25` seconds.
 
 | Renderer | Maximum channel error | General render checks |
 |---|---|---|

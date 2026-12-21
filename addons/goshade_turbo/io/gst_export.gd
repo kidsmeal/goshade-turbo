@@ -13,7 +13,7 @@ static func build(stack: GSTStack, library: GSTLibrary) -> GSTCodegenResult:
 	return GSTCodegen.generate_result(stack, library)
 
 
-## Wired-by: phase 8. WRITE checks helper edits independently of shader consent.
+## WRITE checks helper edits independently of shader consent.
 ## OVERWRITE confirms helper replacement. DECLINE continues with the pair.
 enum Helper { OFF, WRITE, OVERWRITE, DECLINE }
 

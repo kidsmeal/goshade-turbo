@@ -69,16 +69,16 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 
 ## Deferred review notes
 
-- [ ] `gst_animation_template.gd:56` phase 7 must generate only nonempty interactive tables (phase 5, Recipe Animation).
-- [ ] `gst_animation_template.gd:13` child initializes before parent. Document required material and texture setup in phase 8 (phase 5, Recipe Animation).
-- [ ] `docs/canon/conventions.md:10,14` add runtime directory and non-tool template exception in phase 9 (phase 5, Recipe Animation).
+- [x] `gst_animation_template.gd:56` phase 7 must generate only nonempty interactive tables (phase 5, Recipe Animation). Verified in phase `9`.
+- [x] `gst_animation_template.gd:13` child initializes before parent. Document required material and texture setup in phase 8 (phase 5, Recipe Animation). Verified in phase `9`.
+- [x] `docs/canon/conventions.md:10,14` add runtime directory and non-tool template exception in phase 9 (phase 5, Recipe Animation). Verified in phase `9`.
 
-- [ ] `addons/goshade_turbo/model/gst_animation.gd:15` remove stale phase 4 wiring prefix in phase 9 (phase 4, Recipe Animation).
+- [x] `addons/goshade_turbo/model/gst_animation.gd:15` remove stale phase 4 wiring prefix in phase 9 (phase 4, Recipe Animation). Verified in phase `9`.
 
-- [ ] `docs/dev/SHADER_PARAMETERS.md:151` record Classic results for all nine combinations in phase 9 (phase 3, Recipe Animation).
+- [x] `docs/dev/SHADER_PARAMETERS.md:151` record Classic results for all nine combinations in phase 9 (phase 3, Recipe Animation). Verified in phase `9`.
 
 - [ ] `addons/goshade_turbo/model/gst_animation.gd:62` refuses bindings on dropped parameters. Define a migration when a manifest removes or renames one (phase 1, Recipe Animation).
-- [ ] Update schema 5 in `docs/canon/codegen.md:63` and `docs/canon/glossary.md:31`, and document bindings in `docs/canon/stack-model.md:24` with phase 9 (phase 1, Recipe Animation).
+- [x] Update schema 5 in `docs/canon/codegen.md:63` and `docs/canon/glossary.md:31`, and document bindings in `docs/canon/stack-model.md:24` with phase 9 (phase 1, Recipe Animation). Verified in phase `9`.
 
 Written by the review relay at the commit gate, one line per Deferred note the phase-reviewer
 chose not to fix this phase (pending external API, plan-blessed placeholder, later-phase consumer).

@@ -1,7 +1,6 @@
 extends Node
 
 ## Export appends an _init assigning validated interactive bindings by input uniform.
-## Wired-by: phase 7.
 var bindings: Dictionary = {}
 
 var _target: CanvasItem
@@ -68,7 +67,7 @@ static func _local_rect(target: CanvasItem) -> Rect2:
 	return Rect2()
 
 
-## Wired-by: phase 6. Pass viewport coordinates or omit pointer for live mouse.
+## Pass viewport coordinates or omit pointer for live mouse.
 ## Each target owns its history. Clear it when changing targets or bindings,
 ## resetting, pausing or resuming. Empty output means invalid geometry.
 static func sample(target: CanvasItem, table: Dictionary, history: Dictionary,

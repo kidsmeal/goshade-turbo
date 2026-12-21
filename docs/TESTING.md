@@ -129,6 +129,31 @@ godot --path . --rendering-method forward_plus -s res://tests/run_export_render_
 `tests/fixtures/pre_v0_3_exports/` (exports as of tag `v0.2.3`). Do not
 re-run it after a v0.3 codegen change.
 
+## Recipe animation verification
+
+Run `tests/run_recipe_motion_checks.gd` and `tests/run_export_render_checks.gd`
+in GPU sessions. For each script use `godot --path . -s res://tests/<script>`
+with one renderer flag listed below. Run `tests/run_render_checks.gd` the
+same way for general rendering.
+
+| Godot | Compatibility (`--rendering-driver opengl3`) | Mobile (`--rendering-method mobile`) | Forward+ (`--rendering-method forward_plus`) |
+|---|---|---|---|
+| `4.4` | Pass | Pass | Pass |
+| `4.6.2` | Pass | Pass | Pass |
+| `4.7` | Pass | Pass | Pass |
+
+- `run_render_checks.gd` passed `89` checks and `run_export_render_checks.gd`
+  passed `117` per pair on the NVIDIA GeForce RTX 5070 Ti Laptop GPU.
+- Classic motion matched the CPU formula within `1/255` for visible RGB
+  and every alpha sample. At fixed inputs, Time, Manual, interactive and
+  mixed cases gave `max_delta=0.0000`. So did `runtime_cards` with idle off.
+  Export tolerance remains `0.02`.
+- Each engine passed `588` unit tests. Forward+ editor runs with
+  `GST_EDITOR_SMOKE=ui_animation` passed `93` checks and
+  `GST_EDITOR_SMOKE=ui_animation_export` passed `17`.
+- All `9` listed GPU pairs ran. Editor smoke on Compatibility and Mobile,
+  other GPUs and Android devices are unverified for this feature.
+
 ## Device check (Android)
 
 Renders every exported recipe and reference shader on a phone and logs one

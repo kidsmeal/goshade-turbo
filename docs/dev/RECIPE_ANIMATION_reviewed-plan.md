@@ -165,10 +165,13 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** Export dialog calls phase 7 API; exported child Node lifecycle runs phase 5 sampler.
 
 ## Phase 9: Contract documentation and verification record
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES round 3. Documentation checked against source and recorded results. Godot 4.6.2 rerun after template comment edits passed 588 unit tests, 17 export editor checks and 117 export cases per renderer. Existing recipes and goldens unchanged.
 **Dependencies:** phase 8.
 **Goal:** Document delivered controls and amended compatibility contracts with measured verification status.
 **Files:**
+- `addons/goshade_turbo/runtime/gst_animation_template.gd`, `addons/goshade_turbo/io/gst_export.gd`, `docs/canon/testing.md`, `docs/canon/INDEX.md`
+- `docs/canon/glossary.md`, `docs/dev/CURRENTNESS_AUDIT.md`, `addons/goshade_turbo/model/gst_animation.gd`
 - `docs/USAGE.md`, `docs/TESTING.md`, `docs/dev/SHADER_PARAMETERS.md`, `docs/dev/EDITOR_SMOKE.md`
 - `docs/canon/codegen.md`, `docs/canon/stack-model.md`, `docs/canon/editor-ui.md`, `docs/canon/naming.md`, `docs/canon/library.md`, `docs/canon/design-rules.md`, `docs/canon/conventions.md`
 **Verification:** Audit recorded phase results against source requirements. Document TIME rollover, shared Manual behavior, engine/GPU matrix and untested combinations. Confirm `project.godot` stays at `4.4`, manifests were not engine-resaved, and old recipe/goldens stayed unchanged. No additional test reruns absent a changed implementation or unresolved failure.

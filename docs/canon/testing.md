@@ -26,8 +26,9 @@ Commands: `docs/TESTING.md`.
 - Covers every reference stack and every recipe. (`DESIGN.md` release checklist)
 - `-- --write-screenshots` writes `sandbox/screenshots/<stack>.png`, gitignored. (`docs/TESTING.md`)
 - Export render harness: `tests/run_export_render_checks.gd`, GPU session, prints one `EXPORT_RENDER <case> PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure. It exports every `.tres` under `addons/goshade_turbo/recipes/` and `sandbox/stacks/` through `GSTExport.write`, loads the `_material.tres` on a plain `Sprite2D` with no `GSTPreview`, and compares it to the `GSTPreview` render within `EXPORT_RENDER_TOLERANCE` (`0.02` per channel). Fixed cases: `fixed:modulate`, `fixed:non_square`, `fixed:atlas`, `fixed:schema3_uv_regression`, `fixed:outline_texel_32x64`, `fixed:texel_colorrect`, `fixed:texel_in_tap`, `fixed:clouds_material`. `observe:*` lines print without a verdict. (`docs/TESTING.md`, `V0_3 d40`, plan P1, P2)
+- Fixed-input comparisons cover `animation_time`, `animation_manual`, `animation_interactive` and `animation_mixed`. `runtime_cards` checks independent card inputs and pixels with idle off. (`tests/run_export_render_checks.gd`, `RECIPE_ANIMATION` Edge cases)
 - GPU probe runner: `tests/run_tap_probe_render.gd`, renders the tap probe shaders and checks ramp edge texels. Needs a GPU and display session. (`docs/TESTING.md`, `FIELD_TAPS s10`)
-- Recipe motion checks run at `1`, `30` and `120` seconds: `tests/run_recipe_motion_checks.gd`. (`docs/TESTING.md`)
+- `tests/run_recipe_motion_checks.gd` checks motion at `1`, `30` and `120` seconds. Classic Holographic uses a CPU reference at `0`, `0.25`, `0.5` and `1.25` seconds with tolerance `1/255` for visible RGB and all alpha samples. (`docs/TESTING.md`, `docs/dev/SHADER_PARAMETERS.md`)
 
 ## Coverage rules
 - Combination tests: every field op with every generator input compiles; every color op with every color entry input compiles. (`DESIGN.md` release checklist, `tests/test_combinations.gd`)

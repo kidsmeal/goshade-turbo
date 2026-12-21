@@ -22,6 +22,8 @@
 - A filter's output kind is its manifest `kind_out`. (`FIELD_TAPS s4`)
 - `unit`: `GSTLayer.unit`, `uv` or `texel`, default `uv`, omitted at default. It applies to a filter whose template contains `GST_TEXEL`: `box_blur`, `chromatic_split`, `outline`, `pixelate`, `slope_light`. A new layer of those filters is `texel`; a loaded or duplicated layer keeps its own unit. The editor has no control for it. In `texel` the offset param range is `texel_min`, `texel_max`, `texel_default`, read through `GSTManifestEntry.param_range`; Randomize reads the same range. (`V0_3 d38`, plan P10, P11, `GSTUndo._write_unit_default`)
 - `exposed`: `GSTLayer.exposed`, param name to uniform name, default empty, omitted at default. See `codegen.md` Exposed names. (`V0_3 d43`)
+- `GSTLayer.animation` maps bounded numeric parameter keys to one binding each. Off removes the key. An empty map is omitted from header JSON. `GSTAnimation` checks source-specific keys, types, finite ranges and target eligibility. Unknown targets fail validation. (`GSTAnimation`, `RECIPE_ANIMATION` Contracts touched)
+- Duplicate deep-copies bindings. Stack saves, recovery and document fingerprints include configuration. Randomize changes base values only. Preview samples and helper preference stay outside stack data. (`GSTStackOps`, `GSTDocument`)
 - `missing_params`: `GSTLayer.missing_params`, param name to the path of a texture file that was missing on load. Runtime only, not an `@export`, never written by `ResourceSaver`. `GSTStackIO.load` and `GSTHeader.parse` fill it where they leave a texture param unset; the param stays unset for codegen, preview and the material. Save, recovery write and export header write the path back. Setting the texture param erases the entry, and the undo of that set restores it. `GSTStackOps.duplicate_layer` copies it. `GSTDocument.compute_fingerprint` covers it. (`V0_3_1 d49`, amends `V0_2 d27`, `GSTLayer`)
 - A refused tap edit names the tapping filter and the offending layer as `<function> (l<id>)`. (`FIELD_TAPS s6`)
 - A filter input left unwired produces a codegen error naming the filter layer. (`PLAN.md cross-cutting`, unwired filter rule)
@@ -31,7 +33,7 @@
 - Layers with a coord block: generators and the three sources. `gst_transform` scales and rotates around `(0, 0)` of its input coordinate. (`V0_3 d44`, `GSTCodegen._gst_transform_function`)
 - Output alpha `texture` keeps reading `texture(TEXTURE, UV).a`, so a transformed source keeps the sprite's silhouette. (`V0_3 d44`)
 - `warp_x` and `warp_y` are optional field inputs applied after the transform, with one strength. (`DESIGN.md d4`)
-- `TIME` enters a shader only through scroll. (`DESIGN.md d4`)
+- Scroll and `generative/clock` use engine `TIME`. Time bindings and idle motion use `gst_anim_seconds()`. See `codegen.md`. (`RECIPE_ANIMATION` Contracts touched)
 
 ## References and identity
 - An input picks any layer below it. The default is the layer directly below. No forward references, no cycles. (`DESIGN.md d3`)
