@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "generative/diagonal_phase"
+function = "gst_diagonal_phase"
+description = "Repeating diagonal ramp with an adjustable starting point."
+source_math = "Own construction by GoShade Turbo (2026-12-21). Standard fractional ramp over the sum of the scaled coordinates and phase offset."
+kind_out = 0
+coord = true
+params = Array[Dictionary]([{
+"name": "phase_offset",
+"label": "Phase Offset",
+"description": "Shifts the bands by a fraction of a cycle.",
+"type": "float",
+"min": 0.0,
+"max": 1.0,
+"default": 0.0,
+"cyclic": true
+}])
+code = "float gst_diagonal_phase(vec2 gst_point, float gst_phase_offset) {
+	return fract(2.0 * gst_point.x + 2.0 * gst_point.y + gst_phase_offset);
+}
+"

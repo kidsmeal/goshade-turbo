@@ -69,6 +69,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 
 ## Deferred review notes
 
+- [ ] `docs/dev/SHADER_PARAMETERS.md:151` record Classic results for all nine combinations in phase 9 (phase 3, Recipe Animation).
+
 - [ ] `addons/goshade_turbo/model/gst_animation.gd:62` refuses bindings on dropped parameters. Define a migration when a manifest removes or renames one (phase 1, Recipe Animation).
 - [ ] Update schema 5 in `docs/canon/codegen.md:63` and `docs/canon/glossary.md:31`, and document bindings in `docs/canon/stack-model.md:24` with phase 9 (phase 1, Recipe Animation).
 

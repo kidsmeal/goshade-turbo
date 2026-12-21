@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "color/foil"
+function = "gst_blend_foil"
+description = "Brightens the base with a colored reflection while preserving black."
+source_math = "Own construction by GoShade Turbo (2026-12-21). Reflection formula from the owner-provided Capsule Castle sprite study. Two rising smoothsteps form a highlight at the midpoint of the fractional ramp."
+kind_out = 1
+inputs = Array[Dictionary]([{
+"name": "base",
+"kind": 1,
+"label": "Base color",
+"description": "Color to brighten. Keeps its original transparency."
+}, {
+"name": "palette",
+"kind": 1,
+"label": "Reflection color",
+"description": "Color reflected by the foil."
+}, {
+"name": "phase",
+"kind": 0,
+"label": "Band position",
+"description": "The highlight peaks where this field reaches 0.5."
+}])
+params = Array[Dictionary]([{
+"name": "foil_intensity",
+"label": "Foil intensity",
+"description": "Strength of the reflection. Zero keeps the base color.",
+"type": "float",
+"min": 0.0,
+"max": 1.0,
+"default": 0.7
+}, {
+"name": "band_width",
+"label": "Band width",
+"description": "Width of the highlight as a fraction of a cycle.",
+"type": "float",
+"min": 0.01,
+"max": 1.0,
+"default": 0.1
+}])
+code = "vec4 gst_blend_foil(vec4 gst_base, vec4 gst_palette, float gst_phase, float gst_foil_intensity, float gst_band_width) {
+	float gst_half_width = max(0.005, 0.5 * gst_band_width);
+	float gst_highlight = smoothstep(0.5 - gst_half_width, 0.5, gst_phase)
+		- smoothstep(0.5, 0.5 + gst_half_width, gst_phase);
+	vec3 gst_reflection = gst_palette.rgb + 0.8 * gst_highlight;
+	return vec4(clamp(gst_base.rgb * (1.0 + gst_foil_intensity * gst_reflection), 0.0, 1.0), gst_base.a);
+}
+"

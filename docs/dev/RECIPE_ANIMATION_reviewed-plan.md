@@ -44,7 +44,7 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** Stack IO/header validation and document edit paths call the shared contract; native editing follows in phase 4.
 
 ## Phase 2: Animation shader expressions
-**Status:** ready to commit
+**Status:** committed
 **Results:** Opus PASS-WITH-NOTES round 2. Godot 4.4, 4.6.2 and 4.7 passed 576 tests on the implementation. The strengthened tap assertion passed on 4.6.2. The read-only reviewer could not execute tests.
 **Dependencies:** phase 1.
 **Goal:** Generate all source expressions with stable names and identical preview/export semantics.
@@ -61,10 +61,12 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** `GSTCodegen._param_arg` and uniform generation use the new expression module; `GSTMaterialSync` updates configuration.
 
 ## Phase 3: Classic Holographic recipe and reference proof
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES round 2. Godot 4.4, 4.6.2 and 4.7 each passed 577 tests. All nine engine/renderer pairs passed motion and 89 render checks. Classic max error 1/255 each. Constant moved afterward and 4.6.2 rerun.
 **Dependencies:** phase 2.
 **Goal:** Ship the reviewed free recipe with independently verified fixed-time rendering.
 **Files:**
+- `tests/test_codegen_generator.gd`, `tests/test_combinations.gd`
 - `addons/goshade_turbo/library/generative/diagonal_phase.tres` (new)
 - `addons/goshade_turbo/library/color/foil.tres` (new)
 - `addons/goshade_turbo/recipes/sprite_classic_holographic.tres` (new)

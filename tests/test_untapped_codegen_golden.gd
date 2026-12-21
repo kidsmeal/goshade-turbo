@@ -18,6 +18,7 @@ const SANDBOX_PREFIX: String = "ref_"
 const SANDBOX_EXTRA_STEMS: Array[String] = ["clouds"]
 const GROUP_RECIPES: String = "recipes"
 const GROUP_STACKS: String = "stacks"
+const CLASSIC_STEMS: Array[String] = ["sprite_classic_holographic", "ref_generative_diagonal_phase", "ref_color_foil"]
 
 
 ## Every stack in golden scope: `{group, stem, path}`, sorted by group then
@@ -65,6 +66,8 @@ func test_every_stack_has_a_fixture() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var entries: Array[Dictionary] = scope_entries()
 	assert_true(entries.size() > 0, "golden scope is not empty")
+	for stem: String in CLASSIC_STEMS:
+		assert_true(entries.any(func(row: Dictionary) -> bool: return row["stem"] == stem), "%s in golden scope" % stem)
 	var recipe_count: int = 0
 	for entry: Dictionary in entries:
 		if entry["group"] == GROUP_RECIPES:

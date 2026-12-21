@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="GSTStack" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_layer.gd" id="1_dwupm"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_coord_block.gd" id="2_57gtn"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_stack.gd" id="3_raarp"]
+
+[sub_resource type="Resource" id="TextureCoords"]
+script = ExtResource("2_57gtn")
+
+[sub_resource type="Resource" id="TextureLayer"]
+script = ExtResource("1_dwupm")
+id = &"0"
+entry = "source/texture"
+kind_out = 1
+coord = SubResource("TextureCoords")
+
+[sub_resource type="Resource" id="PhaseCoords"]
+script = ExtResource("2_57gtn")
+
+[sub_resource type="Resource" id="PhaseLayer"]
+script = ExtResource("1_dwupm")
+id = &"1"
+entry = "generative/diagonal_phase"
+coord = SubResource("PhaseCoords")
+animation = {
+"phase_offset": {
+"source": "time",
+"waveform": "loop",
+"speed": 0.5,
+"amount": 1.0,
+"phase": 0.0,
+"reverse": false
+}
+}
+
+[sub_resource type="Resource" id="PaletteLayer"]
+script = ExtResource("1_dwupm")
+id = &"2"
+entry = "color/palette"
+kind_out = 1
+slots = {
+"t": &"1"
+}
+
+[sub_resource type="Resource" id="FoilLayer"]
+script = ExtResource("1_dwupm")
+id = &"3"
+entry = "color/foil"
+kind_out = 1
+slots = {
+"base": &"0",
+"palette": &"2",
+"phase": &"1"
+}
+
+[resource]
+script = ExtResource("3_raarp")
+layers = Array[ExtResource("1_dwupm")]([SubResource("TextureLayer"), SubResource("PhaseLayer"), SubResource("PaletteLayer"), SubResource("FoilLayer")])
+output_color = &"3"
+output_alpha = &"texture"
+next_id = 4

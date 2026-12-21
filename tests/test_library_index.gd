@@ -8,7 +8,7 @@ extends GSTTestBase
 ## GSTLibrary.scan()'s result; missing/extra ids are reported by name. New
 ## entries must be added here on purpose.
 const EXPECTED_LIBRARY_IDS: Array[String] = [
-	"color/add", "color/brightness_contrast", "color/fill", "color/gradient_map",
+	"color/add", "color/brightness_contrast", "color/fill", "color/foil", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
 	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
 	"fieldops/abs", "fieldops/add", "fieldops/alpha", "fieldops/ease", "fieldops/fract",
@@ -17,7 +17,7 @@ const EXPECTED_LIBRARY_IDS: Array[String] = [
 	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
 	"generative/cell_borders", "generative/cell_borders_edge_warp", "generative/cell_borders_round",
 	"generative/cell_borders_round_varied", "generative/cellular_edges", "generative/checker", "generative/clock",
-	"generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
+	"generative/diagonal_phase", "generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
 	"generative/radial_gradient", "generative/snoise", "generative/stripes", "generative/value_noise",
 	"generative/voronoi",
 	"sdf/box", "sdf/circle", "sdf/intersect", "sdf/line", "sdf/polygon", "sdf/ring",
@@ -36,7 +36,7 @@ func test_scan_indexes_the_full_library_roster() -> void:
 	actual_sorted.sort()
 	var expected_sorted: Array[String] = EXPECTED_LIBRARY_IDS.duplicate()
 	expected_sorted.sort()
-	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 65-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
+	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 67-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
 	assert_not_null(lib.get_entry("generative/hash"), "hash manifest is indexed")
 	assert_not_null(lib.get_entry("generative/snoise"), "snoise manifest is indexed")
 	assert_not_null(lib.get_entry("generative/fbm"), "fbm manifest is indexed")

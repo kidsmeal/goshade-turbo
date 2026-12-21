@@ -39,7 +39,7 @@ func _has_color_input(entry: GSTManifestEntry) -> bool:
 const EXPECTED_GENERATOR_IDS: Array[String] = [
 	"generative/cell_borders", "generative/cell_borders_edge_warp", "generative/cell_borders_round",
 	"generative/cell_borders_round_varied", "generative/cellular_edges", "generative/checker",
-	"generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
+	"generative/diagonal_phase", "generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
 	"generative/radial_gradient", "generative/snoise", "generative/stripes",
 	"generative/value_noise", "generative/voronoi",
 	"sdf/box", "sdf/circle", "sdf/line", "sdf/polygon", "sdf/ring", "sdf/rounded_box", "sdf/star",
@@ -57,7 +57,7 @@ const EXPECTED_FIELD_OP_IDS: Array[String] = [
 ## inputs, gradient_map and palette take only a field input). New entries
 ## must be added here on purpose.
 const EXPECTED_COLOR_OP_IDS: Array[String] = [
-	"color/add", "color/brightness_contrast", "color/hue_shift", "color/mix",
+	"color/add", "color/brightness_contrast", "color/foil", "color/hue_shift", "color/mix",
 	"color/multiply", "color/overlay", "color/posterize", "color/saturation",
 	"color/screen", "color/soft_light",
 ]
@@ -67,7 +67,7 @@ const EXPECTED_COLOR_OP_IDS: Array[String] = [
 ## color input through the decision 2 conversion. New entries must be added
 ## here on purpose.
 const EXPECTED_COLOR_ENTRY_IDS: Array[String] = [
-	"color/add", "color/brightness_contrast", "color/fill", "color/gradient_map",
+	"color/add", "color/brightness_contrast", "color/fill", "color/foil", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
 	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
 	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",

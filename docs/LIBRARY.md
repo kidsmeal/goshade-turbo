@@ -1,6 +1,6 @@
 # Library
 
-65 functions, one row per manifest under `addons/goshade_turbo/library/`.
+67 functions, one row per manifest under `addons/goshade_turbo/library/`.
 The kind signature reads `(input kinds) -> output kind`. `field` is a
 scalar, `color` is a `vec4`. `(generator)` entries take a coord block
 instead of input slots. `(source)` entries read `TEXTURE`, the screen
@@ -19,6 +19,10 @@ Scale, Position, Rotation, Movement speed and Distortion. A filter over one
 samples at the moved coordinate. Details: `docs/USAGE.md` Source
 coordinates.
 
+The blend function `gst_blend_foil` uses the reserved `gst_` prefix to keep
+`blend_foil` available as an exposed uniform. The functions `gst_diagonal_phase` and
+`gst_blend_foil` use this prefix for every argument and local variable.
+
 Regenerate this table after a library change and paste the output over it:
 
 ```bash
@@ -30,6 +34,7 @@ godot --headless --path . -s res://tests/print_roster.gd
 | `color/add` | `color_add` | (color, color) -> color | additive blend, clamped sum, standard construction. |
 | `color/brightness_contrast` | `brightness_contrast` | (color) -> color | linear brightness/contrast adjustment, standard image-processing construction. |
 | `color/fill` | `fill` | () -> color | identity function, no external formula. |
+| `color/foil` | `gst_blend_foil` | (color, color, field) -> color | Own construction by GoShade Turbo (2026-12-21). Reflection formula from the owner-provided Capsule Castle sprite study. Two rising smoothsteps form a highlight at the midpoint of the fractional ramp. |
 | `color/gradient_map` | `gradient_map` | (field) -> color | linear color ramp via GLSL mix, standard gradient-map construction. |
 | `color/hue_shift` | `hue_shift` | (color) -> color | hue rotation via an RGB-to-YIQ rotation matrix, standard technique (e.g. https://beesbuzz.biz/code/hsv_color_transforms.php). |
 | `color/mix` | `color_mix` | (color, color, field) -> color | linear interpolation, standard GLSL builtin construction. |
@@ -69,6 +74,7 @@ godot --headless --path . -s res://tests/print_roster.gd
 | `generative/cellular_edges` | `cellular_edges` | () -> field (generator) | F2 - F1 cellular edge construction over a jittered grid, per Inigo Quilez, "Voronoi Edges", https://iquilezles.org/articles/voronoilines/. |
 | `generative/checker` | `checker` | () -> field (generator) | standard floor-parity checkerboard construction, common technique, no single canonical source. |
 | `generative/clock` | `clock` | () -> field | t = fract(TIME * speed); sine 0.5 - 0.5 * cos(TAU * t), triangle abs(2t - 1), sawtooth t. Standard constructions. Ignores position; feeds add or mix to animate a field value. Sawtooth added before a fract is the same as adding unbounded time, since fract drops the whole part. |
+| `generative/diagonal_phase` | `gst_diagonal_phase` | () -> field (generator) | Own construction by GoShade Turbo (2026-12-21). Standard fractional ramp over the sum of the scaled coordinates and phase offset. |
 | `generative/fbm` | `fbm` | () -> field (generator) | fractional Brownian motion: standard sum-of-octaves construction. See D. Ebert et al., "Texturing & Modeling: A Procedural Approach" (3rd ed., 2003), ch. 2. Octaves sum signed simplex noise (snoise remapped back to -1..1) and the sum is offset by 0.5 so the default settles around 0.5 instead of 0. |
 | `generative/hash` | `hash` | () -> field (generator) | Hash without Sine, hash12: fract/dot mixing of the input, no trigonometry, so integer lattice inputs get no mirrored or striped output. David Hoskins, https://www.shadertoy.com/view/4djSRW |
 | `generative/linear_gradient` | `linear_gradient` | () -> field (generator) | standard axis-aligned linear ramp, common technique, no single canonical source. Angle is driven by the layer's coord rotation rather than a dedicated param. |
