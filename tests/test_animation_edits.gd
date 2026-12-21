@@ -128,3 +128,62 @@ func test_clamp_warning() -> void:
 	assert_true(proxy.can_clamp(), "combined motion")
 	layer.manifest.params[0]["cyclic"] = true
 	assert_false(proxy.can_clamp(), "cyclic")
+
+
+func test_shared_animation_settings() -> void:
+	var library: GSTLibrary = GSTLibrary.new()
+	library.scan()
+	var loaded: Dictionary = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", library)
+	assert_true(loaded["ok"], loaded["reason"])
+	var stack: GSTStack = loaded["stack"]
+	var phase: GSTAnimationProxy = GSTAnimationProxy.new(stack.layers[1], "phase_offset")
+	var foil: GSTAnimationProxy = GSTAnimationProxy.new(stack.layers[3], "foil_intensity")
+	var batch: GSTAnimationBatchProxy = GSTAnimationBatchProxy.new([phase, foil])
+	assert_true(GSTAnimationBatchProxy.new([]).settings().is_empty(), "no selection")
+	for source: String in GSTAnimation.SOURCES:
+		var first: Dictionary = GSTAnimation.defaults(phase.layer, phase.param_name, source)
+		var second: Dictionary = GSTAnimation.defaults(foil.layer, foil.param_name, source)
+		phase.layer.animation[phase.param_name] = first
+		foil.layer.animation[foil.param_name] = second
+		if first.has("idle"):
+			first["idle"] = true
+			for info: Dictionary in batch.settings():
+				assert_false(info.name.begins_with("idle_"), "idle disabled on second")
+			second["idle"] = true
+			assert_eq(batch.read_only_reason(&"idle_reverse"), GSTAnimationControls.PULSE_REASON, "non-cyclic")
+		var before: String = GSTDocument.compute_fingerprint(stack)
+		var expected: Array[Dictionary] = []
+		for info: Dictionary in phase.settings():
+			if info.name == "source":
+				info.hint_string = info.hint_string.trim_prefix("Off,")
+			if info.name not in ["amount", "sensitivity"]:
+				expected.append(info)
+		assert_eq(batch.settings(), expected, source)
+		assert_eq(batch.get(&"source"), GSTAnimation.SOURCES.find(source), "no Off")
+		assert_eq(batch.label(&"source"), "Animate by", "source label")
+		assert_eq(batch.help(&"source"), GSTAnimationControls.HELP.source, "source help")
+		assert_true(batch.with_setting(&"source", batch.get(&"source")).is_empty(), "same source")
+		assert_eq(GSTDocument.compute_fingerprint(stack), before, "reading keeps bindings")
+		if source == "time":
+			assert_eq(batch.read_only_reason(&"reverse"), GSTAnimationControls.PULSE_REASON, "pulse")
+			second.speed = 1.5
+			assert_true(batch.is_mixed(&"speed"), "different speeds")
+			assert_eq(batch.get(&"speed"), first.speed, "first speed")
+			var changes: Array[Dictionary] = batch.with_setting(&"phase", 0.25)
+			assert_eq(changes[0].binding, first.merged({"phase": 0.25}, true), "only phase")
+			assert_eq(changes[1].binding, second.merged({"phase": 0.25}, true), "other settings preserved")
+			assert_eq(first.phase, 0.0, "proposal does not write")
+
+	var motion: Dictionary = GSTAnimation.defaults(phase.layer, phase.param_name, "object_rotation")
+	motion.sensitivity = -1.75
+	phase.layer.animation[phase.param_name] = motion
+	foil.layer.animation[foil.param_name].amount = 0.3
+	assert_true(batch.is_mixed(&"source"), "mixed sources")
+	assert_eq(batch.settings().size(), 1, "source only")
+	assert_eq(batch.settings()[0].name, "source", "source stays visible")
+	var manual: Array[Dictionary] = batch.with_setting(&"source", GSTAnimation.SOURCES.find("manual"))
+	assert_eq(manual, [{"layer_id": phase.layer.id, "param": phase.param_name, "binding": {"source": "manual", "amount": -1.0}}], "clamp and skip matching row")
+	var time: Array[Dictionary] = batch.with_setting(&"source", 0)
+	assert_eq(time[0].binding.waveform, "loop", "cyclic defaults")
+	assert_eq(time[1].binding.waveform, "pulse", "bounded defaults")
+	assert_eq(time[1].binding.amount, 0.3, "carry strength")

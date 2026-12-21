@@ -13,7 +13,14 @@ extends RefCounted
 ## array position or display order.
 var session_id: int = -1
 
-var stack: GSTStack = null
+var stack: GSTStack = null:
+	set(value):
+		if stack != value:
+			_animation_selection.clear()
+		stack = value
+
+var _animation_selection: Dictionary = {}
+var _animation_initialized: bool = false
 ## One standalone UndoRedo per document. Freed explicitly by teardown(): a
 ## plain Object, so nothing frees it automatically.
 var undo_redo: UndoRedo = UndoRedo.new()
@@ -116,6 +123,8 @@ func _init() -> void:
 ## saved_fingerprint at "", which compute_fingerprint never produces for a
 ## real stack, so the document reads dirty immediately.
 func setup(new_stack: GSTStack, library: GSTLibrary, on_changed: Callable, on_property_changed: Callable, starts_dirty: bool = false) -> void:
+	_animation_selection.clear()
+	_animation_initialized = false
 	stack = new_stack
 	undo = GSTUndo.new(undo_redo, stack, library, on_changed, on_property_changed)
 	if not starts_dirty:
@@ -126,10 +135,36 @@ func setup(new_stack: GSTStack, library: GSTLibrary, on_changed: Callable, on_pr
 ## recorded actions held. Called by gst_main_panel.gd _exit_tree for every
 ## open document and by the close lifecycle for a discarded document.
 func teardown() -> void:
+	_animation_selection.clear()
+	_animation_initialized = false
 	if undo_redo != null and is_instance_valid(undo_redo):
 		undo_redo.free()
 	undo_redo = null
 	undo = null
+
+
+func set_animation_selected(layer_id: StringName, param: String, selected: bool) -> void:
+	var key: Array = [layer_id, param]
+	if selected:
+		_animation_selection[key] = true
+	else:
+		_animation_selection.erase(key)
+
+
+## Pass the complete binding list in display order, including on empty first display.
+func sync_animation_selection(rows: Array[GSTAnimationProxy]) -> Array[GSTAnimationProxy]:
+	if not _animation_initialized and not rows.is_empty():
+		set_animation_selected(rows[0].layer.id, rows[0].param_name, true)
+	_animation_initialized = true
+	var selected: Array[GSTAnimationProxy] = []
+	var valid: Dictionary = {}
+	for row: GSTAnimationProxy in rows:
+		var key: Array = [row.layer.id, row.param_name]
+		if _animation_selection.has(key) and not valid.has(key):
+			selected.append(row)
+			valid[key] = true
+	_animation_selection = valid
+	return selected
 
 
 func mark_baseline() -> void:

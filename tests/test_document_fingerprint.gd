@@ -178,3 +178,36 @@ func test_binding_fingerprint_sorts_nested_keys() -> void:
 	assert_eq(GSTDocument.compute_fingerprint(stack), before, "binding key order is irrelevant")
 	layer.animation["gain"]["amount"] = -0.25
 	assert_true(GSTDocument.compute_fingerprint(stack) != before, "binding value changes fingerprint")
+
+
+func test_animation_selection_lifetime() -> void:
+	var doc: GSTDocument = GSTDocument.new()
+	var stack: GSTStack = _fixture()
+	var layer: GSTLayer = stack.layers[0]
+	layer.animation = {"gain": {"source": "manual", "amount": 0.25}, "scale": {"source": "manual", "amount": 0.5}}
+	doc.setup(stack, GSTLibrary.new(), Callable(), Callable())
+	var gain: GSTAnimationProxy = GSTAnimationProxy.new(layer, "gain")
+	var scale: GSTAnimationProxy = GSTAnimationProxy.new(layer, "scale")
+	assert_eq(doc.sync_animation_selection([gain, scale]), [gain], "first display")
+	doc.set_animation_selected(layer.id, "gain", false)
+	assert_true(doc.sync_animation_selection([gain, scale]).is_empty(), "explicit empty")
+	doc.set_animation_selected(layer.id, "scale", true)
+	doc.set_animation_selected(layer.id, "scale", true)
+	assert_eq(doc.sync_animation_selection([gain, scale]), [scale], "unique selection")
+	assert_false(doc.is_dirty(), "selection outside fingerprint")
+	assert_false(doc.undo_redo.has_undo(), "selection outside history")
+	var saved: Dictionary = layer.animation.scale
+	layer.animation.erase("scale")
+	assert_true(doc.sync_animation_selection([gain]).is_empty(), "prune")
+	layer.animation.scale = saved
+	assert_true(doc.sync_animation_selection([scale, gain]).is_empty(), "restored unselected")
+	doc.set_animation_selected(layer.id, "gain", true)
+	doc.stack = stack
+	assert_eq(doc.sync_animation_selection([gain]), [gain], "same stack")
+	doc.stack = _fixture()
+	doc.stack = stack
+	assert_true(doc.sync_animation_selection([gain]).is_empty(), "replacement clears")
+	doc.set_animation_selected(layer.id, "gain", true)
+	doc.teardown()
+	assert_true(doc.sync_animation_selection([]).is_empty(), "closed")
+	assert_true(doc.sync_animation_selection([gain]).is_empty(), "first empty display consumes initialization")

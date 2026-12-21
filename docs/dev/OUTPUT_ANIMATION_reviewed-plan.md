@@ -33,7 +33,7 @@ Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5:
 **Wired-by:** phase 5.
 
 ## Phase 2: Batch descriptors and document selection
-**Status:** pending
+**Status:** committed
 **Goal:** Define batch editing state without changing serialized stack content.
 **Files:**
 - `addons/goshade_turbo/ui/gst_animation_batch_proxy.gd` (new)
