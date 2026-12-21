@@ -69,6 +69,10 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 
 ## Deferred review notes
 
+- [ ] `gst_animation_template.gd:56` phase 7 must generate only nonempty interactive tables (phase 5, Recipe Animation).
+- [ ] `gst_animation_template.gd:13` child initializes before parent. Document required material and texture setup in phase 8 (phase 5, Recipe Animation).
+- [ ] `docs/canon/conventions.md:10,14` add runtime directory and non-tool template exception in phase 9 (phase 5, Recipe Animation).
+
 - [ ] `addons/goshade_turbo/model/gst_animation.gd:15` remove stale phase 4 wiring prefix in phase 9 (phase 4, Recipe Animation).
 
 - [ ] `docs/dev/SHADER_PARAMETERS.md:151` record Classic results for all nine combinations in phase 9 (phase 3, Recipe Animation).

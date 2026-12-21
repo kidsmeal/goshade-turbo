@@ -99,7 +99,8 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wired-by:** phase 6 supplies live animated-base values; inspector rows and undo edits are wired here.
 
 ## Phase 5: Shared sampling template
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES. All engines passed 580 tests on final sources. 4.6.2 static editor sample and OpenGL runtime checks passed.
 **Dependencies:** phase 4.
 **Goal:** Implement one deterministic sampling implementation for preview and exported helpers.
 **Files:**
