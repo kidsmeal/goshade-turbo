@@ -82,7 +82,8 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wires:** Existing library discovery and recipe menu discover the new resources.
 
 ## Phase 4: Native Animate controls
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES round 2. All three engines passed 579 unit tests and 76 ui_animation smoke checks. Fixed and retested the test history leak.
 **Dependencies:** phase 3.
 **Goal:** Edit every binding through native parameter property rows with document undo.
 **Files:**

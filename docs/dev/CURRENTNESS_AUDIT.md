@@ -69,6 +69,8 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 
 ## Deferred review notes
 
+- [ ] `addons/goshade_turbo/model/gst_animation.gd:15` remove stale phase 4 wiring prefix in phase 9 (phase 4, Recipe Animation).
+
 - [ ] `docs/dev/SHADER_PARAMETERS.md:151` record Classic results for all nine combinations in phase 9 (phase 3, Recipe Animation).
 
 - [ ] `addons/goshade_turbo/model/gst_animation.gd:62` refuses bindings on dropped parameters. Define a migration when a manifest removes or renames one (phase 1, Recipe Animation).

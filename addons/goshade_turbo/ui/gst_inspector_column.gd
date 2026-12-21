@@ -60,6 +60,8 @@ var _link_amount_editors: Dictionary = {}
 ## line, the block under it (Name line and refusal label), the name field, the
 ## refusal label. Rebuilt with the parameter rows.
 var _expose_buttons: Dictionary = {}
+var _animation_controls: Dictionary = {}
+var _animation_expanded: Dictionary = {}
 var _exposed_blocks: Dictionary = {}
 var _exposed_name_fields: Dictionary = {}
 var _exposed_refusal_labels: Dictionary = {}
@@ -168,7 +170,10 @@ func setup(stack: GSTStack, library: GSTLibrary, undo: GSTUndo) -> void:
 ## stranded on a row about to be freed.
 func edit(layer_id: StringName) -> void:
 	await finish_pending_edits()
-	_layer = GSTStackOps.find_layer(_stack, layer_id)
+	var next: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if _layer != next:
+		_animation_expanded = {}
+	_layer = next
 	_prune_refusals()
 	if _layer != null:
 		_layer.manifest = _library.get_entry(_layer.entry)
@@ -316,6 +321,7 @@ func _rebuild_parameter_rows() -> void:
 	_unlink_buttons.clear()
 	_link_amount_editors.clear()
 	_expose_buttons.clear()
+	_animation_controls.clear()
 	_exposed_blocks.clear()
 	_exposed_name_fields.clear()
 	_exposed_refusal_labels.clear()
@@ -341,6 +347,11 @@ func _rebuild_parameter_rows() -> void:
 			_texture_refusal_labels[String(property_name)] = refusal
 		if param_type in GSTStackOps.EXPOSABLE_PARAM_TYPES:
 			_add_expose_controls(editor, String(property_name), String(metadata["label"]))
+		if param_type in ["float", "int"] and (metadata.has_all(["min", "max", "default"]) or (_layer.unit == &"texel" and GSTManifestEntry.has_texel_range(metadata))):
+			var controls: GSTAnimationControls = GSTAnimationControls.new()
+			controls.setup(editor, _layer, String(property_name), _animation_expanded, _build_property_row)
+			controls.set_blocked(_mutations_blocked)
+			_animation_controls[String(property_name)] = controls
 
 
 ## Reason a texture cannot be assigned to a texture param, or "" when it can.
@@ -670,6 +681,14 @@ func _on_bound_property_changed(property: StringName, value: Variant, field: Str
 	var property_name: StringName = entry["property"]
 	if property != property_name:
 		return
+	if target is GSTAnimationProxy:
+		if _mutations_blocked or (entry["editor"] as EditorProperty).is_read_only():
+			return
+		if not GSTAnimation.RANGES.has(property):
+			await finish_pending_edits()
+			if _property_rows.has(key) and _undo != null and target.get(property) != value:
+				_commit_animation(target, property, value, false)
+			return
 	if target == _layer and _texture_refusal_labels.has(String(property_name)):
 		# A refused texture never reaches the layer: the native picker already
 		# shows it, so update_property() puts the stored value back.
@@ -977,8 +996,19 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 		var proxy: GSTLinkAmountProxy = target as GSTLinkAmountProxy
 		target.set(property_name, old_value)
 		_undo.set_link_amount(proxy.layer.id, proxy.param_name, float(new_value), _refresh_row.bind(key))
+	elif target is GSTAnimationProxy:
+		target.set(property_name, old_value)
+		_commit_animation(target, property_name, new_value, true)
+		_refresh_row(key)
 	else:
 		_undo.commit_property_change(target, property_name, old_value, new_value, _refresh_row.bind(key), old_present, old_missing_path)
+
+
+func _commit_animation(proxy: GSTAnimationProxy, key: StringName, value: Variant, slider: bool) -> void:
+	var binding: Dictionary = proxy.with_setting(key, value)
+	var result: Dictionary = _undo.set_animation(proxy.layer.id, proxy.param_name, binding, slider)
+	if not result["ok"]:
+		edit_refused.emit(result["reason"])
 
 
 ## Refreshes one row's displayed value and the shared context hints without
@@ -1018,6 +1048,8 @@ func _schedule_context_update() -> void:
 func _update_control_context() -> void:
 	if _layer == null:
 		return
+	for controls: GSTAnimationControls in _animation_controls.values():
+		controls.refresh_warning()
 	if _layer.entry == "generative/fbm":
 		var single_octave: bool = int(_layer.get(&"octaves")) == 1
 		_set_control_context(find_editor_property(&"gain", _layer), "Fine detail strength needs at least 2 Detail layers." if single_octave else "", single_octave)
@@ -1209,6 +1241,8 @@ func set_shared_picker(picker: GSTPicker) -> void:
 
 func set_mutations_blocked(blocked: bool) -> void:
 	_mutations_blocked = blocked
+	for controls: GSTAnimationControls in _animation_controls.values():
+		controls.set_blocked(blocked)
 	for button: Variant in _input_buttons.values():
 		(button as Button).disabled = blocked
 	for button: Variant in _warp_buttons.values():

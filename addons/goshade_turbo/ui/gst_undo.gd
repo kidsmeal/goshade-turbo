@@ -573,8 +573,8 @@ func _raw_set_link_amount(layer_id: StringName, param_name: String, amount: floa
 		(link as Dictionary)["amount"] = amount
 
 
-## Wired-by: phase 4. An empty binding means Off.
-func set_animation(layer_id: StringName, param_name: String, binding: Dictionary) -> Dictionary:
+## An empty binding means Off.
+func set_animation(layer_id: StringName, param_name: String, binding: Dictionary, slider: bool = false) -> Dictionary:
 	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
 	if layer == null:
 		return {"ok": false, "reason": "This layer no longer exists."}
@@ -591,7 +591,12 @@ func set_animation(layer_id: StringName, param_name: String, binding: Dictionary
 		_undo_redo.add_do_method(_notify)
 		_undo_redo.add_undo_method(_notify)
 		_undo_redo.commit_action(false)
-		_notify()
+		# Keep the native slider alive through release. Replay rebuilds
+		# whichever row is current after a layer or document switch.
+		if slider:
+			_notify_property()
+		else:
+			_notify()
 	return {"ok": true, "reason": ""}
 
 
