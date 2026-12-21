@@ -167,3 +167,14 @@ func test_unit_and_exposed_change_the_fingerprint() -> void:
 	layer.unit = &"uv"
 	layer.exposed = {}
 	assert_eq(GSTDocument.compute_fingerprint(stack), base, "restoring both fields restores the fingerprint")
+
+
+func test_binding_fingerprint_sorts_nested_keys() -> void:
+	var stack: GSTStack = _fixture()
+	var layer: GSTLayer = stack.layers[0]
+	layer.animation = {"gain": {"source": "manual", "amount": 0.25}}
+	var before: String = GSTDocument.compute_fingerprint(stack)
+	layer.animation = {"gain": {"amount": 0.25, "source": "manual"}}
+	assert_eq(GSTDocument.compute_fingerprint(stack), before, "binding key order is irrelevant")
+	layer.animation["gain"]["amount"] = -0.25
+	assert_true(GSTDocument.compute_fingerprint(stack) != before, "binding value changes fingerprint")

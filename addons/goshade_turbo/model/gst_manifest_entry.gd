@@ -127,6 +127,10 @@ static func has_texel_range(param: Dictionary) -> bool:
 	return param.has("texel_min") and param.has("texel_max") and param.has("texel_default")
 
 
+static func is_cyclic(param: Dictionary) -> bool:
+	return param.get("cyclic", false) == true
+
+
 ## `{min, max, default}` of a float or int `param` for a layer of `unit`: the
 ## `texel_*` keys for `&"texel"` when the param has a full texel range, else
 ## `min`, `max` and `default`. Every reader of a param range goes through this.

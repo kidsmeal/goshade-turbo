@@ -69,6 +69,9 @@ Format: `- [ ] <doc path>: <one line, what the diff invalidated> (phase N, <feat
 
 ## Deferred review notes
 
+- [ ] `addons/goshade_turbo/model/gst_animation.gd:62` refuses bindings on dropped parameters. Define a migration when a manifest removes or renames one (phase 1, Recipe Animation).
+- [ ] Update schema 5 in `docs/canon/codegen.md:63` and `docs/canon/glossary.md:31`, and document bindings in `docs/canon/stack-model.md:24` with phase 9 (phase 1, Recipe Animation).
+
 Written by the review relay at the commit gate, one line per Deferred note the phase-reviewer
 chose not to fix this phase (pending external API, plan-blessed placeholder, later-phase consumer).
 A deferred note is not a dropped note - it lives here until someone clears it. Retire a line when

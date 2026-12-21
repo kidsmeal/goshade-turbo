@@ -170,6 +170,8 @@ static func compute_fingerprint(stack: GSTStack) -> String:
 		parts.append("param_links=%s" % _sorted_links(layer.param_links))
 		parts.append("unit=%s" % String(layer.unit))
 		parts.append("exposed=%s" % _sorted_pairs(layer.exposed))
+		if not layer.animation.is_empty():
+			parts.append("animation=%s" % JSON.stringify(layer.animation, "", true, true))
 		parts.append("missing_params=%s" % _sorted_pairs(layer.missing_params))
 		if layer.coord != null:
 			var coord: GSTCoordBlock = layer.coord

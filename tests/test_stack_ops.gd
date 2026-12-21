@@ -557,3 +557,14 @@ func test_duplicate_copies_unit_and_drops_exposed() -> void:
 	assert_eq(original.exposed, {"gain": "base_gain"}, "the original keeps its exposed entries")
 	copy.exposed["gain"] = "x"
 	assert_eq(original.exposed["gain"], "base_gain", "exposed is a separate dictionary")
+
+
+func test_duplicate_animation_is_independent() -> void:
+	var stack: GSTStack = GSTStack.new()
+	var layer: GSTLayer = GSTStackOps.add_layer(stack, "generative/fbm", GSTLayer.Kind.FIELD, true)
+	layer.animation = {"gain": {"source": "manual", "amount": 1.0}}
+	var copy: GSTLayer = GSTStackOps.duplicate_layer(stack, layer.id)
+	assert_true(copy.id != layer.id, "animation gets a fresh owner")
+	assert_eq(copy.animation, layer.animation, "binding copied")
+	copy.animation["gain"]["amount"] = -1.0
+	assert_eq(layer.animation["gain"]["amount"], 1.0, "nested settings are independent")

@@ -70,8 +70,8 @@ static func add_layer(stack: GSTStack, entry: String, kind_out: GSTLayer.Kind, i
 
 
 ## Copies `layer_id` into a new layer with the next monotonic id, inserted
-## directly above the original (decision 24). `slots`, `params` and
-## `param_links` are deep copies; Dictionary.duplicate(true) keeps Object
+## directly above the original (decision 24). `slots`, `params`, `animation`
+## and `param_links` are deep copies. Dictionary.duplicate(true) keeps Object
 ## values by reference, so a texture param shares the original Texture2D.
 ## The coord block is copied field by field into a new GSTCoordBlock.
 ## Label: the original label, or its function name when empty, plus " copy".
@@ -91,6 +91,7 @@ static func duplicate_layer(stack: GSTStack, layer_id: StringName, library: GSTL
 	copy.slots = original.slots.duplicate(true)
 	copy.params = original.params.duplicate(true)
 	copy.param_links = original.param_links.duplicate(true)
+	copy.animation = original.animation.duplicate(true)
 	copy.missing_params = original.missing_params.duplicate()
 	copy.enabled = original.enabled
 	copy.unit = original.unit

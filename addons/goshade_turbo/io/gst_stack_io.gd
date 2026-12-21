@@ -33,6 +33,9 @@ const STAGING_PATH: String = "user://gst_stack_io_staging.tres"
 ## `reason` names the step and the paths not written. A `.gst_bak` that cannot
 ## be removed after the swap keeps `ok = true` and is named in `reason`.
 static func save(stack: GSTStack, path: String) -> Dictionary:
+	var reason: String = GSTAnimation.stack_error(stack)
+	if not reason.is_empty():
+		return {"ok": false, "reason": reason}
 	var entries: Array[String] = _missing_paths(stack)
 	if entries.is_empty():
 		var err: Error = ResourceSaver.save(stack, path)
@@ -272,6 +275,9 @@ static func load(path: String, library: GSTLibrary) -> Dictionary:
 			}
 		layer.manifest = entry
 
+	var reason: String = GSTAnimation.stack_error(stack)
+	if not reason.is_empty():
+		return {"ok": false, "stack": null, "reason": "%s refused: %s" % [path, reason], "missing_textures": missing_textures}
 	var exposed_check: Dictionary = GSTStackOps.validate_exposed_stack(stack, library)
 	if not exposed_check["ok"]:
 		return {"ok": false, "stack": null, "reason": "%s refused: %s" % [path, exposed_check["reason"]], "missing_textures": missing_textures}

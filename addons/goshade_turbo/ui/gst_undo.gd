@@ -5,7 +5,7 @@ extends RefCounted
 ## Wraps a standalone UndoRedo for every stack edit: structural edits (add,
 ## duplicate, remove, reorder, rename, bypass, slot change, warp slot change,
 ## param link, unlink and link amount, exposed name, output color change,
-## output alpha change), coord-space edits, Randomize,
+## output alpha change), animation edits, coord-space edits, Randomize,
 ## and native property
 ## edits (gst_inspector_column.gd finishes each native gesture and routes the
 ## result here).
@@ -571,6 +571,35 @@ func _raw_set_link_amount(layer_id: StringName, param_name: String, amount: floa
 	var link: Variant = layer.param_links.get(param_name, null)
 	if link is Dictionary:
 		(link as Dictionary)["amount"] = amount
+
+
+## Wired-by: phase 4. An empty binding means Off.
+func set_animation(layer_id: StringName, param_name: String, binding: Dictionary) -> Dictionary:
+	var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
+	if layer == null:
+		return {"ok": false, "reason": "This layer no longer exists."}
+	if not binding.is_empty():
+		var reason: String = GSTAnimation.binding_error(layer, param_name, binding)
+		if not reason.is_empty():
+			return {"ok": false, "reason": reason}
+	var previous: Dictionary = layer.animation.get(param_name, {})
+	if previous != binding:
+		_write_animation(layer, param_name, binding)
+		_create_action("GST: animate %s.%s" % [layer_id, param_name])
+		_undo_redo.add_do_method(_write_animation.bind(layer, param_name, binding.duplicate(true)))
+		_undo_redo.add_undo_method(_write_animation.bind(layer, param_name, previous.duplicate(true)))
+		_undo_redo.add_do_method(_notify)
+		_undo_redo.add_undo_method(_notify)
+		_undo_redo.commit_action(false)
+		_notify()
+	return {"ok": true, "reason": ""}
+
+
+func _write_animation(layer: GSTLayer, param_name: String, binding: Dictionary) -> void:
+	if binding.is_empty():
+		layer.animation.erase(param_name)
+	else:
+		layer.animation[param_name] = binding.duplicate(true)
 
 
 ## Sets the exposed uniform name of param_name on layer_id as one action

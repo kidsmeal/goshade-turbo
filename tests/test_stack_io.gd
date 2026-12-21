@@ -440,3 +440,36 @@ func test_load_refuses_an_invalid_exposed_name_naming_layer_param_and_rule() -> 
 	var reason: String = String(load_result["reason"])
 	assert_true(reason.contains("layer %s" % String(fbm.id)) and reason.contains("gain") and reason.contains("\"a__b\" cannot contain __."), "the reason names layer, param and rule: %s" % reason)
 	DirAccess.remove_absolute(path)
+
+
+func test_shipped_stack_animation_save_load_recovery_and_refusal() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var opened: Dictionary = GSTStackIO.load("res://sandbox/stacks/ref_generative_clock.tres", lib)
+	assert_true(opened["ok"], opened["reason"])
+	var stack: GSTStack = opened["stack"]
+	var clock: GSTLayer = stack.layers[1]
+	assert_true(clock.animation.is_empty(), "legacy resource has no animation")
+	clock.animation = {"wave": {"source": "manual", "amount": 0.75}}
+	var path: String = "user://gst_animation.tres"
+	assert_true(GSTStackIO.save(stack, path)["ok"], "animated save")
+	var reopened: Dictionary = GSTStackIO.load(path, lib)
+	assert_true(reopened["ok"], reopened["reason"])
+	assert_eq(reopened["stack"].layers[1].animation, clock.animation, "integer binding reopened")
+	var dir: String = "user://gst_animation_recovery"
+	var record: Dictionary = GSTDocumentRecovery.write_record(dir, stack, "", false, "", false, false)
+	assert_true(record["ok"], record["reason"])
+	var recovery: Dictionary = GSTDocumentRecovery.load_all(dir, lib)
+	assert_eq(recovery["records"][0]["stack"].layers[1].animation, clock.animation, "recovery preserves bindings")
+	GSTDocumentRecovery.remove_record(dir, record["record_id"])
+	var before: String = FileAccess.get_file_as_string(path)
+	clock.animation["wave"]["amount"] = -2.0
+	var refused: Dictionary = GSTStackIO.save(stack, path)
+	assert_false(refused["ok"], "refuse invalid save")
+	assert_true(refused["reason"].contains("layer 1") and refused["reason"].contains("wave"), refused["reason"])
+	assert_eq(FileAccess.get_file_as_string(path), before, "existing file untouched")
+	assert_eq(ResourceSaver.save(stack, path), OK, "create invalid input")
+	var invalid: Dictionary = GSTStackIO.load(path, lib)
+	assert_false(invalid["ok"], "refuse invalid resource")
+	assert_null(invalid["stack"], "no partial stack")
+	assert_true(invalid["reason"].contains("layer 1") and invalid["reason"].contains("wave"), invalid["reason"])
+	DirAccess.remove_absolute(path)

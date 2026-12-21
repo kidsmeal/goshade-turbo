@@ -7,13 +7,14 @@ extends RefCounted
 ##
 ## Schema: {schema: int, coord_space: String, output_color: String,
 ## output_alpha: String, next_id: int, layers: [{id, entry, kind_out, slots,
-## params, coord, label?, enabled?, param_links?, unit?, exposed?}]}. coord_space is "uv" |
+## params, coord, label?, enabled?, param_links?, unit?, exposed?, animation?}]}. coord_space is "uv" |
 ## "screen_uv" | "local". Vectors serialize as [x, y] / [x, y, z]; colors as
 ## [r, g, b, a]. A texture param serializes as its resource_path string, an
 ## unset one as null (decision 27). coord is null for an operator layer.
 ## label, enabled and param_links are written only when non-default, so a
 ## stack using none of them differs from its v0.1 header only in `schema`
-## (decision 23). `schema` is 4 when any layer uses a v0.3 model field (V0_3
+## (decision 23). Animation requires schema 5. Otherwise the schema
+## is 4 when any layer uses a v0.3 model field (V0_3
 ## decision 36): `unit == "texel"`, a non-empty `exposed`, or a non-null coord
 ## block on `source/texture` or `source/screen`. Otherwise it is 3 when any
 ## filter's input slot targets a non-source layer (a tap, field taps design
@@ -37,7 +38,10 @@ const HEADER_PREFIX: String = "// stack: "
 ## The highest schema serialize() writes. 2 added label, enabled and
 ## param_links (decision 23); 3 marks a stack with a tapping filter; 4 marks a
 ## stack using a v0.3 model field (`unit`, `exposed`, a source coord block).
-const SCHEMA_VERSION: int = 4
+## Schema 5 adds animation bindings.
+const SCHEMA_VERSION: int = 5
+## Written for v0.3 model fields when no layer has animation bindings.
+const V0_3_SCHEMA_VERSION: int = 4
 ## Written when a filter taps a non-source layer and no v0.3 field is used.
 const TAPPED_SCHEMA_VERSION: int = 3
 ## Written when no filter taps a non-source layer and no v0.3 field is used.
@@ -45,7 +49,7 @@ const UNTAPPED_SCHEMA_VERSION: int = 2
 ## Every schema parse() opens. Schema 1 opens with label, enabled and
 ## param_links at their defaults (decision 23); schemas 1 to 3 open with `unit`
 ## and `exposed` at their defaults.
-const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3, 4]
+const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3, 4, 5]
 ## The `unit` values a schema 4 header may carry.
 const UNITS: Array[StringName] = [&"uv", &"texel"]
 ## Entries whose coord block is a v0.3 model field (V0_3 decision 44).
@@ -102,9 +106,9 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	if not ACCEPTED_SCHEMAS.has(schema):
 		return {"ok": false, "stack": null, "reason": "unknown stack header schema %d (expected %d)" % [schema, SCHEMA_VERSION], "missing_textures": missing_textures, "gen": 0}
 
-	var unit_reason: String = _unknown_unit_reason(data.get("layers", []), schema)
-	if not unit_reason.is_empty():
-		return {"ok": false, "stack": null, "reason": unit_reason, "missing_textures": missing_textures, "gen": 0}
+	var reason: String = _layer_data_error(data.get("layers", []), schema)
+	if not reason.is_empty():
+		return {"ok": false, "stack": null, "reason": reason, "missing_textures": missing_textures, "gen": 0}
 
 	var stack: GSTStack = GSTStack.new()
 	stack.coord_space = _coord_space_from_string(String(data.get("coord_space", "uv")))
@@ -112,6 +116,9 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	stack.output_alpha = StringName(String(data.get("output_alpha", "")))
 	stack.next_id = int(data.get("next_id", 0))
 	stack.layers = _layers_from_json(data.get("layers", []), library, schema, missing_textures)
+	reason = GSTAnimation.stack_error(stack)
+	if not reason.is_empty():
+		return {"ok": false, "stack": null, "reason": reason, "missing_textures": missing_textures, "gen": 0}
 	var exposed_check: Dictionary = GSTStackOps.validate_exposed_stack(stack, library)
 	if not exposed_check["ok"]:
 		return {"ok": false, "stack": null, "reason": exposed_check["reason"], "missing_textures": missing_textures, "gen": 0}
@@ -119,8 +126,11 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 
 
 static func _schema_for(stack: GSTStack, library: GSTLibrary) -> int:
+	for layer: GSTLayer in stack.layers:
+		if not layer.animation.is_empty():
+			return SCHEMA_VERSION
 	if _uses_v0_3_field(stack):
-		return SCHEMA_VERSION
+		return V0_3_SCHEMA_VERSION
 	if _has_tapping_filter(stack, library):
 		return TAPPED_SCHEMA_VERSION
 	return UNTAPPED_SCHEMA_VERSION
@@ -137,15 +147,21 @@ static func _uses_v0_3_field(stack: GSTStack) -> bool:
 	return false
 
 
-## Refusal text for the first layer of a schema 4 header whose `unit` is not in
-## UNITS, else "". Schemas 1 to 3 ignore the key, so they never refuse.
-static func _unknown_unit_reason(layers_data: Variant, schema: int) -> String:
+## Schemas 4 and above refuse units outside UNITS. Earlier schemas ignore unit.
+## Schema 5 also checks container types before assigning typed resource fields.
+static func _layer_data_error(layers_data: Variant, schema: int) -> String:
+	if schema >= 5 and not layers_data is Array:
+		return "Expected an array of layers."
 	if schema < 4 or not (layers_data is Array):
 		return ""
 	for layer_data: Variant in (layers_data as Array):
 		if not (layer_data is Dictionary):
+			if schema >= 5:
+				return "Expected a layer dictionary."
 			continue
 		var layer_dict: Dictionary = layer_data
+		if schema >= 5 and not layer_dict.get("animation", {}) is Dictionary:
+			return "layer %s expects animation settings keyed by param" % str(layer_dict.get("id", ""))
 		if not layer_dict.has("unit"):
 			continue
 		var unit_text: String = str(layer_dict["unit"])
@@ -224,6 +240,8 @@ static func _layer_to_json(layer: GSTLayer) -> Dictionary:
 		out["unit"] = String(layer.unit)
 	if not layer.exposed.is_empty():
 		out["exposed"] = _exposed_to_json(layer.exposed)
+	if not layer.animation.is_empty():
+		out["animation"] = layer.animation
 	return out
 
 
@@ -338,6 +356,8 @@ static func _layer_from_json(data: Dictionary, library: GSTLibrary, schema: int,
 	if schema >= 4:
 		layer.unit = StringName(String(data.get("unit", "uv")))
 		layer.exposed = _exposed_from_json(data.get("exposed", {}))
+	if schema >= 5:
+		layer.animation = data.get("animation", {})
 	return layer
 
 

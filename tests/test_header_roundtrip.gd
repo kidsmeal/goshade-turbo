@@ -123,11 +123,11 @@ func test_parse_refuses_unparsable_json() -> void:
 
 func test_parse_refuses_unknown_schema() -> void:
 	var lib: GSTLibrary = _scanned_library()
-	var line: String = "// stack: {\"schema\":5,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
+	var line: String = "// stack: {\"schema\":6,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
 	var parsed: Dictionary = GSTHeader.parse(line, lib)
-	assert_false(parsed["ok"], "schema 5 is refused (only schemas 1 to 4 are known)")
-	assert_true(parsed["reason"].contains("unknown stack header schema 5"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
-	assert_true(parsed["reason"].contains("(expected 4)"), "refusal reports the highest written schema: %s" % parsed["reason"])
+	assert_false(parsed["ok"], "schema 6 is refused (only schemas 1 to 5 are known)")
+	assert_true(parsed["reason"].contains("unknown stack header schema 6"), "refusal keeps the unknown-schema message: %s" % parsed["reason"])
+	assert_true(parsed["reason"].contains("(expected 5)"), "refusal reports the highest written schema: %s" % parsed["reason"])
 
 
 func test_parse_accepts_schema_3() -> void:
@@ -499,3 +499,30 @@ func test_parse_refuses_an_invalid_exposed_name_naming_layer_param_and_rule() ->
 	assert_true(reason.contains("layer %s" % String(fbm.id)) and reason.contains("gain") and reason.contains("\"space_coord\" is reserved by GoShade Turbo codegen."), "the reason names layer, param and rule: %s" % reason)
 	fbm.exposed = {"gain": "cloud_gain"}
 	assert_true(GSTHeader.parse(GSTHeader.header_line(stack, lib), lib)["ok"], "a valid exposed name parses")
+
+
+func test_schema_5_binding_reopen_and_refusal() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_tapped_stack(lib)
+	var blur: GSTLayer = stack.layers[1]
+	blur.unit = &"texel"
+	var before: String = GSTHeader.header_line(stack, lib)
+	blur.animation = {"radius": {"source": "manual", "amount": -0.5}}
+	var line: String = GSTHeader.header_line(stack, lib)
+	assert_eq(_schema_of(line), 5, "animation overrides texel and tap schemas")
+	var parsed: Dictionary = GSTHeader.parse(line, lib)
+	assert_true(parsed["ok"], parsed["reason"])
+	if parsed["ok"]:
+		assert_eq(GSTHeader.header_line(parsed["stack"], lib), line, "animated header round trip")
+	for schema: int in range(1, 5):
+		var legacy: Dictionary = GSTHeader.parse(line.replace("\"schema\":5", "\"schema\":%d" % schema), lib)
+		assert_true(legacy["ok"] and legacy["stack"].layers[1].animation.is_empty(), "old schema ignores animation")
+	var data: Dictionary = JSON.parse_string(GSTHeader.serialize(stack, lib))
+	for invalid: Variant in [[], {"radius": false}, {"radius": {"source": "manual", "amount": 2.0}}, {"unknown": {}}]:
+		data["layers"][1]["animation"] = invalid
+		var refused: Dictionary = GSTHeader.parse(GSTHeader.HEADER_PREFIX + JSON.stringify(data), lib)
+		assert_false(refused["ok"], "reject malformed animation %s" % str(invalid))
+		assert_null(refused["stack"], "no partial parse")
+		assert_true(refused["reason"].contains("layer 1"), refused["reason"])
+	blur.animation.clear()
+	assert_eq(GSTHeader.header_line(stack, lib), before, "removal restores previous header bytes")

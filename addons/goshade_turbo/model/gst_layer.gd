@@ -41,6 +41,8 @@ enum Kind {
 ## Empty means every param keeps its id-based uniform name; same omit-at-default
 ## rule as `unit`.
 @export var exposed: Dictionary = {}
+## Param name to source settings. Live samples belong to the material.
+@export var animation: Dictionary = {}
 
 ## The manifest `entry` resolves to, set by the panel on add and on load.
 ## Backs the dynamic inspector properties below. Never serialized: `entry` is
@@ -65,6 +67,7 @@ const EDITOR_HIDDEN_PROPERTIES: Array[StringName] = [
 	&"param_links",
 	&"unit",
 	&"exposed",
+	&"animation",
 	&"resource_local_to_scene",
 	&"resource_name",
 	&"resource_path",
