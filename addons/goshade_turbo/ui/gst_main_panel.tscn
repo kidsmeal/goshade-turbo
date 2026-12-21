@@ -326,3 +326,26 @@ visible = false
 layout_mode = 2
 text = ""
 autowrap_mode = 2
+
+[node name="AnimationOptions" type="VBoxContainer" parent="."]
+visible = false
+layout_mode = 2
+
+[node name="AnimationHelper" type="CheckBox" parent="AnimationOptions"]
+layout_mode = 2
+text = "Also write animation helper"
+
+[node name="InputScroll" type="ScrollContainer" parent="AnimationOptions"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="AnimationInputs" type="Label" parent="AnimationOptions/InputScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="HelperDialog" type="ConfirmationDialog" parent="."]
+title = "Replace animation helper?"
+ok_button_text = "Replace helper"
+cancel_button_text = "Write shader and material only"

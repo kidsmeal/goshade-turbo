@@ -1,0 +1,127 @@
+@tool
+extends RefCounted
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func run(plugin: EditorPlugin) -> void:
+	for frame: int in range(5):
+		await plugin.get_tree().process_frame
+	EditorInterface.open_scene_from_path("res://tests/fixtures/shader_tabs_host.tscn")
+	for frame: int in range(5):
+		await plugin.get_tree().process_frame
+	EditorInterface.set_main_screen_editor("GoShade Turbo")
+	var panel: GSTMainPanel = plugin.get_panel()
+	panel.open_recipe("sprite_classic_holographic")
+	await plugin.get_tree().process_frame
+	panel._on_export_pressed()
+	var option: CheckBox = panel._export_dialog.find_child("AnimationHelper", true, false)
+	_check("time_only", option != null and not option.visible)
+	panel.hide_export_dialog()
+	if option == null:
+		_finish(plugin)
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://sandbox/exports"))
+	var stem: String = "res://sandbox/exports/anim_%d" % Time.get_ticks_usec()
+	var path: String = stem + ".gdshader"
+	var helper: String = stem + "_animation.gd"
+	var doc: GSTDocument = panel.get_active_document()
+	var layer: GSTLayer = doc.stack.layers[1]
+	doc.undo.set_animation(layer.id, "phase_offset", GSTAnimation.defaults(layer, "phase_offset", "manual"))
+	panel._on_export_pressed()
+	var inputs: Label = panel._export_dialog.find_child("AnimationInputs", true, false)
+	_check("manual_only", not option.visible and inputs.text.contains("gst_anim_input_l1_phase_offset (0 to 1)"))
+	panel.hide_export_dialog()
+	doc.undo.set_animation(layer.id, "phase_offset", GSTAnimation.defaults(layer, "phase_offset", "object_position"))
+	doc.undo_redo.undo()
+	_check("undo", layer.animation.phase_offset.source == "manual")
+	doc.undo_redo.redo()
+	await panel.save_to_path(stem + ".tres")
+	var reopened: Dictionary = GSTStackIO.load(stem + ".tres", panel.get_library())
+	_check("reopened", reopened.ok and reopened.stack.layers[1].animation.phase_offset.source == "object_position")
+	panel._on_export_pressed()
+	_check("default", option.visible and not option.button_pressed and inputs.text.contains("gst_anim_input_l1_phase_offset (-1 to 1)"))
+	option.button_pressed = true
+	panel.hide_export_dialog()
+	_check("session", not doc.is_dirty())
+	var card: Sprite2D = Sprite2D.new()
+	EditorInterface.get_edited_scene_root().add_child(card)
+	card.owner = EditorInterface.get_edited_scene_root()
+	for frame: int in range(2):
+		await plugin.get_tree().process_frame
+	EditorInterface.get_selection().clear()
+	EditorInterface.get_selection().add_node(card)
+	for frame: int in range(3):
+		await plugin.get_tree().process_frame
+	if not panel._apply_refusal().is_empty():
+		print("Apply refused: ", panel._apply_refusal())
+	panel._on_apply_pressed()
+	_check("apply_dialog", panel.is_export_dialog_visible() and not option.visible)
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	_check("apply", card.material is ShaderMaterial and not FileAccess.file_exists(helper))
+	panel._on_export_pressed()
+	_check("retained", option.visible and option.button_pressed)
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	_check("triple", FileAccess.file_exists(helper) and doc.operation_messages.Export.begins_with("Wrote %s.gdshader, %s_material.tres and %s_animation.gd." % [stem.get_file(), stem.get_file(), stem.get_file()]))
+	var original: String = FileAccess.get_file_as_string(helper) + "# edited\n"
+	_write(helper, original)
+	_write(path, FileAccess.get_file_as_string(path) + "// edited\n")
+	panel._on_export_pressed()
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	_check("shader_prompt", panel.is_overwrite_dialog_visible() and FileAccess.get_file_as_string(helper) == original)
+	panel._overwrite_dialog.hide()
+	await panel._on_overwrite_confirmed()
+	_check("helper_prompt", panel._helper_dialog.visible and FileAccess.get_file_as_string(path).ends_with("// edited\n"))
+	panel.reopen_shader_path(path)
+	var other: GSTDocument = panel.get_active_document()
+	_check("header", other != doc and other.stack.layers[1].animation.phase_offset.source == "object_position")
+	panel._helper_dialog.hide()
+	panel._helper_dialog.canceled.emit()
+	await plugin.get_tree().process_frame
+	_check("decline", FileAccess.get_file_as_string(helper) == original and doc.operation_messages.Export.contains("was not written") and not FileAccess.get_file_as_string(path).ends_with("// edited\n"))
+	panel._on_export_pressed()
+	_check("isolated", option.visible and not option.button_pressed)
+	panel.hide_export_dialog()
+	panel.activate_document(doc)
+	panel._on_export_pressed()
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	panel._helper_dialog.hide()
+	panel._helper_dialog.confirmed.emit()
+	await plugin.get_tree().process_frame
+	_check("replace", FileAccess.get_file_as_string(helper) != original and doc.operation_messages.Export.contains("child Node"))
+	doc.undo.set_animation(layer.id, "phase_offset", GSTAnimation.defaults(layer, "phase_offset", "manual"))
+	panel._on_export_pressed()
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	_check("stale", doc.operation_messages.Export.contains("Detach the helper") and doc.operation_messages.Export.contains("Manual inputs") and FileAccess.file_exists(helper))
+	# EditorFileSystem queues script reads after update_file.
+	for frame: int in range(15):
+		await plugin.get_tree().process_frame
+	for suffix: String in [".tres", ".gdshader", "_material.tres", "_animation.gd", "_animation.gd.uid", ".gdshader.uid"]:
+		if FileAccess.file_exists(stem + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(stem + suffix))
+	_finish(plugin)
+
+
+func _write(path: String, text: String) -> void:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _check(item: String, ok: bool) -> void:
+	print("SMOKE ui_animation_export_%s %s" % [item, "PASS" if ok else "FAIL"])
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+
+
+func _finish(plugin: EditorPlugin) -> void:
+	print("SMOKE SUMMARY pass=%d fail=%d" % [_passed, _failed])
+	plugin.get_tree().quit(1 if _failed > 0 else 0)

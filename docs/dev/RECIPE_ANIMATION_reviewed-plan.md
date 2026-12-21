@@ -148,7 +148,8 @@ The reviewed amendments supersede conflicting older canon statements about time,
 **Wired-by:** phase 8 connects optional helper controls; existing callers retain two-file behavior.
 
 ## Phase 8: Export UI and runtime parity
-**Status:** pending
+**Status:** committed
+**Results:** Opus PASS-WITH-NOTES. Orchestrator confirmed 588 unit tests, ui_animation 93 and ui_animation_export 17 on each engine. All nine GPU runs passed 117 export checks and motion. Four fixed inputs and runtime_cards returned max_delta=0.0000. Phase sources matched isolated copies.
 **Dependencies:** phase 7.
 **Goal:** Connect helper export to the editor and verify independent runtime cards.
 **Files:**

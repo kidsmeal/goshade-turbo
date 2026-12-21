@@ -130,6 +130,20 @@ func _classic_checks() -> void:
 		for seconds: float in [0.0, 0.25, 0.5, 1.25]:
 			_material.set_shader_parameter("gst_anim_time", seconds)
 			await _compare_classic(input, seconds)
+		var phase: GSTLayer = stack.layers[1]
+		var saved: Dictionary = phase.animation.phase_offset
+		for source: String in ["manual", "mouse_position"]:
+			phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", source)
+			var driven: GSTCodegenResult = GSTMaterialSync.sync(stack, _library, _material, &"", Vector2(CLASSIC_SIZE))
+			_check(driven.ok() and GSTShaderCompile.compiles(driven.code), source + " compile", driven.error)
+			_material.shader.code = driven.code.replace("shader_type canvas_item;", "shader_type canvas_item; render_mode blend_disabled;")
+			var key: String = GSTUniformNames.animation_uniform(phase.id, "phase_offset", "input")
+			for value: float in [0.0, 0.5, 0.0]:
+				_material.set_shader_parameter(key, value)
+				await _compare_classic(input, value * (2.0 if source == "manual" else 1.0))
+		phase.animation.phase_offset = saved
+		_material.shader.code = result.code.replace("shader_type canvas_item;", "shader_type canvas_item; render_mode blend_disabled;")
+		_material.set_shader_parameter("gst_anim_time", 1.25)
 		for width: float in [0.01, 1.0]:
 			_material.set_shader_parameter("l3_gst_blend_foil_band_width", width)
 			await _compare_classic(input, 1.25, width)

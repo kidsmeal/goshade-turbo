@@ -27,6 +27,8 @@ var current_path: String = ""
 ## (gst_main_panel.gd _export_stack_to_path); "" until then. Session only:
 ## never saved, never part of the fingerprint. Apply re-exports to it.
 var export_path: String = ""
+## Session preference for Export only. Apply always writes the pair.
+var export_animation_helper: bool = false
 ## True only right after this document was installed from a shipped recipe;
 ## gates the Randomize button.
 var recipe_open: bool = false

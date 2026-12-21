@@ -119,6 +119,11 @@ var _file_dialog: EditorFileDialog = null
 var _current_path: String = ""
 var _open_dialog: EditorFileDialog = null
 var _save_as_dialog: EditorFileDialog = null
+@onready var _animation_options: VBoxContainer = $AnimationOptions
+@onready var _animation_helper: CheckBox = $AnimationOptions/AnimationHelper
+@onready var _animation_inputs: Label = $AnimationOptions/InputScroll/AnimationInputs
+@onready var _helper_dialog: ConfirmationDialog = $HelperDialog
+var _pending_helper: Dictionary = {}
 var _export_dialog: EditorFileDialog = null
 var _reopen_shader_dialog: EditorFileDialog = null
 var _overwrite_dialog: ConfirmationDialog = null
@@ -320,6 +325,10 @@ func _ready() -> void:
 	_export_dialog.file_selected.connect(_on_export_file_selected)
 	_export_dialog.canceled.connect(func() -> void: _pending_export = {})
 	add_child(_export_dialog)
+	_animation_options.reparent(_export_dialog.get_vbox())
+	_animation_helper.toggled.connect(_on_helper_toggled)
+	_helper_dialog.confirmed.connect(_on_helper_choice.bind(GSTExport.Helper.OVERWRITE))
+	_helper_dialog.canceled.connect(_on_helper_choice.bind(GSTExport.Helper.DECLINE))
 
 	_reopen_shader_dialog = EditorFileDialog.new()
 	_reopen_shader_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
@@ -1967,8 +1976,45 @@ func _save_stack_to_path(doc: GSTDocument, path: String) -> Dictionary:
 
 
 func _on_export_pressed() -> void:
+	_show_export_dialog(false)
+
+
+func _show_export_dialog(apply_after: bool) -> void:
 	_pending_export = _capture_active_document_request()
+	_pending_export["apply"] = apply_after
+	var lines: PackedStringArray = []
+	var interactive: bool = false
+	for layer: GSTLayer in _active_document.stack.layers:
+		for param: String in layer.animation:
+			var source: String = layer.animation[param].source
+			if source == "time":
+				continue
+			var key: String = GSTUniformNames.animation_uniform(layer.id, param, "input")
+			lines.append("%s (%s to 1)" % [key, "0" if source == "manual" else "-1"])
+			interactive = interactive or source != "manual"
+	if interactive:
+		lines.insert(0, "Interactive inputs stay at zero without a helper or game code.")
+	_animation_options.visible = not apply_after and not lines.is_empty()
+	_animation_helper.visible = not apply_after and interactive
+	_animation_helper.set_pressed_no_signal(_active_document.export_animation_helper)
+	_animation_inputs.text = "\n".join(lines)
 	_export_dialog.popup_centered_ratio()
+
+
+func _on_helper_toggled(enabled: bool) -> void:
+	var doc: GSTDocument = _resolve_pending_document(_pending_export)
+	if doc != null and not _pending_export.is_empty():
+		doc.export_animation_helper = enabled
+
+
+func _on_helper_choice(choice: GSTExport.Helper) -> void:
+	if _pending_helper.is_empty():
+		return
+	var request: Dictionary = _pending_helper
+	_pending_helper = {}
+	var doc: GSTDocument = _resolve_pending_document(request)
+	if doc != null:
+		await _export_stack_to_path(doc, request.path, request.confirm, false, choice)
 
 
 ## Resolves against _pending_export (the document active when the Export
@@ -1977,7 +2023,10 @@ func _on_export_file_selected(path: String) -> void:
 	var doc: GSTDocument = _resolve_pending_document(_pending_export)
 	var apply_after: bool = bool(_pending_export.get("apply", false))
 	_pending_export = {}
-	var result: Dictionary = await _export_stack_to_path(doc, path, false, apply_after)
+	var helper: GSTExport.Helper = GSTExport.Helper.OFF
+	if doc != null and _animation_helper.visible and doc.export_animation_helper and not apply_after:
+		helper = GSTExport.Helper.WRITE
+	var result: Dictionary = await _export_stack_to_path(doc, path, false, apply_after, helper)
 	if doc == null:
 		_set_operation_message("Export", String(result.get("reason", "")))
 
@@ -1997,15 +2046,23 @@ func export_to_path(path: String, confirm: bool) -> Dictionary:
 ## successful export stores `path` as doc.export_path. apply_after assigns the
 ## written material to the selection once the write succeeds, and rides through
 ## the overwrite confirmation.
-func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool, apply_after: bool = false) -> Dictionary:
+func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool, apply_after: bool = false,
+		helper: GSTExport.Helper = GSTExport.Helper.OFF) -> Dictionary:
 	if doc == null or not _documents.has(doc):
 		return {"ok": false, "reason": "This document is no longer open.", "needs_confirmation": false}
 	if doc == _active_document:
 		await _finish_pending_edits()
-	var result: Dictionary = GSTExport.write(doc.stack, _library, path, confirm)
+	var result: Dictionary = GSTExport.write(doc.stack, _library, path, confirm, helper)
+	if result.get("needs_helper_confirmation", false):
+		_pending_helper = _capture_document_request(doc)
+		_pending_helper["path"] = path
+		_pending_helper["confirm"] = confirm
+		_helper_dialog.dialog_text = result.reason
+		_helper_dialog.popup_centered()
+		return result
 	if result["needs_confirmation"]:
 		_next_file_request_id += 1
-		_pending_overwrite = {"request_id": _next_file_request_id, "doc_id": doc.session_id, "path": path, "apply": apply_after}
+		_pending_overwrite = {"request_id": _next_file_request_id, "doc_id": doc.session_id, "path": path, "apply": apply_after, "helper": helper}
 		if result["older"]:
 			_overwrite_dialog.dialog_text = "%s was exported by an older version of GoShade Turbo. Hand edits in it are not detected. Overwrite it?" % path
 		else:
@@ -2024,8 +2081,19 @@ func _export_stack_to_path(doc: GSTDocument, path: String, confirm: bool, apply_
 	if Engine.is_editor_hint():
 		EditorInterface.get_resource_filesystem().update_file(result["material_path"])
 	var message: String = "Wrote %s and %s." % [path.get_file(), String(result["material_path"]).get_file()]
-	if not (result["leftover_backups"] as Array).is_empty():
-		message += " %s" % result["reason"]
+	if result.has("helper_path"):
+		var script_name: String = String(result.helper_path).get_file()
+		message = "Wrote %s, %s and %s." % [path.get_file(), String(result.material_path).get_file(), script_name]
+		message += "\nAttach %s to a child Node of a Sprite2D or Control. Assign the exported material and set the texture or Control size before the child enters the tree. The child runs _ready before its parent." % script_name
+		if Engine.is_editor_hint():
+			EditorInterface.get_resource_filesystem().update_file(result.helper_path)
+	if not String(result.reason).is_empty():
+		message += "\n" + String(result.reason)
+	if not apply_after:
+		for layer: GSTLayer in doc.stack.layers:
+			if layer.animation.values().any(func(binding: Dictionary) -> bool: return binding.source == "manual"):
+				message += "\nManual inputs affect every node using the same material."
+				break
 	_set_operation_message_for(doc, "Export", message)
 	if apply_after:
 		await _assign_to_selection(doc, String(result["material_path"]))
@@ -2041,9 +2109,7 @@ func _on_apply_pressed() -> void:
 	if doc == null or not _apply_refusal().is_empty():
 		return
 	if doc.export_path.is_empty():
-		_pending_export = _capture_active_document_request()
-		_pending_export["apply"] = true
-		_export_dialog.popup_centered_ratio()
+		_show_export_dialog(true)
 		return
 	await _finish_pending_edits()
 	if _export_is_current(doc, doc.export_path):
@@ -2134,6 +2200,7 @@ func _on_overwrite_confirmed() -> void:
 	var path: String = String(_pending_overwrite.get("path", ""))
 	var target: String = String(_pending_overwrite.get("target", "export"))
 	var apply_after: bool = bool(_pending_overwrite.get("apply", false))
+	var helper: GSTExport.Helper = _pending_overwrite.get("helper", GSTExport.Helper.OFF)
 	_pending_overwrite = {}
 	if doc == null:
 		if _overwrite_dialog.visible:
@@ -2142,7 +2209,7 @@ func _on_overwrite_confirmed() -> void:
 	if target == "recipe":
 		await _save_recipe_for(doc, true)
 		return
-	await _export_stack_to_path(doc, path, true, apply_after)
+	await _export_stack_to_path(doc, path, true, apply_after, helper)
 
 
 func _on_reopen_shader_pressed() -> void:

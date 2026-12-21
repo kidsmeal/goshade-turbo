@@ -59,6 +59,9 @@ func run(plugin: EditorPlugin) -> void:
 	elif flag == "ui_param_links":
 		var param_links_smoke: RefCounted = load("res://tests/gst_editor_ui_param_links_smoke.gd").new()
 		await param_links_smoke.run(plugin)
+	elif flag == "ui_animation_export":
+		var export_smoke: RefCounted = load("res://tests/gst_editor_animation_export_smoke.gd").new()
+		await export_smoke.run(plugin)
 	elif flag == "ui_animation":
 		var animation_smoke: RefCounted = load("res://tests/gst_editor_animation_smoke.gd").new()
 		await animation_smoke.run(plugin)

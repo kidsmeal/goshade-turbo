@@ -5817,3 +5817,11 @@ Release checklist:
 - Result on `4.4`: header after save, after `update_file` and after the scan is `[gd_resource type="Resource" script_class="GSTStack" load_steps=7 format=3]`. No `uid=` appears; `ResourceLoader.get_resource_uid(path)` returns `-1`. The probe's `reimport_files` call printed `ERROR: BUG: File queued for import, but can't be imported, importer for type '' not found.` (a `.tres` has no importer); that line comes from the throwaway script and does not count against the exit criteria. The probe folder was removed before quit. Recorded in `docs/dev/V0_3_1_RELEASE_NOTES.md` Limits.
 - Docs changed: `docs/dev/SPIKE_NOTES.md` `readonly_file` row reads "backup keeps the read-only attribute" (audit entry ticked in `docs/dev/CURRENTNESS_AUDIT.md`).
 - Repo state after the runs: `project.godot` `config/features` reads `"4.4"`; `git status` shows no `.uid` or `.import` churn.
+
+
+## Recipe animation export
+
+- `GST_EDITOR_SMOKE=ui_animation_export` on Godot `4.4`, `4.6.2` and `4.7` Forward+ reported `SMOKE SUMMARY pass=17 fail=0`.
+- The Classic Holographic recipe covered Time and Manual visibility, interactive input ranges and the per-document helper preference.
+- Apply assigned the material without writing a helper. Export checked shader consent before helper consent. Declining after switching documents preserved the edited script and wrote the initiating document's shader and material.
+- The smoke verified undo and saved stack reload, shader header recovery, helper replacement and the stale-helper message after removing interactive input.

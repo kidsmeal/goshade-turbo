@@ -194,3 +194,12 @@ Preview across the whole word. The studies use a transparent SubViewport. Verify
 - [ ] Test live changes, undo, save/reopen and exported material values. Record verified rows with evidence here.
 
 Glaze, Glitter, Confetti, Ink Cel, Watercolor, Palette Swap, Flagstone Path and Torchlight are off the shortlist. Keep Capsule Castle artwork private.
+
+
+## Classic Holographic animation export
+
+- Godot `4.4`, `4.6.2` and `4.7` on NVIDIA GeForce RTX 5070 Ti Laptop GPU passed Compatibility, Mobile and Forward+.
+- Each renderer reported `run_export_render_checks: PASS, 117 case(s)`. Classic Time, Manual, Mouse position and mixed inputs matched preview with `max_delta=0.0000` at fixed inputs. The export tolerance remains `0.02`.
+- `runtime_cards` ran position and rotation helpers together. Moving one Sprite2D left the other scripted cards' inputs and pixel bytes unchanged with idle disabled.
+- Each renderer reported `RECIPE_MOTION SUMMARY PASS`. The Classic formula comparison allowed `1/255` per visible RGB channel and all alpha samples, including Manual and Mouse position returning to zero.
+- Assign the exported material directly to the Sprite2D or Control before its helper child enters the tree. Set the sprite texture or a nonzero Control size first. A child's `_ready` runs before its parent's `_ready`.

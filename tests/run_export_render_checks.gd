@@ -93,6 +93,14 @@ func _run() -> void:
 	var case_count: int = 0
 	var preview_image: Texture2D = load(PREVIEW_IMAGE_PATH) as Texture2D
 
+	for mode: String in ["time", "manual", "interactive", "mixed"]:
+		case_count += 1
+		if not await _run_case("animation_" + mode, RECIPE_DIR + "/sprite_classic_holographic.tres", library, preview_image, Color.WHITE, false, mode):
+			all_passed = false
+	case_count += 1
+	if not await _runtime_cards(library, preview_image):
+		all_passed = false
+
 	for path: String in _collect_stack_paths():
 		case_count += 1
 		if not await _run_case(path, path, library, preview_image, Color.WHITE, false):
@@ -138,12 +146,30 @@ func _run() -> void:
 ## Renders `stack_path` both ways over `sprite_texture` and prints one
 ## EXPORT_RENDER line. `tint_expected` applies `modulate` to the preview
 ## render before comparing; every other case expects equal images.
-func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprite_texture: Texture2D, modulate: Color, tint_expected: bool) -> bool:
+func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprite_texture: Texture2D, modulate: Color, tint_expected: bool, mode: String = "") -> bool:
 	var load_result: Dictionary = GSTStackIO.load(stack_path, library)
 	if not load_result["ok"]:
 		_print_case(case_name, false, -1.0, ["load: %s" % load_result["reason"]])
 		return false
 	var stack: GSTStack = load_result["stack"]
+
+	var fixed: Dictionary = {}
+	if not mode.is_empty():
+		var phase: GSTLayer = stack.layers[1]
+		var foil: GSTLayer = stack.layers[3]
+		if mode == "manual":
+			phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", "manual")
+			fixed[GSTUniformNames.animation_uniform(phase.id, "phase_offset", "input")] = 0.35
+		if mode in ["interactive", "mixed"]:
+			phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", "mouse_position")
+			fixed[GSTUniformNames.animation_uniform(phase.id, "phase_offset", "input")] = -0.5
+		if mode == "mixed":
+			foil.animation["foil_intensity"] = GSTAnimation.defaults(foil, "foil_intensity", "mouse_position")
+			foil.animation.foil_intensity.mapping = "proximity"
+			foil.animation["band_width"] = GSTAnimation.defaults(foil, "band_width", "time")
+			fixed[GSTUniformNames.animation_uniform(foil.id, "foil_intensity", "input")] = 0.25
+		if mode in ["time", "mixed"]:
+			fixed["gst_anim_time"] = 0.5
 
 	var export_path: String = "%s/%s.gdshader" % [EXPORT_DIR, _case_stem(case_name)]
 	var write_result: Dictionary = GSTExport.write(stack, library, export_path, true)
@@ -161,6 +187,14 @@ func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprit
 	if not sync_result.ok():
 		_print_case(case_name, false, -1.0, ["material sync: %s" % sync_result.error])
 		return false
+
+	if not mode.is_empty():
+		if not GSTShaderCompile.compiles(sync_result.code) or not GSTShaderCompile.compiles(export_material.shader.code):
+			_print_case(case_name, false, -1.0, ["compile failed"])
+			return false
+		for key: String in fixed:
+			preview_material.set_shader_parameter(key, fixed[key])
+			export_material.set_shader_parameter(key, fixed[key])
 
 	var preview: GSTPreview = GSTPreview.new()
 	preview.size = Vector2(VIEWPORT_SIZE)
@@ -691,3 +725,91 @@ func _tres_paths_in(dir_path: String) -> Array[String]:
 		if file_name.ends_with(".tres"):
 			out.append(dir_path.path_join(file_name))
 	return out
+
+
+class Card extends Sprite2D:
+	var started: bool = false
+
+	func _ready() -> void:
+		started = true
+
+
+func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
+	var reasons: Array[String] = []
+	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_classic_holographic.tres", library)
+	if not loaded.ok:
+		_print_case("runtime_cards", false, -1, [loaded.reason])
+		return false
+	var stack: GSTStack = loaded.stack
+	var phase: GSTLayer = stack.layers[1]
+	var key: String = GSTUniformNames.animation_uniform(phase.id, "phase_offset", "input")
+	var views: Array[SubViewport] = []
+	var cards: Array[Card] = []
+	for source: String in ["object_position", "object_rotation"]:
+		phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", source)
+		var path: String = EXPORT_DIR + "/" + source + ".gdshader"
+		var result: Dictionary = GSTExport.write(stack, library, path, true, GSTExport.Helper.WRITE)
+		if not result.has("helper_path") or not GSTShaderCompile.compiles(result.code):
+			reasons.append("export " + source + ": " + result.reason)
+			break
+		var material: ShaderMaterial = _material_from_path(path, reasons)
+		var script: Script = ResourceLoader.load(result.helper_path, "Script", ResourceLoader.CACHE_MODE_IGNORE)
+		if material == null or script == null or not script.can_instantiate():
+			reasons.append("load " + source)
+			break
+		for offset: int in ([-16, 16] if source == "object_position" else [0]):
+			var view: SubViewport = _new_viewport()
+			var card: Card = Card.new()
+			card.position = Vector2(64 + offset, 64)
+			card.rotation = PI / 2 if source == "object_rotation" else 0.0
+			card.texture = texture
+			card.scale = Vector2.ONE * 96.0 / texture.get_width()
+			card.material = material
+			var child: Node = script.new()
+			card.add_child(child)
+			view.add_child(card)
+			root.add_child(view)
+			views.append(view)
+			cards.append(card)
+			if not card.started or card.material == material or card.material.shader != material.shader:
+				reasons.append("parent script or private material " + source)
+	if cards.size() == 3:
+		for frame: int in range(SETTLE_FRAMES):
+			await process_frame
+		var expected: Array[float] = [-0.25, 0.25, 0.5]
+		var before: Array[Image] = []
+		for i: int in range(3):
+			var sample: Variant = cards[i].material.get_shader_parameter(key)
+			if sample == null or not is_equal_approx(sample, expected[i]):
+				reasons.append("card %d input %s" % [i, sample])
+			before.append(views[i].get_texture().get_image())
+			reasons.append_array(GSTRenderAssert.check(before[i]))
+		cards[0].position.x += 32
+		for frame: int in range(SETTLE_FRAMES):
+			await process_frame
+		expected[0] = 0.25
+		for i: int in range(3):
+			var sample: Variant = cards[i].material.get_shader_parameter(key)
+			if sample == null or not is_equal_approx(sample, expected[i]):
+				reasons.append("moved card %d input %s" % [i, sample])
+			var after: Image = views[i].get_texture().get_image()
+			if (before[i].get_data() == after.get_data()) != (i != 0):
+				reasons.append("card %d pixels" % i)
+		var copy: GSTLayer = GSTStackOps.duplicate_layer(stack, phase.id, library)
+		if copy == null or copy.animation != phase.animation or copy.id == phase.id:
+			reasons.append("duplicate binding")
+		phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", "object_position")
+		var changed: Dictionary = GSTExport.write(stack, library, EXPORT_DIR + "/object_rotation.gdshader", true, GSTExport.Helper.WRITE)
+		if not changed.has("helper_path") or not GSTShaderCompile.compiles(changed.code):
+			reasons.append("source switch " + changed.reason)
+		else:
+			var updated: Script = ResourceLoader.load(changed.helper_path, "Script", ResourceLoader.CACHE_MODE_IGNORE)
+			var instance: Node = updated.new()
+			var duplicate_key: String = GSTUniformNames.animation_uniform(copy.id, "phase_offset", "input")
+			if instance.bindings[key].source != "object_position" or instance.bindings[duplicate_key].source != "object_rotation":
+				reasons.append("changed helper table")
+			instance.free()
+	for view: SubViewport in views:
+		view.queue_free()
+	_print_case("runtime_cards", reasons.is_empty(), 0, reasons)
+	return reasons.is_empty()
