@@ -19,6 +19,7 @@ func run(plugin: EditorPlugin) -> void:
 	var panel: GSTMainPanel = plugin.get_panel()
 	await _inventory_checks(panel)
 	await _action_checks(panel)
+	await _shared_checks(plugin, panel)
 	panel.open_recipe("sprite_classic_holographic")
 	await plugin.get_tree().process_frame
 	_column = panel.get_inspector_column()
@@ -105,6 +106,10 @@ func run(plugin: EditorPlugin) -> void:
 	_finish(plugin)
 
 
+func _checkbox(rows: VBoxContainer, index: int) -> CheckBox:
+	return rows.get_child(index).get_child(0).get_child(0)
+
+
 func _inventory_checks(panel: GSTMainPanel) -> void:
 	var section: Control = panel.get_node_or_null("%AnimationSection")
 	_check("start_hidden", section != null and not section.visible)
@@ -115,7 +120,7 @@ func _inventory_checks(panel: GSTMainPanel) -> void:
 	var rows: VBoxContainer = section.get_node("%Rows")
 	var heading: Button = section.get_node("%Heading")
 	var message: Label = section.get_node("%Message")
-	var first: CheckBox = rows.get_child(0).get_child(0)
+	var first: CheckBox = _checkbox(rows, 0)
 	_check("first_display", first.button_pressed and heading.text == "Animation (1)" and panel.get_preview()._toolbar.visible)
 	var path: String = "user://inventory.tres"
 	await panel.save_to_path(path)
@@ -134,36 +139,36 @@ func _inventory_checks(panel: GSTMainPanel) -> void:
 	_check("view_state", not bytes.is_empty() and bytes == FileAccess.get_file_as_bytes(path) and not recipe.is_dirty() and not recipe.undo_redo.has_undo() and fingerprint == GSTDocument.compute_fingerprint(recipe.stack))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	panel.stack_changed.emit()
-	_check("refresh_empty", not rows.get_child(0).get_child(0).button_pressed)
+	_check("refresh_empty", not _checkbox(rows, 0).button_pressed)
 	var doc: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
 	var a: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
 	var b: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/fbm")
 	for layer: GSTLayer in [a, b]:
 		doc.undo.set_animation(layer.id, "gain", GSTAnimation.defaults(layer, "gain", "manual"))
 	doc.undo.set_animation(a.id, "octaves", GSTAnimation.defaults(a, "octaves", "time"))
-	_check("order", heading.text == "Animation (3)" and rows.get_child(0).get_child(0).text == "Detail layers" and rows.get_child(1).get_child(0).text == "Fine detail strength")
-	var reference: Label = rows.get_child(2).get_child(2)
+	_check("order", heading.text == "Animation (3)" and _checkbox(rows, 0).text == "Detail layers" and _checkbox(rows, 1).text == "Fine detail strength")
+	var reference: Label = rows.get_child(2).get_child(0).get_child(2)
 	_check("duplicate", reference.text == "fbm (l%s)" % b.id and reference.clip_text and reference.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS and reference.tooltip_text == reference.text)
-	rows.get_child(2).get_child(0).button_pressed = true
+	_checkbox(rows, 2).button_pressed = true
 	doc.undo.reorder_layer(b.id, 0)
-	first = rows.get_child(0).get_child(0)
-	_check("reorder", first.button_pressed and not rows.get_child(2).get_child(0).button_pressed)
+	first = _checkbox(rows, 0)
+	_check("reorder", first.button_pressed and not _checkbox(rows, 2).button_pressed)
 	var changed: Dictionary = b.animation.gain.duplicate()
 	changed.amount = -0.25
 	doc.undo.set_animation(b.id, "gain", changed, true)
-	_check("property_in_place", first == rows.get_child(0).get_child(0) and first.button_pressed)
+	_check("property_in_place", first == _checkbox(rows, 0) and first.button_pressed)
 	await panel.activate_document(recipe)
-	_check("tab_empty", not rows.get_child(0).get_child(0).button_pressed)
+	_check("tab_empty", not _checkbox(rows, 0).button_pressed)
 	await panel.activate_document(doc)
-	_check("tab_selected", rows.get_child(0).get_child(0).button_pressed)
+	_check("tab_selected", _checkbox(rows, 0).button_pressed)
 	doc.undo.set_animation(b.id, "gain", {})
 	doc.undo_redo.undo()
-	_check("off_pruned", not rows.get_child(0).get_child(0).button_pressed)
-	rows.get_child(0).get_child(0).button_pressed = true
+	_check("off_pruned", not _checkbox(rows, 0).button_pressed)
+	_checkbox(rows, 0).button_pressed = true
 	doc.undo.remove_layer(b.id)
 	doc.undo_redo.undo()
-	_check("delete_pruned", not rows.get_child(0).get_child(0).button_pressed)
-	rows.get_child(0).get_child(0).button_pressed = true
+	_check("delete_pruned", not _checkbox(rows, 0).button_pressed)
+	_checkbox(rows, 0).button_pressed = true
 	var original: GSTLayer = doc.stack.layers[0]
 	var replacement: GSTLayer = GSTLayer.new()
 	replacement.id = b.id
@@ -174,19 +179,19 @@ func _inventory_checks(panel: GSTMainPanel) -> void:
 	panel.stack_changed.emit()
 	doc.stack.layers[0] = original
 	panel.stack_changed.emit()
-	_check("replacement_pruned", not rows.get_child(0).get_child(0).button_pressed)
-	rows.get_child(0).get_child(0).button_pressed = true
+	_check("replacement_pruned", not _checkbox(rows, 0).button_pressed)
+	_checkbox(rows, 0).button_pressed = true
 	await panel.replace_stack(GSTStack.new(), "", false)
 	doc.undo_redo.undo()
-	_check("stack_reset", not rows.get_child(0).get_child(0).button_pressed)
+	_check("stack_reset", not _checkbox(rows, 0).button_pressed)
 	doc.undo.set_animation(b.id, "gain", {})
 	doc.undo.set_animation(b.id, "gain", changed)
-	rows.get_child(0).get_child(0).button_pressed = true
+	_checkbox(rows, 0).button_pressed = true
 	await panel.activate_document(recipe)
 	doc.undo_redo.undo()
 	doc.undo_redo.redo()
 	await panel.activate_document(doc)
-	_check("inactive_undo_pruned", not rows.get_child(0).get_child(0).button_pressed)
+	_check("inactive_undo_pruned", not _checkbox(rows, 0).button_pressed)
 
 
 func _action_checks(panel: GSTMainPanel) -> void:
@@ -220,9 +225,9 @@ func _action_checks(panel: GSTMainPanel) -> void:
 	add.pressed.emit()
 	picker.set_search_text("fine detail")
 	picker.get_search_control().text_submitted.emit("fine detail")
-	_check("add_time", a.animation.get("gain") == GSTAnimation.defaults(a, "gain", "time") and rows.get_child(0).get_child(0).button_pressed and doc.undo_redo.get_history_count() == before + 1)
-	var edit: Button = rows.get_child(0).get_node("Edit")
-	var remove: Button = rows.get_child(0).get_node("Remove")
+	_check("add_time", a.animation.get("gain") == GSTAnimation.defaults(a, "gain", "time") and _checkbox(rows, 0).button_pressed and doc.undo_redo.get_history_count() == before + 1)
+	var edit: Button = rows.get_child(0).find_child("Edit", true, false)
+	var remove: Button = rows.get_child(0).find_child("Remove", true, false)
 	section.set_mutations_blocked(true)
 	_check("blocked", add.disabled and remove.disabled)
 	section.set_mutations_blocked(false)
@@ -246,7 +251,7 @@ func _action_checks(panel: GSTMainPanel) -> void:
 		binding.sensitivity = -1.0
 		binding.smoothing = 0.3 if layer == a else 0.4
 		doc.undo.set_animation(layer.id, "gain", binding)
-	rows.get_child(1).get_child(0).button_pressed = true
+	_checkbox(rows, 1).button_pressed = true
 	var original: Dictionary = a.animation.duplicate(true)
 	add.pressed.emit()
 	_check("shared_source", picker.get_node("%Heading").text == "Adds with Object movement")
@@ -256,15 +261,15 @@ func _action_checks(panel: GSTMainPanel) -> void:
 	expected.mapping = "both"
 	_check("inherit", a.animation.octaves == expected and a.animation.gain == original.gain and section.get_node("%Selection").text == "Edit together: 3 selected")
 	before = doc.undo_redo.get_history_count()
-	rows.get_child(0).get_node("Remove").pressed.emit()
+	rows.get_child(0).find_child("Remove", true, false).pressed.emit()
 	_check("remove", a.animation == original and b.animation.has("gain") and doc.undo_redo.get_history_count() == before + 1)
 	doc.undo_redo.undo()
-	_check("remove_undo", a.animation.octaves == expected and not rows.get_child(0).get_child(0).button_pressed)
+	_check("remove_undo", a.animation.octaves == expected and not _checkbox(rows, 0).button_pressed)
 	var layout: Dictionary = panel.get_layout_metadata_snapshot()
 	panel.restore_layout_metadata_snapshot({"main_ratio": 0.05, "narrow_tab": 0, "sections": {"parameters": true}})
 	for i: int in range(4):
 		await panel.get_tree().process_frame
-	rows.get_child(1).get_node("Edit").pressed.emit()
+	rows.get_child(1).find_child("Edit", true, false).pressed.emit()
 	for i: int in range(5):
 		await panel.get_tree().process_frame
 	var column: GSTInspectorColumn = panel.get_inspector_column()
@@ -290,6 +295,112 @@ func _action_checks(panel: GSTMainPanel) -> void:
 	b.manifest = manifest
 	b.unit = &"uv"
 	section.rebuild(doc, panel.get_library())
+
+
+static func shared(panel: GSTMainPanel, key: StringName) -> EditorProperty:
+	for editor: EditorProperty in panel.get_node("%AnimationSection").find_children("*", "EditorProperty", true, false):
+		if editor.get_edited_object() is GSTAnimationBatchProxy and editor.get_edited_property() == key:
+			return editor
+	return null
+
+
+func _shared_checks(plugin: EditorPlugin, panel: GSTMainPanel) -> void:
+	await panel.open_recipe("sprite_classic_holographic")
+	var doc: GSTDocument = panel.get_active_document()
+	var section: GSTAnimationSection = panel.get_node("%AnimationSection")
+	section.set_collapsed(false)
+	var rows: VBoxContainer = section.get_node("%Rows")
+	var a: GSTLayer = doc.stack.layers[1]
+	var b: GSTLayer = doc.stack.layers[3]
+	var binding: Dictionary = GSTAnimation.defaults(b, "foil_intensity", "time")
+	binding.speed = 1.75
+	doc.undo.set_animation(b.id, "foil_intensity", binding)
+	var history: UndoRedo = doc.undo_redo
+	var before: int = history.get_history_count()
+	var original: Dictionary = a.animation.duplicate(true)
+	var speed: EditorProperty = shared(panel, &"speed")
+	_check("native_shared", speed != null)
+	if speed == null:
+		return
+	_checkbox(rows, 1).button_pressed = true
+	shared(panel, &"speed").emit_changed(&"speed", 3.0, &"", true)
+	_check("interrupted_live", a.animation.phase_offset.speed == 3.0 and b.animation.foil_intensity.speed == 3.0)
+	panel.stack_changed.emit()
+	_check("interrupted_restore", a.animation == original and b.animation.foil_intensity == binding and history.get_history_count() == before)
+	panel.get_stack_list().select_layer(a.id)
+	panel.set_narrow_tab(1)
+	_column = panel.get_inspector_column()
+	_column.set_section_states({})
+	for i: int in range(5):
+		await panel.get_tree().process_frame
+	speed = shared(panel, &"speed")
+	var spin: EditorSpinSlider = speed.find_children("*", "EditorSpinSlider", true, false)[0]
+	var mixed: Label = speed.get_parent().get_parent().get_child(1)
+	_check("mixed", mixed.visible and mixed.text == "Mixed: values differ." and spin.value == 0.5 and a.animation == original and b.animation.foil_intensity == binding and history.get_history_count() == before)
+	_check("ineffective", shared(panel, &"reverse").is_read_only() and shared(panel, &"reverse").get_parent().get_parent().get_child(1).text == GSTAnimationControls.PULSE_REASON)
+	var inspector_speed: EditorProperty = _setting(&"speed")
+	var inspector_spin: EditorSpinSlider = inspector_speed.find_children("*", "EditorSpinSlider", true, false)[0]
+	var native: RefCounted = load("res://tests/gst_editor_native_undo_smoke.gd").new()
+	var samples: Array = []
+	speed.property_changed.connect(func(_key: StringName, value: Variant, _field: StringName, _changing: bool) -> void:
+		samples.append([value, history.get_history_count(), a.animation.phase_offset.speed, b.animation.foil_intensity.speed])
+	)
+	var values: Array[float] = []
+	for i: int in range(2):
+		samples.clear()
+		section.get_node("%Body").ensure_control_visible(spin)
+		await panel.get_tree().process_frame
+		await native._drag_spin(plugin, spin)
+		values.append(a.animation.phase_offset.speed)
+		var live: bool = samples.size() >= 2 and samples.front()[0] != samples.back()[0]
+		for sample: Array in samples:
+			live = live and sample[1] == before + i and sample[0] == sample[2] and sample[0] == sample[3]
+		_check("drag_%d" % i, live and history.get_history_count() == before + i + 1 and inspector_speed == _setting(&"speed") and speed == shared(panel, &"speed") and is_equal_approx(inspector_spin.value, values.back()))
+	await native._drive_real_text_entry(plugin, spin, "2.25")
+	_check("shared_text", a.animation.phase_offset.speed == 2.25 and b.animation.foil_intensity.speed == 2.25 and history.get_history_count() == before + 3)
+	for value: float in [values[1], values[0]]:
+		history.undo()
+		_check("separate_undo", a.animation.phase_offset.speed == value and b.animation.foil_intensity.speed == value)
+	history.undo()
+	_check("exact_restore", a.animation == original and b.animation.foil_intensity == binding)
+	history.redo()
+	_check("exact_redo", a.animation.phase_offset.speed == values[0] and b.animation.foil_intensity.speed == values[0])
+	speed = shared(panel, &"speed")
+	before = history.get_current_action()
+	b.animation.foil_intensity.phase = 2.0
+	var reason: String = GSTAnimation.binding_error(b, "foil_intensity", b.animation.foil_intensity)
+	speed.emit_changed(&"speed", 3.0, &"", true)
+	await panel._finish_pending_edits()
+	_check("invalid_batch", speed.get_parent().get_parent().get_child(1).text == reason and a.animation.phase_offset.speed == values[0] and b.animation.foil_intensity.speed == values[0] and history.get_current_action() == before)
+	b.animation.foil_intensity.phase = 0.0
+	speed.emit_changed(&"speed", 1.0, &"", true)
+	await panel._apply_keyboard_undo_redo(false)
+	_check("pending_undo_shared", a.animation.phase_offset.speed == values[0] and history.get_current_action() == before)
+	var amount: EditorProperty = rows.get_child(0).find_children("*", "EditorProperty", true, false)[0]
+	panel.get_recipes_button().pressed.emit()
+	_check("native_blocked", shared(panel, &"speed").is_read_only() and amount.is_read_only())
+	panel.get_picker().cancelled.emit()
+	amount.emit_changed(&"amount", -0.75)
+	_check("row_signed", a.animation.phase_offset.amount == -0.75 and b.animation.foil_intensity.amount == binding.amount)
+	await panel.get_tree().process_frame
+	_setting(&"amount").emit_changed(&"amount", -0.25)
+	_check("keep_strength", section.get_node("%Selection").text == "Edit together: 2 selected" and is_equal_approx(amount.find_children("*", "EditorSpinSlider", true, false)[0].value, -0.25))
+	_setting(&"speed").emit_changed(&"speed", 2.5)
+	_check("override", not _checkbox(rows, 0).button_pressed and _checkbox(rows, 1).button_pressed)
+	shared(panel, &"source").emit_changed(&"source", GSTAnimation.SOURCES.find("object_rotation"))
+	_checkbox(rows, 0).button_pressed = true
+	var source: EditorProperty = shared(panel, &"source")
+	var options: OptionButton = source.find_children("*", "OptionButton", true, false)[0]
+	_check("mixed_source", source.get_label().contains("Mixed") and options.allow_reselect and options.item_count == GSTAnimation.SOURCES.size() and options.get_item_text(0) == "Time" and shared(panel, &"speed") == null)
+	var sensitivity: EditorProperty = rows.get_child(1).find_children("*", "EditorProperty", true, false)[0]
+	sensitivity.emit_changed(&"sensitivity", -1.75)
+	options.item_selected.emit(0)
+	_check("replace_source", a.animation.phase_offset.speed == 2.5 and b.animation.foil_intensity.amount == -1.0)
+	before = history.get_current_action()
+	shared(panel, &"speed").emit_changed(&"speed", 1.5, &"", true)
+	rows.get_child(1).find_child("Remove", true, false).pressed.emit()
+	history.undo()
+	_check("finish_before_remove", history.get_current_action() == before + 1 and b.animation.foil_intensity.speed == 1.5)
 
 
 func _preview_checks(panel: GSTMainPanel, phase: GSTLayer) -> void:

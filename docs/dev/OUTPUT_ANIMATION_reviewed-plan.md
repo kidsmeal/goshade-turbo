@@ -74,7 +74,7 @@ Source files per phase: phase 1: 1; phase 2: 2; phase 3: 4; phase 4: 3; phase 5:
 **Wires:** section actions enter existing picker dispatcher, `set_animation` and layer selection path; Edit calls the new reveal method.
 
 ## Phase 5: Native shared controls and gesture lifecycle
-**Status:** pending
+**Status:** committed
 **Goal:** Wire native shared and per-row editors with atomic gestures and inspector overrides.
 **Files:**
 - `addons/goshade_turbo/ui/gst_animation_section.gd`

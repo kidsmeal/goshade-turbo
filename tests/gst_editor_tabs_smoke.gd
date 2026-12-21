@@ -106,8 +106,30 @@ func run(plugin: EditorPlugin) -> void:
 	await _capture_tab_row_evidence(plugin, "GST_TABS_UI_OVERFLOW_SCREENSHOT_PATH", "tab_row_overflow_evidence_screenshot")
 	await _run_narrow_layout(plugin, panel)
 	await _run_twenty_layers_and_rects(plugin, panel)
+	await _run_animation_pending(panel)
 
 	_finish(plugin)
+
+
+func _run_animation_pending(panel: GSTMainPanel) -> void:
+	await panel.open_recipe("sprite_classic_holographic")
+	var other: GSTDocument = panel.get_active_document()
+	await panel.open_recipe("sprite_classic_holographic")
+	var doc: GSTDocument = panel.get_active_document()
+	var smoke: Script = load("res://tests/gst_editor_animation_smoke.gd")
+	var speed: EditorProperty = smoke.shared(panel, &"speed")
+	_check("shared_editor", speed != null, "recipe speed")
+	if speed == null:
+		return
+	speed.emit_changed(&"speed", 1.25, &"", true)
+	await panel.activate_document(other)
+	speed.emit_changed(&"speed", 3.0)
+	_check("shared_switch", doc.undo_redo.get_history_count() == 1 and doc.stack.layers[1].animation.phase_offset.speed == 1.25 and not other.undo_redo.has_undo() and other.stack.layers[1].animation.phase_offset.speed == 0.5, "stale editor ignored")
+	smoke.shared(panel, &"speed").emit_changed(&"speed", 2.25, &"", true)
+	await panel.close_document(other)
+	_check("shared_close", panel.is_close_dialog_visible() and other.undo_redo.get_history_count() == 1 and other.stack.layers[1].animation.phase_offset.speed == 2.25, "finished before prompt")
+	panel.get_close_dialog().hide()
+	panel.get_close_dialog().canceled.emit()
 
 
 ## Title updates on the pristine bootstrap document: no star while clean, a

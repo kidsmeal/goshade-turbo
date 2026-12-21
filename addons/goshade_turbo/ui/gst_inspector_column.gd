@@ -16,6 +16,7 @@ extends VBoxContainer
 ## stack.
 
 signal edit_refused(reason: String)
+signal animation_overridden(target: GSTAnimationProxy)
 signal chooser_requested(purpose: String, layer_id: StringName, slot_name: String, initiator: Control)
 signal section_state_changed(states: Dictionary)
 ## Forwards a ui_undo/ui_redo shortcut received while a native color popup
@@ -626,7 +627,7 @@ func _clear_rows(box: VBoxContainer) -> void:
 ## Returns the row's EditorProperty, or null when Godot has no editor for the
 ## property. The editor sits in an HBoxContainer line inside the row, so
 ## trailing controls (link, unlink) can follow it on the same line.
-func _build_property_row(box: VBoxContainer, kind: String, target: Object, property: Dictionary, label: String, description: String) -> EditorProperty:
+static func build_native_row(box: VBoxContainer, kind: String, target: Object, property: Dictionary, label: String, description: String) -> EditorProperty:
 	var hint: PropertyHint = int(property.get("hint", PROPERTY_HINT_NONE))
 	var editor: EditorProperty = EditorInspector.instantiate_property_editor(target, int(property.get("type", TYPE_NIL)), String(property["name"]), hint, String(property.get("hint_string", "")), int(property.get("usage", PROPERTY_USAGE_DEFAULT)), false)
 	if editor == null:
@@ -651,17 +652,31 @@ func _build_property_row(box: VBoxContainer, kind: String, target: Object, prope
 		editor.set_meta(&"gst_context_label", context)
 		row.add_child(context)
 	box.add_child(row)
+	return editor
+
+
+static func connect_spin_gestures(editor: EditorProperty, begin: Callable, finish: Callable) -> void:
+	for spin: EditorSpinSlider in editor.find_children("*", "EditorSpinSlider", true, false):
+		spin.grabbed.connect(begin.bind("grabbed"))
+		spin.ungrabbed.connect(finish.bind("ungrabbed"))
+		spin.value_focus_entered.connect(begin.bind("value_focus_entered"))
+		spin.value_focus_exited.connect(finish.bind("value_focus_exited"))
+
+
+func _build_property_row(box: VBoxContainer, kind: String, target: Object, property: Dictionary, label: String, description: String) -> EditorProperty:
+	var editor: EditorProperty = build_native_row(box, kind, target, property, label, description)
+	if editor == null:
+		return null
+	var row: Node = editor.get_parent().get_parent()
+	var property_name: StringName = editor.get_edited_property()
 
 	var key: String = _row_key(target, property_name)
 	var state: Dictionary = {"original": target.get(property_name), "final": target.get(property_name), "final_present": _param_present(target, property_name), "active": false, "boundary": "", "original_present": _param_present(target, property_name), "original_missing_path": _missing_path(target, property_name), "genuine_edit": false, "suppress_live_edit": false}
 	_property_rows[key] = {"row": row, "editor": editor, "target": target, "property": property_name, "state": state}
 	editor.property_changed.connect(_on_bound_property_changed.bind(key))
-	for spin_node: Node in editor.find_children("*", "EditorSpinSlider", true, false):
-		var spin: EditorSpinSlider = spin_node as EditorSpinSlider
-		spin.grabbed.connect(_begin_native_interaction.bind(key, "grabbed"))
-		spin.ungrabbed.connect(_finish_native_interaction.bind(key, "ungrabbed"))
-		spin.value_focus_entered.connect(_begin_native_interaction.bind(key, "value_focus_entered"))
-		spin.value_focus_exited.connect(_finish_native_interaction.bind(key, "value_focus_exited"))
+	connect_spin_gestures(editor,
+		func(boundary: String) -> void: _begin_native_interaction(key, boundary),
+		func(boundary: String) -> void: _finish_native_interaction(key, boundary))
 	# EditorPropertyColor never reports live preview through property_changed
 	# (ColorPicker.color_changed writes the edited object directly, bypassing
 	# emit_changed), and its close handler writes the pre-popup color back
@@ -1024,9 +1039,19 @@ func _commit_row(key: String, old_value: Variant, new_value: Variant, old_presen
 
 func _commit_animation(proxy: GSTAnimationProxy, key: StringName, value: Variant, slider: bool) -> void:
 	var binding: Dictionary = proxy.with_setting(key, value)
+	var changed: bool = proxy.layer.animation.get(proxy.param_name, {}) != binding
 	var result: Dictionary = _undo.set_animation(proxy.layer.id, proxy.param_name, binding, slider)
 	if not result["ok"]:
 		edit_refused.emit(result["reason"])
+	elif changed and key not in [&"amount", &"sensitivity"]:
+		animation_overridden.emit(proxy)
+
+
+func refresh_animation_settings() -> void:
+	for entry: Dictionary in _property_rows.values():
+		if entry.target is GSTAnimationProxy and not entry.state.active:
+			entry.editor.update_property()
+	_schedule_context_update()
 
 
 ## Refreshes one row's displayed value and the shared context hints without

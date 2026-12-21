@@ -211,6 +211,7 @@ func _ready() -> void:
 	_animation_section.collapse_changed.connect(func(collapsed: bool) -> void: _persist_metadata("animation_collapsed", collapsed))
 	_animation_section.add_requested.connect(_on_animation_add)
 	_animation_section.action_requested.connect(_on_animation_action)
+	_inspector_column.animation_overridden.connect(_animation_section.exclude_override)
 	_inspector_column.color_popup_undo_redo_requested.connect(_apply_keyboard_undo_redo)
 	_library = GSTLibrary.new()
 	_library.scan()
@@ -1396,6 +1397,7 @@ func _close_document_now(doc: GSTDocument) -> void:
 ## synchronously when nothing is pending: GSTInspectorColumn only awaits a
 ## frame while an open color popup's typed text is being committed.
 func _finish_pending_edits() -> void:
+	_animation_section.finish_pending_edits()
 	await _inspector_column.finish_pending_edits()
 
 
@@ -2283,6 +2285,7 @@ func _reopen_shader_path_for(message_doc: GSTDocument, path: String) -> void:
 
 
 func _on_layer_selected(layer_id: StringName) -> void:
+	_animation_section.finish_pending_edits()
 	_inspector_column.edit(layer_id)
 	_update_layer_menu()
 	if _active_document != null:
@@ -2320,6 +2323,7 @@ func _on_stack_changed() -> void:
 ## through _on_stack_changed.
 func _on_property_changed() -> void:
 	_animation_section.refresh()
+	_inspector_column.refresh_animation_settings()
 	_resync_material()
 	_refresh_tabs()
 
@@ -2367,6 +2371,7 @@ func _on_preview_image_selected(path: String) -> void:
 func _on_layer_menu_pressed(id: int) -> void:
 	if is_picker_open():
 		return
+	await _finish_pending_edits()
 	var selected: StringName = _stack_list.get_selected_layer_id()
 	var layer: GSTLayer = GSTStackOps.find_layer(_stack, selected)
 	if layer == null:
@@ -2418,6 +2423,7 @@ func _on_target_rect_changed(size: Vector2) -> void:
 func _on_coord_space_selected(index: int) -> void:
 	if _syncing_coord_space or is_picker_open():
 		return
+	await _finish_pending_edits()
 	_undo.set_coord_space(index as GSTStack.CoordSpace)
 
 
@@ -2445,6 +2451,7 @@ func set_randomize_rng(rng: RandomNumberGenerator) -> void:
 func _on_randomize_pressed() -> void:
 	if is_picker_open() and not _applying_choice:
 		return
+	await _finish_pending_edits()
 	var rng: RandomNumberGenerator = _randomize_rng
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -2553,6 +2560,7 @@ func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: Str
 		return
 	if is_picker_open():
 		return
+	_animation_section.finish_pending_edits()
 	_picker_context = {"stack": _stack, "purpose": purpose, "layer_id": layer_id, "slot_name": slot_name}
 	_picker_focus = weakref(initiator)
 	var title: String = {"add": "Add Layer", "recipe": "Recipes", "output_color": "Output color", "output_alpha": "Transparency", "input": "Choose input", "warp": "Choose distortion", "link": "Link to layer"}.get(purpose, "Choose layer")
@@ -2560,8 +2568,7 @@ func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: Str
 		var settings: Dictionary = _animation_section.add_settings()
 		_picker_context["settings"] = settings
 		_picker_context["session_id"] = _active_document.session_id
-		var source: String = settings.source
-		title = "Adds with " + source.left(1).to_upper() + source.substr(1).replace("_", " ")
+		title = "Adds with " + _animation_section.source_label(settings.source)
 	if purpose in ["input", "warp", "link"]:
 		var layer: GSTLayer = GSTStackOps.find_layer(_stack, layer_id)
 		if layer != null:
@@ -2601,6 +2608,9 @@ func _set_picker_modality(blocked: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not _animation_section.get_global_rect().has_point(event.position):
+			_animation_section.finish_pending_edits()
 	if is_picker_open():
 		if not is_visible_in_tree() or not event is InputEventKey:
 			return
