@@ -4,11 +4,8 @@ extends GSTTestBase
 ## tapped stacks included since the v0.3 re-freeze (field taps plan P6; V0_3
 ## plan phase 4, P7). Fixtures under tests/fixtures/codegen_golden/ hold
 ## GSTCodegen.generate_result(stack, library).code in full, header included,
-## captured by tests/capture_codegen_golden.gd. The v0.3 body change (modulate,
-## GST_TEXEL, source coord blocks; GSTCodegen.BODY_REVISION 2) re-froze every
-## fixture once and added recipes__clouds.txt and
-## stacks__ref_filter_slope_light.txt. Later phases keep every fixture
-## byte-identical except the two recipe fixtures plan phase 7 re-captures.
+## captured by tests/capture_codegen_golden.gd. Only Clock and nonzero
+## scroll change the generated text at revision 3.
 ## capture_codegen_golden.gd reuses the static scope and naming helpers here.
 
 const RECIPE_DIR: String = "res://addons/goshade_turbo/recipes"
@@ -83,7 +80,7 @@ func test_every_stack_has_a_fixture() -> void:
 
 
 func test_generated_text_matches_fixture_and_compiles() -> void:
-	assert_eq(GSTCodegen.BODY_REVISION, 2, "animation keeps the unbound body revision")
+	assert_eq(GSTCodegen.BODY_REVISION, 3, "shared seconds revision")
 	var lib: GSTLibrary = _scanned_library()
 	var checked: int = 0
 	for entry: Dictionary in scope_entries():
@@ -100,8 +97,12 @@ func test_generated_text_matches_fixture_and_compiles() -> void:
 		var expected: String = read_fixture(fixture)
 		assert_true(result.code == expected, "%s: generated text differs from %s" % [entry["path"], fixture])
 		assert_true(GSTShaderCompile.compiles(result.code, true), "%s: generated shader compiles" % entry["path"])
-		if stack.layers.all(func(layer: GSTLayer) -> bool: return layer.animation.is_empty()):
-			assert_false(result.code.contains("gst_anim_"), "%s: unbound stack has no animation declarations" % entry["path"])
+		var changed: bool = stack.layers.any(func(layer: GSTLayer) -> bool:
+			return layer.entry == "generative/clock" or (layer.coord != null and layer.coord.scroll != Vector2.ZERO)
+		)
+		assert_true(result.code.contains("\"gen\":%d" % (3 if changed else 2)), entry["path"])
+		if not changed and stack.layers.all(func(layer: GSTLayer) -> bool: return layer.animation.is_empty()):
+			assert_false(result.code.contains("gst_anim_"), "%s: static stack has no animation declarations" % entry["path"])
 		checked += 1
 	print("golden fixtures checked: %d" % checked)
 	assert_true(checked > 0, "at least one golden fixture was checked")
@@ -119,5 +120,6 @@ func test_overwrite_check_reports_no_difference_on_each_fixture() -> void:
 		file.close()
 		var check_result: Dictionary = GSTOverwriteCheck.check(temp_path, lib)
 		assert_true(check_result["has_header"], "%s: fixture has a header line" % fixture)
+		assert_false(check_result["older"], fixture)
 		assert_false(check_result["differs"], "%s: GSTOverwriteCheck reports differs=false: %s" % [fixture, check_result["reason"]])
 	DirAccess.remove_absolute(temp_path)

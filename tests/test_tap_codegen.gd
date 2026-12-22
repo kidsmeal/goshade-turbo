@@ -81,6 +81,7 @@ func test_nested_tap_function_is_declared_before_the_outer_function() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()
 	var base: GSTLayer = _field(stack)
+	base.coord.scroll = Vector2(0.0, -0.25)
 	var inner: GSTLayer = _filter(stack, "filter/chromatic_split", base.id)
 	var outer: GSTLayer = _filter(stack, "filter/pixelate", inner.id)
 	stack.output_color = outer.id
@@ -92,6 +93,10 @@ func test_nested_tap_function_is_declared_before_the_outer_function() -> void:
 	assert_true(code.find(inner_sig) != -1 and code.find(outer_sig) != -1, "both tap functions exist:\n%s" % code)
 	assert_true(code.find(inner_sig) < code.find(outer_sig), "nested tap function is declared first")
 	assert_true(code.find(outer_sig) < code.find("void fragment()"), "tap functions precede fragment()")
+	assert_eq(code.count("float gst_anim_seconds()"), 1, "one shared helper")
+	assert_true(code.find("float gst_anim_seconds()") < code.find(inner_sig), "seconds precedes both taps")
+	assert_true(_function_text(code, inner_sig).contains("l0_scroll * gst_anim_seconds()"), "inner tap scrolls")
+	assert_eq(code.count("TIME"), 1, "only the helper reads engine time")
 	var outer_text: String = _function_text(code, outer_sig)
 	assert_true(outer_text.contains("gst_tap_l%s(space_coord" % inner.id), "outer function calls the nested function inline:\n%s" % outer_text)
 	assert_false(outer_text.contains("l%s = fbm(" % base.id), "the nested filter's input chain stays out of the outer function")
@@ -109,7 +114,7 @@ func test_scrolled_closure_emits_time_inside_the_function_and_static_emits_none(
 	var scrolled_code: String = _generate(scrolled, lib).code
 
 	var function_text: String = _function_text(scrolled_code, "vec4 gst_tap_l%s(vec2 space_coord) {" % scrolled_blur.id)
-	assert_true(function_text.contains("* TIME;"), "scroll term sits inside the tap function:\n%s" % function_text)
+	assert_true(function_text.contains("* gst_anim_seconds();"), "scroll term sits inside the tap function:\n%s" % function_text)
 
 	var static_stack: GSTStack = GSTStack.new()
 	var static_base: GSTLayer = _field(static_stack)

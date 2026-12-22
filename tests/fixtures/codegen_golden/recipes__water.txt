@@ -17,10 +17,12 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[5.19999980926514,1.70000004768372],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,2.0],"scroll":[0.0299999993294477,0.0149999996647239],"warp_strength":0.4,"warp_x":"0","warp_y":"1"},"entry":"generative/fbm","id":"2","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/gradient_map","id":"3","kind_out":1,"params":{"color_a":[0.0399999991059303,0.119999997317791,0.300000011920929,1.0],"color_b":[0.850000023841858,0.949999988079071,1.0,1.0]},"slots":{"t":"2"}}],"next_id":4,"output_alpha":"none","output_color":"3","schema":2}
+// stack: {"coord_space":"uv","gen":3,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[5.19999980926514,1.70000004768372],"rotation":0.0,"scale":[3.0,3.0],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,2.0],"scroll":[0.0299999993294477,0.0149999996647239],"warp_strength":0.4,"warp_x":"0","warp_y":"1"},"entry":"generative/fbm","id":"2","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"color/gradient_map","id":"3","kind_out":1,"params":{"color_a":[0.0399999991059303,0.119999997317791,0.300000011920929,1.0],"color_b":[0.850000023841858,0.949999988079071,1.0,1.0]},"slots":{"t":"2"}}],"next_id":4,"output_alpha":"none","output_color":"3","schema":2}
 shader_type canvas_item;
 
 varying vec4 gst_modulate;
+
+uniform float gst_anim_time = -1.0;
 
 group_uniforms L00_snoise;
 uniform vec2 l0_scale = vec2(3.0, 3.0);
@@ -41,6 +43,10 @@ uniform float l2_fbm_gain : hint_range(0.2, 0.8) = 0.5;
 group_uniforms L03_gradient_map;
 uniform vec4 l3_gradient_map_color_a : source_color = vec4(0.03999999910593, 0.11999999731779, 0.30000001192093, 1.0);
 uniform vec4 l3_gradient_map_color_b : source_color = vec4(0.85000002384186, 0.94999998807907, 1.0, 1.0);
+
+float gst_anim_seconds() {
+	return gst_anim_time < 0.0 ? TIME : gst_anim_time;
+}
 
 vec2 gst_transform(vec2 p, vec2 scale, float rotation, vec2 offset) {
 	vec2 scaled = p * scale;
@@ -103,7 +109,7 @@ void fragment() {
 	vec2 coord1 = gst_transform(space_coord, l1_scale, l1_rotation, l1_offset);
 	float l1 = snoise(coord1);
 	vec2 coord2 = gst_transform(space_coord, l2_scale, l2_rotation, l2_offset);
-	coord2 += l2_scroll * TIME;
+	coord2 += l2_scroll * gst_anim_seconds();
 	coord2 += vec2(l0, l1) * l2_warp_strength;
 	float l2 = fbm(coord2, l2_fbm_octaves, l2_fbm_gain);
 	vec4 l3 = gradient_map(l2, l3_gradient_map_color_a, l3_gradient_map_color_b);

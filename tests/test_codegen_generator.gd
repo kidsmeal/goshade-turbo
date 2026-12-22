@@ -125,7 +125,7 @@ func test_transform_scroll_and_warp_emit_in_order() -> void:
 	var code: String = GSTCodegen.generate(stack, lib)
 
 	var transform_pos: int = code.find("coord%s = gst_transform(" % generator.id)
-	var scroll_pos: int = code.find("coord%s += %s * TIME;" % [generator.id, GSTUniformNames.coord_scroll(generator.id)])
+	var scroll_pos: int = code.find("coord%s += %s * gst_anim_seconds();" % [generator.id, GSTUniformNames.coord_scroll(generator.id)])
 	var warp_pos: int = code.find("coord%s += vec2(" % generator.id, scroll_pos)
 	assert_true(transform_pos != -1, "the gst_transform call is present")
 	assert_true(scroll_pos != -1, "the scroll term is present")

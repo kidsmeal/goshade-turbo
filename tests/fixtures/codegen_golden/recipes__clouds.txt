@@ -17,10 +17,12 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[2.20000004768372,0.0],"rotation":0.0,"scale":[1.20000004768372,0.0],"scroll":[0.00800000037997961,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"label":"1D noise: horizon wobble","params":{},"slots":{}},{"coord":{"offset":[-0.5,0.0],"rotation":-1.5708,"scale":[1.39999997615814,1.39999997615814],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/linear_gradient","id":"1","kind_out":0,"label":"Horizon: rises from the bottom","params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.00600000005215406,-0.0020000000949949],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"2","kind_out":0,"label":"2D noise: detailed edge","params":{"gain":0.6,"octaves":4},"slots":{}},{"coord":{"offset":[3.09999990463257,1.70000004768372],"rotation":0.0,"scale":[8.0,8.0],"scroll":[-0.00999999977648258,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"3","kind_out":0,"label":"Worley noise: bubbly edge","params":{},"slots":{}},{"coord":null,"entry":"fieldops/remap","id":"4","kind_out":0,"label":"Worley bubbles on a base of 1","params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":1.9},"slots":{"x":"3"}},{"coord":null,"entry":"fieldops/add","id":"5","kind_out":0,"label":"Detail: 2D noise plus bubbles","params":{},"slots":{"a":"2","b":"4"}},{"coord":null,"entry":"fieldops/multiply","id":"6","kind_out":0,"label":"Cloud field: detail times horizon","params":{},"slots":{"a":"5","b":"1"}},{"coord":null,"entry":"fieldops/remap","id":"7","kind_out":0,"label":"Cut level: horizon wobble","params":{"in_max":1.0,"in_min":0.0,"out_max":1.5,"out_min":0.15},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/step","id":"8","kind_out":0,"label":"Threshold: foreground silhouette","params":{"softness":0.012},"slots":{"edge":"7","x":"6"}},{"coord":null,"entry":"fieldops/multiply","id":"20","kind_out":0,"label":"Height: cloud field inside the silhouette","params":{},"slots":{"a":"8","b":"6"}},{"coord":null,"entry":"filter/slope_light","id":"9","kind_out":0,"label":"Shading: slope toward the sun","params":{"angle":-2.3,"radius":15.36,"strength":0.03},"slots":{"source":"20"},"unit":"texel"},{"coord":null,"entry":"fieldops/smoothstep","id":"10","kind_out":0,"label":"Threshold: lit side","params":{"edge0":0.58,"edge1":0.61},"slots":{"x":"9"}},{"coord":null,"entry":"fieldops/remap","id":"11","kind_out":0,"label":"Shade and lit bands","params":{"in_max":1.0,"in_min":0.0,"out_max":0.92,"out_min":0.65},"slots":{"x":"10"}},{"coord":null,"entry":"fieldops/multiply","id":"12","kind_out":0,"label":"Combine: silhouette with shading","params":{},"slots":{"a":"8","b":"11"}},{"coord":{"offset":[2.0,5.0],"rotation":0.0,"scale":[0.800000011920929,0.800000011920929],"scroll":[0.00300000002607703,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"13","kind_out":0,"label":"Background: 2D noise","params":{"gain":0.6,"octaves":3},"slots":{}},{"coord":null,"entry":"fieldops/add","id":"14","kind_out":0,"label":"Background: cloud field","params":{},"slots":{"a":"13","b":"1"}},{"coord":null,"entry":"fieldops/remap","id":"15","kind_out":0,"label":"Background: cut level","params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":0.9},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/step","id":"16","kind_out":0,"label":"Background: threshold","params":{"softness":0.012},"slots":{"edge":"15","x":"14"}},{"coord":null,"entry":"fieldops/remap","id":"17","kind_out":0,"label":"Background: cloud band","params":{"in_max":1.0,"in_min":0.0,"out_max":0.47,"out_min":0.0},"slots":{"x":"16"}},{"coord":null,"entry":"fieldops/max","id":"18","kind_out":0,"label":"Combine: background behind foreground","params":{},"slots":{"a":"12","b":"17"}},{"coord":null,"entry":"color/ramp_texture","id":"19","kind_out":1,"label":"Color palette: clouds_day ramp","params":{"ramp":"res://addons/goshade_turbo/ramps/clouds_day.tres"},"slots":{"t":"18"}}],"next_id":21,"output_alpha":"none","output_color":"19","schema":4}
+// stack: {"coord_space":"uv","gen":3,"layers":[{"coord":{"offset":[2.20000004768372,0.0],"rotation":0.0,"scale":[1.20000004768372,0.0],"scroll":[0.00800000037997961,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"0","kind_out":0,"label":"1D noise: horizon wobble","params":{},"slots":{}},{"coord":{"offset":[-0.5,0.0],"rotation":-1.5708,"scale":[1.39999997615814,1.39999997615814],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/linear_gradient","id":"1","kind_out":0,"label":"Horizon: rises from the bottom","params":{},"slots":{}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[1.0,1.0],"scroll":[0.00600000005215406,-0.0020000000949949],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"2","kind_out":0,"label":"2D noise: detailed edge","params":{"gain":0.6,"octaves":4},"slots":{}},{"coord":{"offset":[3.09999990463257,1.70000004768372],"rotation":0.0,"scale":[8.0,8.0],"scroll":[-0.00999999977648258,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/voronoi","id":"3","kind_out":0,"label":"Worley noise: bubbly edge","params":{},"slots":{}},{"coord":null,"entry":"fieldops/remap","id":"4","kind_out":0,"label":"Worley bubbles on a base of 1","params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":1.9},"slots":{"x":"3"}},{"coord":null,"entry":"fieldops/add","id":"5","kind_out":0,"label":"Detail: 2D noise plus bubbles","params":{},"slots":{"a":"2","b":"4"}},{"coord":null,"entry":"fieldops/multiply","id":"6","kind_out":0,"label":"Cloud field: detail times horizon","params":{},"slots":{"a":"5","b":"1"}},{"coord":null,"entry":"fieldops/remap","id":"7","kind_out":0,"label":"Cut level: horizon wobble","params":{"in_max":1.0,"in_min":0.0,"out_max":1.5,"out_min":0.15},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/step","id":"8","kind_out":0,"label":"Threshold: foreground silhouette","params":{"softness":0.012},"slots":{"edge":"7","x":"6"}},{"coord":null,"entry":"fieldops/multiply","id":"20","kind_out":0,"label":"Height: cloud field inside the silhouette","params":{},"slots":{"a":"8","b":"6"}},{"coord":null,"entry":"filter/slope_light","id":"9","kind_out":0,"label":"Shading: slope toward the sun","params":{"angle":-2.3,"radius":15.36,"strength":0.03},"slots":{"source":"20"},"unit":"texel"},{"coord":null,"entry":"fieldops/smoothstep","id":"10","kind_out":0,"label":"Threshold: lit side","params":{"edge0":0.58,"edge1":0.61},"slots":{"x":"9"}},{"coord":null,"entry":"fieldops/remap","id":"11","kind_out":0,"label":"Shade and lit bands","params":{"in_max":1.0,"in_min":0.0,"out_max":0.92,"out_min":0.65},"slots":{"x":"10"}},{"coord":null,"entry":"fieldops/multiply","id":"12","kind_out":0,"label":"Combine: silhouette with shading","params":{},"slots":{"a":"8","b":"11"}},{"coord":{"offset":[2.0,5.0],"rotation":0.0,"scale":[0.800000011920929,0.800000011920929],"scroll":[0.00300000002607703,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/fbm","id":"13","kind_out":0,"label":"Background: 2D noise","params":{"gain":0.6,"octaves":3},"slots":{}},{"coord":null,"entry":"fieldops/add","id":"14","kind_out":0,"label":"Background: cloud field","params":{},"slots":{"a":"13","b":"1"}},{"coord":null,"entry":"fieldops/remap","id":"15","kind_out":0,"label":"Background: cut level","params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":0.9},"slots":{"x":"0"}},{"coord":null,"entry":"fieldops/step","id":"16","kind_out":0,"label":"Background: threshold","params":{"softness":0.012},"slots":{"edge":"15","x":"14"}},{"coord":null,"entry":"fieldops/remap","id":"17","kind_out":0,"label":"Background: cloud band","params":{"in_max":1.0,"in_min":0.0,"out_max":0.47,"out_min":0.0},"slots":{"x":"16"}},{"coord":null,"entry":"fieldops/max","id":"18","kind_out":0,"label":"Combine: background behind foreground","params":{},"slots":{"a":"12","b":"17"}},{"coord":null,"entry":"color/ramp_texture","id":"19","kind_out":1,"label":"Color palette: clouds_day ramp","params":{"ramp":"res://addons/goshade_turbo/ramps/clouds_day.tres"},"slots":{"t":"18"}}],"next_id":21,"output_alpha":"none","output_color":"19","schema":4}
 shader_type canvas_item;
 
 varying vec4 gst_modulate;
+
+uniform float gst_anim_time = -1.0;
 
 group_uniforms L00_1D_noise_horizon_wobble;
 uniform vec2 l0_scale = vec2(1.20000004768372, 0.0);
@@ -88,6 +90,10 @@ uniform float l17_remap_out_min : hint_range(-4.0, 4.0) = 0.0;
 uniform float l17_remap_out_max : hint_range(-4.0, 4.0) = 0.47;
 group_uniforms L20_Color_palette_clouds_day_ramp;
 uniform sampler2D l19_ramp_texture_ramp : source_color, filter_linear, repeat_enable, hint_default_transparent;
+
+float gst_anim_seconds() {
+	return gst_anim_time < 0.0 ? TIME : gst_anim_time;
+}
 
 vec2 gst_transform(vec2 p, vec2 scale, float rotation, vec2 offset) {
 	vec2 scaled = p * scale;
@@ -201,15 +207,15 @@ void vertex() {
 
 vec4 gst_tap_l9(vec2 space_coord) {
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
-	coord0 += l0_scroll * TIME;
+	coord0 += l0_scroll * gst_anim_seconds();
 	float l0 = snoise(coord0);
 	vec2 coord1 = gst_transform(space_coord, l1_scale, l1_rotation, l1_offset);
 	float l1 = linear_gradient(coord1);
 	vec2 coord2 = gst_transform(space_coord, l2_scale, l2_rotation, l2_offset);
-	coord2 += l2_scroll * TIME;
+	coord2 += l2_scroll * gst_anim_seconds();
 	float l2 = fbm(coord2, l2_fbm_octaves, l2_fbm_gain);
 	vec2 coord3 = gst_transform(space_coord, l3_scale, l3_rotation, l3_offset);
-	coord3 += l3_scroll * TIME;
+	coord3 += l3_scroll * gst_anim_seconds();
 	float l3 = voronoi(coord3);
 	float l4 = remap(l3, l4_remap_in_min, l4_remap_in_max, l4_remap_out_min, l4_remap_out_max);
 	float l5 = add(l2, l4);
@@ -223,15 +229,15 @@ vec4 gst_tap_l9(vec2 space_coord) {
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
-	coord0 += l0_scroll * TIME;
+	coord0 += l0_scroll * gst_anim_seconds();
 	float l0 = snoise(coord0);
 	vec2 coord1 = gst_transform(space_coord, l1_scale, l1_rotation, l1_offset);
 	float l1 = linear_gradient(coord1);
 	vec2 coord2 = gst_transform(space_coord, l2_scale, l2_rotation, l2_offset);
-	coord2 += l2_scroll * TIME;
+	coord2 += l2_scroll * gst_anim_seconds();
 	float l2 = fbm(coord2, l2_fbm_octaves, l2_fbm_gain);
 	vec2 coord3 = gst_transform(space_coord, l3_scale, l3_rotation, l3_offset);
-	coord3 += l3_scroll * TIME;
+	coord3 += l3_scroll * gst_anim_seconds();
 	float l3 = voronoi(coord3);
 	float l4 = remap(l3, l4_remap_in_min, l4_remap_in_max, l4_remap_out_min, l4_remap_out_max);
 	float l5 = add(l2, l4);
@@ -252,7 +258,7 @@ void fragment() {
 	float l11 = remap(l10, l11_remap_in_min, l11_remap_in_max, l11_remap_out_min, l11_remap_out_max);
 	float l12 = multiply(l8, l11);
 	vec2 coord13 = gst_transform(space_coord, l13_scale, l13_rotation, l13_offset);
-	coord13 += l13_scroll * TIME;
+	coord13 += l13_scroll * gst_anim_seconds();
 	float l13 = fbm(coord13, l13_fbm_octaves, l13_fbm_gain);
 	float l14 = add(l13, l1);
 	float l15 = remap(l0, l15_remap_in_min, l15_remap_in_max, l15_remap_out_min, l15_remap_out_max);

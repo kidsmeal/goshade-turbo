@@ -7,12 +7,11 @@ extends RefCounted
 ## outputs use grayscale with the selected alpha expression; color warp
 ## inputs use luminance.
 
-## Revision of the generated body. The header writes it as `gen` when it is not
-## 1; an export whose `gen` is lower than this is an older export (V0_3
-## decision 39). Raise it in the diff that changes the body of every export.
+## Latest generated body revision. Use body_revision(stack) for export checks.
+## 3: Clock and nonzero scroll use shared seconds.
 ## 2: modulate varying and `vertex()` in every export, `GST_TEXEL` filter
 ## templates, source coord blocks (V0_3 decisions 37, 38, 44).
-const BODY_REVISION: int = 2
+const BODY_REVISION: int = 3
 ## GST_TEXEL where the node's own texture size applies (V0_3 decision 38
 ## addendum 2026-12-17). A textureless node binds a 1x1 default texture
 ## (TEXTURE_PIXEL_SIZE.x ~ 0.996), so the branch falls back to one screen
@@ -46,6 +45,10 @@ const MIT_PERMISSION_NOTICE: Array[String] = [
 	"OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE",
 	"SOFTWARE.",
 ]
+
+static func body_revision(stack: GSTStack) -> int:
+	return BODY_REVISION if GSTAnimationCodegen.has_clock_or_scroll(stack) else 2
+
 
 ## Builds the full .gdshader text for `stack`. When `solo_layer_id` is set,
 ## the output line is replaced by that single layer instead of
@@ -385,7 +388,7 @@ static func _param_arg(stack: GSTStack, layer: GSTLayer, function_name: String, 
 
 
 ## scale/offset/rotation are always emitted for a generator. scroll and its
-## TIME term are emitted together or not at all (zero scroll emits neither).
+## seconds term are emitted together or not at all (zero scroll emits neither).
 ## warp_strength is emitted only when at least one warp slot is set,
 ## alongside the warp term it drives.
 static func _coord_uniform_lines(layer: GSTLayer) -> Array[String]:
@@ -627,7 +630,7 @@ static func _coord_block_lines(layer: GSTLayer, stack: GSTStack, input_coord: St
 		GSTUniformNames.coord_offset(layer.id),
 	])
 	if coord.scroll != Vector2.ZERO:
-		lines.append("\t%s += %s * TIME;" % [coord_var, GSTUniformNames.coord_scroll(layer.id)])
+		lines.append("\t%s += %s * %s();" % [coord_var, GSTUniformNames.coord_scroll(layer.id), GSTUniformNames.ANIMATION_SECONDS])
 	if coord.warp_x != &"" or coord.warp_y != &"":
 		var wx: String = _warp_arg(stack, coord.warp_x)
 		var wy: String = _warp_arg(stack, coord.warp_y)

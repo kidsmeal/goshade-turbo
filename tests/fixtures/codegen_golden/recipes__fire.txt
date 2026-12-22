@@ -17,10 +17,12 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// stack: {"coord_space":"uv","gen":2,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,1.5],"scroll":[0.0,0.400000005960464],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"6","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/remap","id":"7","kind_out":0,"params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":-1.0},"slots":{"x":"6"}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[5.0,1.79999995231628],"scroll":[0.0,0.600000023841858],"warp_strength":0.5,"warp_x":"7","warp_y":""},"entry":"generative/fbm","id":"0","kind_out":0,"params":{"gain":0.5,"octaves":5},"slots":{}},{"coord":{"offset":[-0.5,0.0],"rotation":-1.5707963,"scale":[1.10000002384186,1.10000002384186],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/linear_gradient","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/multiply","id":"2","kind_out":0,"params":{},"slots":{"a":"0","b":"1"}},{"coord":null,"entry":"fieldops/smoothstep","id":"3","kind_out":0,"params":{"edge0":0.08,"edge1":0.95},"slots":{"x":"2"}},{"coord":null,"entry":"color/palette","id":"4","kind_out":1,"params":{"a":[0.75,0.449999988079071,0.0],"b":[0.75,0.5,0.25],"c":[0.5,0.5,0.5],"d":[0.600000023841858,0.5,0.5]},"slots":{"t":"3"}},{"coord":null,"entry":"fieldops/smoothstep","id":"5","kind_out":0,"params":{"edge0":0.03,"edge1":0.3},"slots":{"x":"2"}}],"next_id":8,"output_alpha":"5","output_color":"4","schema":2}
+// stack: {"coord_space":"uv","gen":3,"layers":[{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[2.0,1.5],"scroll":[0.0,0.400000005960464],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/snoise","id":"6","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/remap","id":"7","kind_out":0,"params":{"in_max":1.0,"in_min":0.0,"out_max":1.0,"out_min":-1.0},"slots":{"x":"6"}},{"coord":{"offset":[0.0,0.0],"rotation":0.0,"scale":[5.0,1.79999995231628],"scroll":[0.0,0.600000023841858],"warp_strength":0.5,"warp_x":"7","warp_y":""},"entry":"generative/fbm","id":"0","kind_out":0,"params":{"gain":0.5,"octaves":5},"slots":{}},{"coord":{"offset":[-0.5,0.0],"rotation":-1.5707963,"scale":[1.10000002384186,1.10000002384186],"scroll":[0.0,0.0],"warp_strength":0.0,"warp_x":"","warp_y":""},"entry":"generative/linear_gradient","id":"1","kind_out":0,"params":{},"slots":{}},{"coord":null,"entry":"fieldops/multiply","id":"2","kind_out":0,"params":{},"slots":{"a":"0","b":"1"}},{"coord":null,"entry":"fieldops/smoothstep","id":"3","kind_out":0,"params":{"edge0":0.08,"edge1":0.95},"slots":{"x":"2"}},{"coord":null,"entry":"color/palette","id":"4","kind_out":1,"params":{"a":[0.75,0.449999988079071,0.0],"b":[0.75,0.5,0.25],"c":[0.5,0.5,0.5],"d":[0.600000023841858,0.5,0.5]},"slots":{"t":"3"}},{"coord":null,"entry":"fieldops/smoothstep","id":"5","kind_out":0,"params":{"edge0":0.03,"edge1":0.3},"slots":{"x":"2"}}],"next_id":8,"output_alpha":"5","output_color":"4","schema":2}
 shader_type canvas_item;
 
 varying vec4 gst_modulate;
+
+uniform float gst_anim_time = -1.0;
 
 group_uniforms L00_snoise;
 uniform vec2 l6_scale = vec2(2.0, 1.5);
@@ -55,6 +57,10 @@ uniform vec3 l4_palette_d = vec3(0.60000002384186, 0.5, 0.5);
 group_uniforms L07_gst_smoothstep;
 uniform float l5_gst_smoothstep_edge0 : hint_range(-1.0, 2.0) = 0.03;
 uniform float l5_gst_smoothstep_edge1 : hint_range(-1.0, 2.0) = 0.3;
+
+float gst_anim_seconds() {
+	return gst_anim_time < 0.0 ? TIME : gst_anim_time;
+}
 
 vec2 gst_transform(vec2 p, vec2 scale, float rotation, vec2 offset) {
 	vec2 scaled = p * scale;
@@ -138,11 +144,11 @@ void vertex() {
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord6 = gst_transform(space_coord, l6_scale, l6_rotation, l6_offset);
-	coord6 += l6_scroll * TIME;
+	coord6 += l6_scroll * gst_anim_seconds();
 	float l6 = snoise(coord6);
 	float l7 = remap(l6, l7_remap_in_min, l7_remap_in_max, l7_remap_out_min, l7_remap_out_max);
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
-	coord0 += l0_scroll * TIME;
+	coord0 += l0_scroll * gst_anim_seconds();
 	coord0 += vec2(l7, 0.0) * l0_warp_strength;
 	float l0 = fbm(coord0, l0_fbm_octaves, l0_fbm_gain);
 	vec2 coord1 = gst_transform(space_coord, l1_scale, l1_rotation, l1_offset);

@@ -169,13 +169,12 @@ func _build_parity_stack(lib: GSTLibrary) -> GSTStack:
 
 
 ## The body (everything below the "// stack:" line) codegen generates for
-## _build_parity_stack at body revision 2. Relative to the body main generated
-## before v0.2 codegen landed (decision 23) it differs only by the V0_3 body
-## change: the gst_modulate varying and vertex(), the output multiply, and the
-## GST_TEXEL term in the pixelate template.
+## _build_parity_stack at body revision 3.
 const PARITY_BODY: String = """shader_type canvas_item;
 
 varying vec4 gst_modulate;
+
+uniform float gst_anim_time = -1.0;
 
 group_uniforms L00_fbm;
 uniform vec2 l0_scale = vec2(1.0, 1.0);
@@ -197,6 +196,10 @@ uniform vec4 l3_gradient_map_color_a : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 l3_gradient_map_color_b : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 group_uniforms L05_pixelate;
 uniform float l5_pixelate_cell_size : hint_range(0.001, 0.2) = 0.02;
+
+float gst_anim_seconds() {
+	return gst_anim_time < 0.0 ? TIME : gst_anim_time;
+}
 
 vec2 gst_transform(vec2 p, vec2 scale, float rotation, vec2 offset) {
 	vec2 scaled = p * scale;
@@ -275,7 +278,7 @@ void vertex() {
 void fragment() {
 	vec2 space_coord = UV;
 	vec2 coord0 = gst_transform(space_coord, l0_scale, l0_rotation, l0_offset);
-	coord0 += l0_scroll * TIME;
+	coord0 += l0_scroll * gst_anim_seconds();
 	float l0 = fbm(coord0, l0_fbm_octaves, l0_fbm_gain);
 	vec2 coord1 = gst_transform(space_coord, l1_scale, l1_rotation, l1_offset);
 	coord1 += vec2(l0, 0.0) * l1_warp_strength;
@@ -297,14 +300,12 @@ void fragment() {
 """
 
 
-## A stack with no v0.2 field regenerates the revision 2 body byte for byte
-## (decision 23, V0_3 decision 37).
 func test_schema_1_stack_body_is_byte_identical_to_the_frozen_body() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var generated: GSTCodegenResult = GSTCodegen.generate_result(_build_parity_stack(lib), lib)
 	assert_true(generated.ok(), "parity stack generates: %s" % generated.error)
 	var body: String = GSTOverwriteCheck.find_header_line(generated.code)["body"]
-	assert_eq(body, PARITY_BODY, "schema 1 body matches the frozen revision 2 body")
+	assert_eq(body, PARITY_BODY, "schema 1 body matches the frozen revision 3 body")
 	assert_true(GSTShaderCompile.compiles(generated.code), "parity stack compiles")
 
 
@@ -379,12 +380,14 @@ func test_reopen_reports_body_differs_and_rebuilds_the_original_body() -> void:
 	var path: String = "user://gst_test_overwrite_reopen.gdshader"
 
 	var original: GSTCodegenResult = GSTExport.build(stack, lib)
+	assert_true(original.code.contains("\"gen\":2"), "static export retains revision 2")
 	GSTExport.write(stack, lib, path, false)
 	_write_text(path, _mutate_body_char(_read_text(path)))
 
 	var reopen_result: Dictionary = GSTExport.reopen(path, lib)
 	assert_true(reopen_result["ok"], "reopen succeeds despite the body mutation: %s" % reopen_result["reason"])
 	assert_true(reopen_result["body_differs"], "reopen reports the mutated body as differing")
+	assert_false(reopen_result["older"], "edited static export remains current")
 
 	var rebuilt: GSTCodegenResult = GSTCodegen.generate_result(reopen_result["stack"], lib)
 	assert_true(rebuilt.ok(), "the rebuilt stack re-codegens: %s" % rebuilt.error)
@@ -430,6 +433,27 @@ func _with_gen(text: String, gen: int) -> String:
 
 
 const OLDER_VERSION_REASON: String = "was exported by an older version of GoShade Turbo"
+
+
+func test_gen_two_clock_and_scroll_reopen_as_older() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var path: String = "user://gst_test_gen_two.gdshader"
+	for entry: String in ["generative/clock", "generative/hash"]:
+		var stack: GSTStack = GSTStack.new()
+		var layer: GSTLayer = GSTStackOps.add_layer(stack, entry, GSTLayer.Kind.FIELD, entry == "generative/hash")
+		if layer.coord != null:
+			layer.coord.scroll = Vector2.LEFT
+		stack.output_color = layer.id
+		var old: String = GSTHeader.header_line(stack, lib, 2) + "\nshader_type canvas_item;\n"
+		_write_text(path, old)
+		var reopened: Dictionary = GSTExport.reopen(path, lib)
+		assert_true(reopened.ok and reopened.older, entry)
+		assert_false(reopened.body_differs, entry)
+		assert_eq(GSTHeader.header_line(reopened.stack, lib, 2), old.get_slice("\n", 0), "old stack recovered")
+		var refused: Dictionary = GSTExport.write(stack, lib, path, false)
+		assert_true(refused.needs_confirmation and refused.older, entry)
+		assert_eq(_read_text(path), old, "no write before confirmation")
+		DirAccess.remove_absolute(path)
 
 
 func test_current_export_is_not_older_and_gen_1_is_older() -> void:

@@ -116,3 +116,19 @@ func test_helper_consent_is_independent_and_decline_still_exports_pair() -> void
 		assert_true(approved.ok and approved.helper_path == HELPER, approved.reason)
 		assert_true(FileAccess.get_file_as_string(HELPER) != content, "approved replacement")
 	_reset()
+
+
+func test_scroll_export_clears_preview_seconds_on_reexport() -> void:
+	var stack: GSTStack = _classic()
+	stack.layers[1].animation.clear()
+	stack.layers[1].coord.scroll = Vector2.LEFT
+	var result: Dictionary = _export(stack)
+	assert_true(result.code.contains("uniform float gst_anim_time = -1.0;"), "engine time by default")
+	var path: String = result.material_path
+	var material: ShaderMaterial = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as ShaderMaterial
+	material.set_shader_parameter("gst_anim_time", 2.5)
+	assert_eq(ResourceSaver.save(material, path), OK, "save override")
+	assert_true(FileAccess.get_file_as_string(path).contains("shader_parameter/gst_anim_time = 2.5"), "override on disk")
+	_export(stack)
+	assert_false(FileAccess.get_file_as_string(path).contains("shader_parameter/gst_anim_time"), "re-export clears override")
+	_reset()

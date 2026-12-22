@@ -9,7 +9,7 @@ extends RefCounted
 
 
 ## `{exists, has_header, differs, older, reason}`. `older` is true when the
-## header's `gen` is lower than GSTCodegen.BODY_REVISION (V0_3 decision 39);
+## header's `gen` is lower than GSTCodegen.body_revision for its saved stack;
 ## `reason` then states the older version, and `differs` still reports the
 ## body comparison. A missing target is
 ## `differs = false`. A target with no "// stack: " header line, a header that
@@ -42,7 +42,7 @@ static func check(path: String, library: GSTLibrary) -> Dictionary:
 			"reason": "%s header refused: %s" % [path, parsed["reason"]],
 		}
 
-	var older: bool = int(parsed["gen"]) < GSTCodegen.BODY_REVISION
+	var older: bool = int(parsed["gen"]) < GSTCodegen.body_revision(parsed["stack"])
 	var fresh_result: GSTCodegenResult = GSTCodegen.generate_result(parsed["stack"], library)
 	if not fresh_result.ok():
 		var failed_reason: String = "%s regeneration from its own header failed: %s" % [path, fresh_result.error]

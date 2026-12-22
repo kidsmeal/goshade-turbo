@@ -157,3 +157,23 @@ func test_material_sync_updates_configuration_without_overwriting_samples() -> v
 	assert_eq(material.get_shader_parameter("gst_anim_sensitivity_l0_value"), -1.5, "configuration updated")
 	assert_eq(material.get_shader_parameter("gst_anim_time"), 2.0, "time preserved")
 	assert_eq(material.get_shader_parameter("gst_anim_input_l0_value"), -0.75, "input preserved")
+
+
+func test_mixed_sources_share_seconds_and_keep_manual_input() -> void:
+	_lib.scan()
+	_stack = GSTStack.new()
+	GSTStackOps.add_layer(_stack, "generative/clock", GSTLayer.Kind.FIELD, false)
+	for source: String in ["time", "mouse_position", "manual"]:
+		var layer: GSTLayer = GSTStackOps.add_layer(_stack, "generative/checker", GSTLayer.Kind.FIELD, true)
+		layer.manifest = _lib.get_entry(layer.entry)
+		layer.animation["cells"] = GSTAnimation.defaults(layer, "cells", source)
+		if source == "mouse_position":
+			layer.animation["cells"]["idle"] = true
+			layer.coord.scroll = Vector2.LEFT
+		_stack.output_color = layer.id
+	var code: String = _compile()
+	assert_eq(code.count("float gst_anim_seconds()"), 1, "one helper")
+	assert_eq(code.count("TIME"), 1, "engine time only in helper")
+	assert_true(code.contains("gst_anim_seconds() * gst_anim_speed_l1_cells"), "Time")
+	assert_true(code.contains("gst_anim_seconds() * gst_anim_idle_speed_l2_cells"), "idle")
+	assert_true(code.contains("gst_anim_input_l3_cells * gst_anim_amount_l3_cells"), "Manual")

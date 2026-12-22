@@ -84,7 +84,7 @@ func test_source_image_body_lines_are_the_coord_block_then_the_read() -> void:
 	var id: String = String(layer.id)
 	var expected: Array[String] = [
 		"\tvec2 coord%s = gst_transform(space_coord, l%s_scale, l%s_rotation, l%s_offset);" % [id, id, id, id],
-		"\tcoord%s += l%s_scroll * TIME;" % [id, id],
+		"\tcoord%s += l%s_scroll * gst_anim_seconds();" % [id, id],
 		"\tvec4 l%s = texture(l%s_image_image, coord%s);" % [id, id, id],
 	]
 	var start: int = code.find(expected[0])

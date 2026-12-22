@@ -23,7 +23,7 @@ extends RefCounted
 ## {"<param>": "<uniform name>"}, written only when non-empty. Both are read
 ## only for `schema >= 4`; an unknown unit value refuses the header.
 ## param_links serializes as {"<param>": {"target": "<layer id>", "amount":
-## <float>}}. `gen` is the codegen body revision (GSTCodegen.BODY_REVISION),
+## <float>}}. `gen` is the codegen body revision (GSTCodegen.body_revision),
 ## written only when it is not 1; absent reads 1. It never raises `schema`
 ## (V0_3 decisions 36 and 39). JSON.stringify with an empty indent never inserts a newline, so
 ## the header is always exactly one line.
@@ -58,14 +58,16 @@ const COORD_SOURCE_ENTRIES: Array[String] = ["source/texture", "source/screen"]
 
 ## The full header line: "// stack: " plus the one-line JSON for `stack`.
 ## `library` decides which layers are filters; null reads `layer.manifest`.
-static func header_line(stack: GSTStack, library: GSTLibrary = null, body_revision: int = GSTCodegen.BODY_REVISION) -> String:
+static func header_line(stack: GSTStack, library: GSTLibrary = null, body_revision: int = -1) -> String:
 	return "%s%s" % [HEADER_PREFIX, serialize(stack, library, body_revision)]
 
 
 ## The one-line JSON body only (no "// stack: " prefix). Schema 4 when a v0.3
 ## model field is used, else 3 when a filter's input slot targets a non-source
 ## layer, else 2. `gen` is `body_revision` when it is not 1.
-static func serialize(stack: GSTStack, library: GSTLibrary = null, body_revision: int = GSTCodegen.BODY_REVISION) -> String:
+static func serialize(stack: GSTStack, library: GSTLibrary = null, body_revision: int = -1) -> String:
+	if body_revision == -1:
+		body_revision = GSTCodegen.body_revision(stack)
 	var data: Dictionary = {
 		"schema": _schema_for(stack, library),
 		"coord_space": _coord_space_to_string(stack.coord_space),

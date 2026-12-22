@@ -14,7 +14,16 @@ static func settings(binding: Dictionary) -> Array[String]:
 	return ["sensitivity"]
 
 
+static func has_clock_or_scroll(stack: GSTStack) -> bool:
+	for layer: GSTLayer in stack.layers:
+		if layer.entry == "generative/clock" or (layer.coord != null and layer.coord.scroll != Vector2.ZERO):
+			return true
+	return false
+
+
 static func uses_time(stack: GSTStack) -> bool:
+	if has_clock_or_scroll(stack):
+		return true
 	for layer: GSTLayer in stack.layers:
 		for binding: Dictionary in layer.animation.values():
 			if binding["source"] == "time" or binding.get("idle", false):

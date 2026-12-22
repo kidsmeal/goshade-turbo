@@ -526,3 +526,17 @@ func test_schema_5_binding_reopen_and_refusal() -> void:
 		assert_true(refused["reason"].contains("layer 1"), refused["reason"])
 	blur.animation.clear()
 	assert_eq(GSTHeader.header_line(stack, lib), before, "removal restores previous header bytes")
+
+
+func test_default_gen_tracks_scroll_without_changing_schema() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _build_small_stack(lib)
+	for gen: int in [2, 3]:
+		stack.layers[0].coord.scroll = Vector2.ZERO if gen == 2 else Vector2.LEFT
+		var line: String = GSTHeader.header_line(stack)
+		assert_eq(line, GSTHeader.HEADER_PREFIX + GSTHeader.serialize(stack, lib), "direct defaults agree")
+		assert_eq(line, GSTOverwriteCheck.find_header_line(GSTCodegen.generate(stack, lib)).line, "generated header agrees")
+		assert_eq(GSTHeader.parse(line, lib).gen, gen, "revision follows scroll")
+		assert_eq(_schema_of(line), 2, "schema unchanged")
+		for explicit: int in [0, 1, 2, 3]:
+			assert_eq(GSTHeader.parse(GSTHeader.header_line(stack, lib, explicit), lib).gen, explicit, "explicit revision")

@@ -36,11 +36,11 @@ func _assert_modulate_body(code: String, label: String) -> void:
 	assert_true(code.find("COLOR = vec4(") < code.find(OUTPUT_MULTIPLY), "%s: the multiply follows the output line" % label)
 
 
-func test_body_revision_is_two_and_the_header_writes_gen() -> void:
-	assert_eq(GSTCodegen.BODY_REVISION, 2, "decision 37 raises the body revision to 2")
+func test_latest_body_revision_is_three_and_static_stack_keeps_gen_two() -> void:
+	assert_eq(GSTCodegen.BODY_REVISION, 3, "latest body revision")
 	var lib: GSTLibrary = _scanned_library()
 	var code: String = GSTCodegen.generate(_hash_stack(lib, GSTStack.CoordSpace.UV), lib)
-	assert_true(code.contains("\"gen\":2"), "every header now writes gen: 2")
+	assert_true(code.contains("\"gen\":2"), "static hash retains gen: 2")
 
 
 func test_every_coord_space_emits_the_modulate_varying_and_one_vertex() -> void:

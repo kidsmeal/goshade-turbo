@@ -69,7 +69,7 @@ func test_block_carries_scroll_and_warp_like_source_image() -> void:
 	tex.coord.warp_x = warp.id
 	stack.output_color = tex.id
 	var code: String = _generate(stack, lib)
-	assert_true(code.contains("\tcoord%s += l%s_scroll * TIME;\n" % [tex.id, tex.id]), "scroll line")
+	assert_true(code.contains("\tcoord%s += l%s_scroll * gst_anim_seconds();\n" % [tex.id, tex.id]), "scroll line")
 	assert_true(code.contains("\tcoord%s += vec2(l%s, 0.0) * l%s_warp_strength;\n" % [tex.id, warp.id, tex.id]), "warp line")
 
 
