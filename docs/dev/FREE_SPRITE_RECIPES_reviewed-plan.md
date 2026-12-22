@@ -102,11 +102,12 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 
 ## Phase 3: Disintegrate editor and usage proof
 
-**Status:** pending
+**Status:** committed
 
 **Goal:** Verify Disintegrate's complete editor workflow before beginning Glow.
 
 **Files:**
+- `docs/canon/testing.md`
 - Create `tests/gst_editor_free_sprite_disintegrate_smoke.gd`.
 - Modify `tests/gst_editor_smoke.gd`.
 - Modify `docs/USAGE.md`, `docs/TESTING.md`, `docs/dev/EDITOR_SMOKE.md`.
@@ -130,6 +131,7 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 **Goal:** Ship Sprite Glow with the approved controls and existing texel/animation behavior.
 
 **Files:**
+- `tests/test_codegen_color.gd`, `tests/test_combinations.gd`, `tests/test_filter_input_refusal.gd`
 - Create `addons/goshade_turbo/library/filter/sprite_glow.tres`.
 - Create `addons/goshade_turbo/recipes/sprite_glow.tres`.
 - Create `sandbox/stacks/ref_filter_sprite_glow.tres`.

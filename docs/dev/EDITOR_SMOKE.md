@@ -5852,3 +5852,22 @@ Release checklist:
 - Editor checks covered pause, scrub and resumed pixels without a warning or new bindings. Tab switches and diagnostic preview transitions restored paused seconds before drawing. Editing Movement speed to zero reset playback. Undo and redo restored and removed the controls.
 - Reopening the exported shader started at `0` and advanced independently while the original document stayed paused. The export wrote no helper.
 - One `4.7` export editor run printed `SMOKE SUMMARY pass=31 fail=0` then exited `-1073741819`. A fresh isolated retry of the same selector printed the same summary and exited `0`. The shutdown failure remains unexplained.
+
+## Disintegrate editor verification
+
+- Builds ran serially in separate project copies with fresh editor `APPDATA` and `LOCALAPPDATA`. Forward+ used Vulkan `1.4.357` on an NVIDIA GeForce RTX 5070 Ti Laptop GPU.
+- Each build ran `godot --headless --path . --import` then `godot --headless --path . -s res://tests/run_codegen_tests.gd`. Both exited `0`. The `4.4` import repeated the existing `editor/progress_dialog.cpp` task errors.
+- Set `GST_EDITOR_SMOKE=free_sprite_disintegrate` and run `godot --editor --path . --quit-after 600`.
+
+| Godot build | Headless result | Forward+ editor result | Editor exit |
+|---|---|---|---|
+| `4.4.stable.official.4c311cbee` | `GST tests: 51 file(s), 598 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=21 fail=0` | `0` |
+| `4.6.2.stable.official.71f334935` | `GST tests: 51 file(s), 598 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=21 fail=0` | `-1073741819`, fresh retry `0` |
+| `4.7.stable.official.5b4e0cb0f` | `GST tests: 51 file(s), 598 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=21 fail=0` | `0` |
+
+- Both `4.6.2` runs printed the same passing summary. The shutdown failure also occurred on the default smoke before selector registration. Cause unverified.
+- Each bundled button appeared once for Disintegrate and Dissolve. A second Disintegrate copy retained defaults after editing Spread to `1.5` and Grain to `0.75` in the first.
+- Interact exposed the Manual slider. Preview pixels differed at `0`, `0.5` and `1`. Returning to `0.5` restored identical bytes.
+- Reopening the saved stack and the shader header preserved the edits, base Progress `0` and Manual amount `1`.
+- On a plain `Sprite2D` without a helper, `gst_anim_input_l1_progress` preserved the white source at `0`, produced partial coverage at `0.5` and cleared all pixels at `1`.
+- Compatibility and Mobile editor sessions and Android devices remain unverified for this selector.

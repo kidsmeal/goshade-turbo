@@ -100,6 +100,19 @@ editor, prints `SMOKE <item> PASS|FAIL` lines and quits:
 GST_EDITOR_SMOKE=ui_apply godot --editor --path .
 ```
 
+Disintegrate editor smoke in a GPU session
+
+```bash
+GST_EDITOR_SMOKE=free_sprite_disintegrate godot --editor --path .
+```
+
+- Use fresh editor data. Check for `SMOKE Disintegrate PASS` and
+  `SMOKE Dissolve PASS` before accepting a summary with `fail=0` and exit `0`.
+- The selector edits Spread and Grain, scrubs Manual in Preview and checks
+  a second recipe copy. It reopens the saved stack and the exported header.
+- A plain `Sprite2D` uses the exported material without a helper at
+  `gst_anim_input_l1_progress` values `0`, `0.5` and `1`.
+
 File fact probe. Measures the engine file facts the v0.3.1 export staging
 depends on (uid on a `user://` save, rename over an existing file, read-only
 files) and prints one `FILE_FACT <item> <value>` line per item. It starts a

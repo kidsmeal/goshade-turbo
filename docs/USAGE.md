@@ -59,7 +59,7 @@ A filter re-runs every layer it reads once per tap, so a filter over a deep
 chain costs the chain's length times the filter's `taps`.
 
 Taps per filter: `box_blur` 9, `outline` 5, `chromatic_split` 4,
-`slope_light` 4, `pixelate` 1, `dither` 1.
+`slope_light` 4, `pixelate` 1, `dither` 1, `disintegrate` up to `24`.
 Nested filters multiply their taps. A product above 16 is refused.
 
 ### Filter units
@@ -231,6 +231,23 @@ Save a recipe:
    leaves the open document unchanged and opens nothing.
 4. The saved recipe lists in `Recipes` after the bundled ones; a user
    recipe can share a bundled recipe's name.
+
+### Disintegrate
+
+1. Open **Recipes > Disintegrate**. Select the filter. **Spread** sets
+   how far the grains move right. **Grain** sets their size.
+2. Keep **Progress** at its base value of `0` and Manual **Amount** at `1`.
+   Enable **Interact** in Preview and drag the Manual slider from `0`
+   (original sprite) to `1` (fully transparent). Drag back to reassemble
+   the sprite. The slider position stays out of saves and exports.
+3. Assign the exported material to a textured `Sprite2D`. Animate
+   `gst_anim_input_l1_progress` from `0` to `1` over your chosen duration.
+   Reverse playback by driving the same input from `1` to `0`.
+   Manual needs no animation helper.
+
+```gdscript
+(sprite.material as ShaderMaterial).set_shader_parameter("gst_anim_input_l1_progress", 0.5)
+```
 
 ## Animation
 
