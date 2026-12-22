@@ -126,7 +126,7 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 
 ## Phase 4: Sprite Glow resources and unit contracts
 
-**Status:** pending
+**Status:** committed
 
 **Goal:** Ship Sprite Glow with the approved controls and existing texel/animation behavior.
 

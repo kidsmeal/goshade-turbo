@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "filter/sprite_glow"
+function = "sprite_glow"
+description = "soft glow and rim behind the input silhouette"
+source_math = "Own construction by GoShade Turbo (2026-12-22), based on the approved Sprite Glow study. Gaussian weighting of alpha and distance to covered cells form the glow and rim behind the source."
+kind_out = 1
+inputs = Array[Dictionary]([{
+"kind": 1,
+"name": "source",
+"label": "Layer silhouette",
+"description": "The glow follows the layer's alpha."
+}])
+params = Array[Dictionary]([{
+"default": Color(1, 0.85, 0.4, 1),
+"name": "glow_color",
+"type": "color",
+"label": "Glow color",
+"description": "Tint and opacity of the glow and rim."
+}, {
+"default": 0.0234375,
+"max": 0.0390625,
+"min": 0.0078125,
+"name": "radius",
+"texel_default": 3.0,
+"texel_max": 5.0,
+"texel_min": 1.0,
+"type": "float",
+"label": "Radius",
+"description": "How far the soft glow extends."
+}, {
+"default": 0.55,
+"max": 1.0,
+"min": 0.0,
+"name": "intensity",
+"type": "float",
+"label": "Intensity",
+"description": "Strength of the soft glow."
+}, {
+"default": 0.94,
+"max": 1.0,
+"min": 0.0,
+"name": "rim",
+"type": "float",
+"label": "Rim",
+"description": "Strength of the bright edge around the silhouette."
+}, {
+"default": 0.0,
+"max": 1.0,
+"min": 0.0,
+"name": "pulse_depth",
+"type": "float",
+"label": "Pulse depth",
+"description": "How much the glow dims and shrinks. Zero keeps it steady."
+}, {
+"default": 0.0,
+"max": 1.0,
+"min": 0.0,
+"name": "pulse_level",
+"type": "float",
+"label": "Pulse level (animated)",
+"description": "Animate from 0 to 1 to reach full brightness and radius."
+}])
+samples_source = true
+taps = 122
+code = "vec4 gst_base = GST_SAMPLE(GST_UV);
+vec2 gst_radius_uv = GST_PARAM(radius) * GST_TEXEL;
+vec2 gst_cell = GST_TEXEL;
+if (gst_cell.x >= 1.0 && gst_cell.y >= 1.0) {
+	gst_cell = vec2(1.0 / 128.0);
+}
+gst_cell = max(gst_cell, vec2(0.0000001));
+float gst_radius_cells = gst_radius_uv.x / gst_cell.x;
+vec2 gst_pixel = GST_UV / gst_cell;
+float gst_wave = 1.0 - GST_PARAM(pulse_depth) * (1.0 - GST_PARAM(pulse_level));
+float gst_width = max(gst_radius_cells * mix(0.72, 1.0, gst_wave), 0.0001);
+float gst_sum = 0.0;
+float gst_d = 6.0;
+if (gst_base.a < 1.0) {
+	for (int gst_y = -5; gst_y <= 5; gst_y++) {
+		for (int gst_x = -5; gst_x <= 5; gst_x++) {
+			vec2 gst_center = floor(gst_pixel) + 0.5 + vec2(float(gst_x), float(gst_y));
+			vec2 gst_delta = gst_center - gst_pixel;
+			vec2 gst_offset = gst_delta / gst_width;
+			float gst_r2 = dot(gst_offset, gst_offset);
+			float gst_dist = length(max(abs(gst_delta) - 0.5, vec2(0.0)));
+			if (gst_r2 >= 1.0 && gst_dist >= 0.72) {
+				continue;
+			}
+			float gst_mask = GST_SAMPLE(gst_center * gst_cell).a;
+			gst_sum += gst_mask * exp(-4.2 * gst_r2) * (1.0 - smoothstep(0.75, 1.0, gst_r2));
+			if (gst_mask > 0.5) {
+				gst_d = min(gst_d, gst_dist);
+			}
+		}
+	}
+}
+float gst_soft = min(1.0, gst_sum * 3.4 / (gst_width * gst_width));
+float gst_edge = GST_PARAM(rim) * (1.0 - smoothstep(0.05, 0.72, gst_d));
+vec3 gst_light = mix(GST_PARAM(glow_color).rgb, vec3(1.0), gst_edge * 0.65);
+float gst_behind = clamp((gst_soft * GST_PARAM(intensity) + gst_edge) * gst_wave, 0.0, 1.0) * GST_PARAM(glow_color).a * (1.0 - gst_base.a);
+float gst_alpha = gst_base.a + gst_behind;
+GST_OUT = vec4((gst_base.rgb * gst_base.a + gst_light * gst_behind) / max(gst_alpha, 0.0001), gst_alpha);
+"

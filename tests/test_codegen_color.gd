@@ -124,7 +124,7 @@ func test_every_filter_manifest_compiles_fed_a_texture_source() -> void:
 	for id: String in lib.entries.keys():
 		if id.begins_with("filter/"):
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 7, "the full filter roster is present (7 entries)")
+	assert_eq(filter_ids.size(), 8, "the full filter roster is present (8 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()
@@ -144,7 +144,7 @@ func test_every_filter_manifest_compiles_fed_a_screen_source() -> void:
 	for id: String in lib.entries.keys():
 		if id.begins_with("filter/"):
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 7, "the full filter roster is present (7 entries)")
+	assert_eq(filter_ids.size(), 8, "the full filter roster is present (8 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()

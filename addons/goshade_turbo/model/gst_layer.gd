@@ -32,7 +32,7 @@ enum Kind {
 ## (decision 29). Empty means no param is linked; same .tres rule as `label`.
 @export var param_links: Dictionary = {}
 ## Unit of the filter offset params: `&"uv"` or `&"texel"` (V0_3 decision 38).
-## Read by the five filters whose template uses `GST_TEXEL`; other layers carry
+## Read by the six filters whose template uses `GST_TEXEL`; other layers carry
 ## the default. The header omits the default. The stack .tres omission depends
 ## on the engine (4.4 writes it, 4.6.2 omits it), so a v0.2 file loads it
 ## unchanged either way.

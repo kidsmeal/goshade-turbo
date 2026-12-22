@@ -1,6 +1,6 @@
 # Library
 
-68 functions, one row per manifest under `addons/goshade_turbo/library/`.
+69 functions, one row per manifest under `addons/goshade_turbo/library/`.
 The kind signature reads `(input kinds) -> output kind`. `field` is a
 scalar, `color` is a `vec4`. `(generator)` entries take a coord block
 instead of input slots. `(source)` entries read `TEXTURE`, the screen
@@ -8,11 +8,12 @@ texture, or a chosen image (`source/image`). `(filter)` entries read a
 source layer or, through a tap, a generated layer, and sample it at
 neighbor offsets.
 
-Filter offsets are in texels for layers added in v0.3: `box_blur` `radius`
+New filter layers use texel offsets for `box_blur` `radius`
 (`0` to `8`), `chromatic_split` `offset` (`0` to `8`), `outline` `thickness`
-(`0.5` to `8`), `pixelate` `cell_size` (`1` to `64`) and `slope_light`
-`radius` (`0.5` to `16`). Layers saved before v0.3 keep UV units and their
-old ranges. `dither` has no offset. `disintegrate` uses UV displacement.
+(`0.5` to `8`), `pixelate` `cell_size` (`1` to `64`), `slope_light`
+`radius` (`0.5` to `16`) and `sprite_glow` `radius` (`1` to `5`). Layers
+saved before v0.3 keep UV units and their old ranges. `dither` has no
+offset. `disintegrate` uses UV displacement.
 Details: `docs/USAGE.md` Filter units.
 
 `source/texture` and `source/screen` carry a coord block, like `source/image`:
@@ -69,6 +70,7 @@ godot --headless --path . -s res://tests/print_roster.gd
 | `filter/outline` | `outline` | (color) -> color (filter) | alpha edge detection via 4-neighbor max difference, standard sprite outline technique. |
 | `filter/pixelate` | `pixelate` | (color) -> color (filter) | grid snapping / spatial quantization, standard pixelation construction. |
 | `filter/slope_light` | `slope_light` | (color) -> field (filter) | Central-difference gradient of the input luminance, lit by a dot product with a light direction, standard construction. Luminance weights 0.299, 0.587, 0.114 (ITU-R BT.601). |
+| `filter/sprite_glow` | `sprite_glow` | (color) -> color (filter) | Own construction by GoShade Turbo (2026-12-22), based on the approved Sprite Glow study. Gaussian weighting of alpha and distance to covered cells form the glow and rim behind the source. |
 | `generative/cell_borders` | `cell_borders` | () -> field (generator) | Two-pass exact Euclidean distance to Voronoi edges over a jittered grid, per Inigo Quilez, "Voronoi Edges" (improved/exact version), https://iquilezles.org/articles/voronoilines/: pass one finds the nearest feature point, pass two takes the minimum distance from p to the perpendicular bisector plane between that nearest point and every other feature point within a wider neighborhood. Ported to this project's own generative/hash() in place of the article's hash2(), and to this project's own coordinate and loop-variable naming; the bisector-distance math is unchanged. |
 | `generative/cell_borders_edge_warp` | `cell_borders_edge_warp` | () -> field (generator) | Edge distance from generative/cell_borders (Inigo Quilez, "Voronoi Edges"), displaced by a two-channel simplex noise domain warp whose amplitude is 1 - smoothstep(0, edge_band, unwarped edge distance). Gating the warp by the field's own unwarped value, so the displacement is confined to a band around the cracks, is an own construction, handwritten by kidsmeal (GoShade Turbo, 2026-09-16). |
 | `generative/cell_borders_round` | `cell_borders_round` | () -> field (generator) | Two-pass exact Euclidean distance to Voronoi edges over a jittered grid, per Inigo Quilez, "Voronoi Edges" (improved/exact version), https://iquilezles.org/articles/voronoilines/, with the second pass's min() replaced by the polynomial smooth minimum from Inigo Quilez, "Smooth minimum", https://iquilezles.org/articles/smin/. The smooth minimum can dip below the true minimum near corners, so the result is clamped at 0. Ported to this project's own generative/hash() in place of the article's hash2(), and to this project's own coordinate and loop-variable naming; the bisector-distance math is unchanged. The substitution of smin for min in pass two, the roundness parameter, and the clamp at 0 are this project's own combination. |
