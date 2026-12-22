@@ -156,7 +156,53 @@ The original stack adds a constant color to the sprite and replaces output alpha
 | B Bright rim | 3 | 0.55 | 0.94 | 0 |
 | C Pulse | 5 | 0.88 | 0.52 | 0.68 |
 
-Shared controls include RGBA `(1,0.85,0.4,1)` and pulse frequency `0.5 Hz`. The Godot prototype uses up to `121` neighboring samples. Optimize and verify in GST before shipping.
+Shared controls include RGBA `(1,0.85,0.4,1)` and pulse frequency `0.5 Hz`.
+
+### Sprite Glow GPU verification
+
+`tests/run_free_sprite_render_checks.gd` compared preview and standalone
+export against the Glow appendix of `FREE_SPRITE_RECIPES_reviewed.md`.
+Both paths had maximum RGBA error `0/255` on every pair below.
+
+- Inputs used the Disintegrate image above plus an empty image and a
+  version with an opaque rectangle touching the upper left corner.
+- A, B, C and C with radius `1` ran at `0`, `0.5` and `1` seconds. A and B
+  stayed byte-identical. C changed at both later times. Empty and clipped
+  checks used C. Each case ran in texel and reloaded UV mode.
+- The fixture replaces `TIME` with `frozen_time`. Only UV captures replace
+  `TEXTURE_PIXEL_SIZE` with `vec2(1.0/128.0)` and use radius in grid cells.
+- A separate `4.6.2` Compatibility probe enlarged an unpadded `1 × 16`
+  texture to `96 × 64`. Its maximum error was `20/255` at C's peak.
+  The `2 × 16` control matched exactly. For a single source column,
+  `GST_TEXEL` uses `fwidth(UV)`, so scaling can change the texel grid.
+  This input cannot fit the required padding.
+
+Median frame time in microseconds, GST / reference. Hardware and engine
+builds match the Disintegrate table. Other GPUs and Android are unverified.
+
+| Godot | Compatibility | Mobile | Forward+ |
+|---|---:|---:|---:|
+| `4.4` | `719.5 / 798.5` | `688 / 773` | `683 / 766` |
+| `4.6.2` | `676.5 / 767` | `678 / 757` | `683 / 760` |
+| `4.7` | `669.5 / 747` | `680 / 758` | `684 / 763` |
+
+- The benchmark renders `320` copies of the padded sprite at native size
+  in one `1920 × 1024` viewport. Both paths run texel C with the same
+  `120` animation times at `1/60 s` intervals. VSync and FPS caps are off.
+- Each pair starts with the reference except the second pair. Each run
+  discards `120` frames and measures `600` consecutive `frame_post_draw`
+  intervals using `Time.get_ticks_usec()`. The comparison pools all
+  `1,800` intervals per path. These are wall times including CPU work.
+  The same reference draw list at quarter area took `457–574 µs`.
+- On `4.6.2` Compatibility the initial fixed loop lost `784 / 749 µs`.
+  The revised loop bounds each row to the glow disk and adjacent rim
+  cells. It compares squared rim distances before taking one square root.
+- Calculated at exact texel centers, C skips `72`, `52` and `52` of the
+  reference's `121` loop reads per nonopaque pixel at the three frozen
+  times. Count offsets with `x² + y² < width²` in the `11 × 11` grid.
+  All rim candidates lie inside C's disk at these times. Both paths keep
+  the base read and skip the loop on opaque pixels. These counts describe
+  the equations. GPU texture transactions were not measured.
 
 ## Sprite materials
 

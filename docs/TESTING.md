@@ -58,6 +58,24 @@ godot --path . --rendering-method gl_compatibility -s res://tests/run_free_sprit
 - See the Disintegrate results in `docs/dev/SHADER_PARAMETERS.md` for
   the inputs and engine matrix.
 
+Independent Sprite Glow comparison and benchmark in a GPU session
+
+```bash
+godot --path . --rendering-method gl_compatibility --disable-vsync --resolution 320x200 -s res://tests/run_free_sprite_render_checks.gd -- --recipe sprite_glow
+```
+
+- Run each renderer separately with no FPS cap. Repeat with `mobile` and
+  `forward_plus`. Append `--write-screenshots` for exported frames under
+  `user://glow_<unit>_<input>_r<radius>_<step>.png`.
+- The Disintegrate capture controls and path indices apply. Preview and
+  export must each match `tests/fixtures/free_sprite/glow_reference.gdshader`
+  within `1/255` per channel. Only the UV comparison substitutes a normalized
+  `128 × 128` grid and supplies the equivalent radius in cells.
+- Require `FREE_SPRITE sprite_glow pixels PASS`, `GLOW_BENCH pooled` ending
+  in `PASS` and exit `0`. The GST median across `1,800` frames must be at most
+  the reference median. See `docs/dev/SHADER_PARAMETERS.md` for the workload
+  and the separate quarter-area control.
+
 Tap probe render (GPU probe runner; ramp edge texels and tap functions in
 three coord spaces):
 

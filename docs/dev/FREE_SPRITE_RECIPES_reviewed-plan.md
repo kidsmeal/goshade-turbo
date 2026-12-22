@@ -34,8 +34,8 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 - Golden capture: `godot --headless --path . -s res://tests/capture_codegen_golden.gd`; accept only the new fixtures, with existing fixtures byte-identical.
 - Roster generation: `godot --headless --path . -s res://tests/print_roster.gd`; update the table and citations in `docs/LIBRARY.md`.
 - Existing GPU regressions: `godot --path . --rendering-method gl_compatibility -s res://tests/run_render_checks.gd` and `godot --path . --rendering-method gl_compatibility -s res://tests/run_export_render_checks.gd`.
-- New independent GPU checks: `godot --path . --rendering-method gl_compatibility -s res://tests/run_free_sprite_render_checks.gd -- --recipe disintegrate` or `--recipe sprite_glow`.
-- Glow benchmark: same new runner with `-- --recipe sprite_glow --benchmark`.
+- New independent GPU checks: `godot --path . --rendering-method gl_compatibility -s res://tests/run_free_sprite_render_checks.gd -- --recipe disintegrate`.
+- Glow pixels and benchmark together: `godot --path . --rendering-method gl_compatibility --disable-vsync --resolution 320x200 -s res://tests/run_free_sprite_render_checks.gd -- --recipe sprite_glow`.
 - Editor: set `GST_EDITOR_SMOKE` to `free_sprite_disintegrate` or `free_sprite_glow`, then `godot --editor --path .`.
 - Repeat full headless suite on `4.4`, `4.6.2`, `4.7`; repeat GPU checks with `gl_compatibility`, `mobile`, `forward_plus` on available hardware. Record engine build, driver, GPU and gaps.
 
@@ -160,11 +160,12 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 
 ## Phase 5: Sprite Glow independent render and performance proof
 
-**Status:** pending
+**Status:** committed
 
 **Goal:** Verify Glow pixels and measured performance against the approved reference.
 
 **Files:**
+- `addons/goshade_turbo/library/filter/sprite_glow.tres`, `tests/fixtures/codegen_golden/recipes__sprite_glow.txt`, `tests/fixtures/codegen_golden/stacks__ref_filter_sprite_glow.txt`, `tests/test_free_sprite_glow.gd`
 - Create `tests/fixtures/free_sprite/glow_reference.gdshader`.
 - Modify `tests/run_free_sprite_render_checks.gd`.
 - Modify `docs/TESTING.md`, `docs/dev/SHADER_PARAMETERS.md`.
@@ -189,6 +190,7 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 **Goal:** Verify the Sprite Glow workflow and document both recipes' final acceptance matrix.
 
 **Files:**
+- `docs/canon/testing.md`
 - Create `tests/gst_editor_free_sprite_glow_smoke.gd`.
 - Modify `tests/gst_editor_smoke.gd`.
 - Modify `docs/USAGE.md`, `docs/TESTING.md`, `docs/dev/EDITOR_SMOKE.md`, `docs/dev/SHADER_PARAMETERS.md`.

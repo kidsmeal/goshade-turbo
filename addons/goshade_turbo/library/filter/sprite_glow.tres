@@ -79,28 +79,36 @@ vec2 gst_pixel = GST_UV / gst_cell;
 float gst_wave = 1.0 - GST_PARAM(pulse_depth) * (1.0 - GST_PARAM(pulse_level));
 float gst_width = max(gst_radius_cells * mix(0.72, 1.0, gst_wave), 0.0001);
 float gst_sum = 0.0;
-float gst_d = 6.0;
+float gst_d2 = 36.0;
+vec2 gst_origin = floor(gst_pixel) + 0.5;
+vec2 gst_shift = gst_origin - gst_pixel;
 if (gst_base.a < 1.0) {
-	for (int gst_y = -5; gst_y <= 5; gst_y++) {
-		for (int gst_x = -5; gst_x <= 5; gst_x++) {
-			vec2 gst_center = floor(gst_pixel) + 0.5 + vec2(float(gst_x), float(gst_y));
-			vec2 gst_delta = gst_center - gst_pixel;
+	// Centers shift by at most half a cell. Only adjacent cells can reach the rim.
+	int gst_limit = int(clamp(gst_width + abs(gst_shift.y), 1.0, 5.0));
+	for (int gst_y = -gst_limit; gst_y <= gst_limit; gst_y++) {
+		float gst_row = float(gst_y) + gst_shift.y;
+		float gst_half = sqrt(max(gst_width * gst_width - gst_row * gst_row, 0.0));
+		int gst_span = min(5, max(int(gst_half + abs(gst_shift.x)), abs(gst_y) <= 1 ? 1 : 0));
+		for (int gst_x = -gst_span; gst_x <= gst_span; gst_x++) {
+			vec2 gst_step = vec2(float(gst_x), float(gst_y));
+			vec2 gst_delta = gst_shift + gst_step;
 			vec2 gst_offset = gst_delta / gst_width;
 			float gst_r2 = dot(gst_offset, gst_offset);
-			float gst_dist = length(max(abs(gst_delta) - 0.5, vec2(0.0)));
-			if (gst_r2 >= 1.0 && gst_dist >= 0.72) {
+			vec2 gst_gap = max(abs(gst_delta) - 0.5, vec2(0.0));
+			float gst_dist2 = dot(gst_gap, gst_gap);
+			if (gst_r2 >= 1.0 && gst_dist2 >= 0.72 * 0.72) {
 				continue;
 			}
-			float gst_mask = GST_SAMPLE(gst_center * gst_cell).a;
+			float gst_mask = GST_SAMPLE((gst_origin + gst_step) * gst_cell).a;
 			gst_sum += gst_mask * exp(-4.2 * gst_r2) * (1.0 - smoothstep(0.75, 1.0, gst_r2));
 			if (gst_mask > 0.5) {
-				gst_d = min(gst_d, gst_dist);
+				gst_d2 = min(gst_d2, gst_dist2);
 			}
 		}
 	}
 }
 float gst_soft = min(1.0, gst_sum * 3.4 / (gst_width * gst_width));
-float gst_edge = GST_PARAM(rim) * (1.0 - smoothstep(0.05, 0.72, gst_d));
+float gst_edge = GST_PARAM(rim) * (1.0 - smoothstep(0.05, 0.72, sqrt(gst_d2)));
 vec3 gst_light = mix(GST_PARAM(glow_color).rgb, vec3(1.0), gst_edge * 0.65);
 float gst_behind = clamp((gst_soft * GST_PARAM(intensity) + gst_edge) * gst_wave, 0.0, 1.0) * GST_PARAM(glow_color).a * (1.0 - gst_base.a);
 float gst_alpha = gst_base.a + gst_behind;
