@@ -72,7 +72,7 @@ Source files per phase: phase 1: 4 scripts plus 1 manifest; phase 2: 2; phase 3:
 **Wires:** `GSTPreview.bind_animation` exposes existing transport and initializes the material through `advance(0.0)`.
 
 ## Phase 3: Render and editor verification
-**Status:** pending
+**Status:** committed
 **Goal:** Prove time control on real shader renders and actual editor controls.
 **Files:**
 - `tests/run_export_render_checks.gd`

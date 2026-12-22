@@ -102,6 +102,7 @@ func run(plugin: EditorPlugin) -> void:
 	panel.get_stack_list().select_layer(phase.id)
 	await plugin.get_tree().process_frame
 	await _preview_checks(panel, phase)
+	await _timer_checks(panel)
 	_check("scene", scene.get_history_count() == count)
 	_finish(plugin)
 
@@ -463,6 +464,89 @@ func _preview_checks(panel: GSTMainPanel, phase: GSTLayer) -> void:
 	doc.undo_redo.undo()
 	await panel.get_tree().process_frame
 	preview._interact.button_pressed = false
+
+
+func _timer_checks(panel: GSTMainPanel) -> void:
+	var preview: GSTPreview = panel.get_preview()
+	var section: GSTAnimationSection = panel.get_node("%AnimationSection")
+	var heading: Button = section.get_node("%Heading")
+	var clock_doc: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
+	var clock: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/clock")
+	panel.get_stack_list().add_layer_by_entry_id("color/palette")
+	await panel.get_tree().process_frame
+	_check("clock_transport", preview._toolbar.is_visible_in_tree() and heading.text == "Animation (0)" and clock.animation.is_empty())
+	await _playback(panel, "clock", 0.637)
+	var doc: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
+	# The palette repeats at 1. A binary field would map both endpoints to the same color.
+	var phase: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/diagonal_phase")
+	panel.get_stack_list().add_layer_by_entry_id("color/palette")
+	panel.get_stack_list().select_layer(phase.id)
+	await panel.get_tree().process_frame
+	_check("static", not preview._toolbar.visible)
+	var movement: EditorProperty = _column.find_coord_editor_property(&"scroll")
+	_check("movement_control", movement != null and not movement.is_read_only())
+	if movement == null:
+		return
+	movement.emit_changed(&"scroll", Vector2(-0.17, 0))
+	_check("scroll_transport", preview._toolbar.visible and heading.text == "Animation (0)" and phase.animation.is_empty())
+	await _playback(panel, "scroll", 1.393)
+	var full: String = doc.material.shader.code
+	# Clear the previous value so a missed first write cannot pass on a cached uniform.
+	doc.material.set_shader_parameter("gst_anim_time", -1.0)
+	panel.get_layer_menu().get_popup().id_pressed.emit(0)
+	_check("diagnostic_first", panel.get_preview_layer_id() == phase.id and doc.material.shader.code != full and _held(doc, 1.393))
+	await panel.get_tree().process_frame
+	doc.material.set_shader_parameter("gst_anim_time", -1.0)
+	panel.get_return_to_effect_button().pressed.emit()
+	_check("full_first", panel.get_preview_layer_id() == &"" and doc.material.shader.code == full and _held(doc, 1.393))
+	clock_doc.material.set_shader_parameter("gst_anim_time", -1.0)
+	panel.get_tab_bar().current_tab = panel.get_tab_index(clock_doc)
+	_check("clock_tab", preview._pause.button_pressed and _held(clock_doc, 0.637))
+	doc.material.set_shader_parameter("gst_anim_time", -1.0)
+	panel.get_tab_bar().current_tab = panel.get_tab_index(doc)
+	_check("scroll_tab", preview._pause.button_pressed and _held(doc, 1.393))
+	await panel.get_tree().process_frame
+	_column.find_coord_editor_property(&"scroll").emit_changed(&"scroll", Vector2.ZERO)
+	_check("zero_edit", not preview._toolbar.visible and not doc.preview_animation.paused and doc.preview_animation.seconds == 0.0)
+	doc.undo_redo.undo()
+	_check("zero_undo", preview._toolbar.visible and phase.coord.scroll.x < 0 and doc.material.get_shader_parameter("gst_anim_time") == 0.0)
+	doc.undo_redo.redo()
+	_check("zero_redo", not preview._toolbar.visible and phase.coord.scroll == Vector2.ZERO and not doc.preview_animation.uses_time)
+
+
+func _held(doc: GSTDocument, seconds: float) -> bool:
+	var value: Variant = doc.material.get_shader_parameter("gst_anim_time")
+	return doc.preview_animation.paused and value != null and is_equal_approx(value, seconds)
+
+
+func _playback(panel: GSTMainPanel, source: String, seconds: float) -> void:
+	var doc: GSTDocument = panel.get_active_document()
+	var preview: GSTPreview = panel.get_preview()
+	preview._interact.button_pressed = true
+	_check(source + "_controls", preview._pause.is_visible_in_tree() and preview._scrub.is_visible_in_tree())
+	preview._pause.button_pressed = true
+	var stopped: float = doc.preview_animation.seconds
+	await panel.get_tree().create_timer(0.12).timeout
+	_check(source + "_pause", preview._pause.text == "Resume" and _held(doc, stopped))
+	var warning: bool = false
+	for label: Label in preview._toolbar.find_children("*", "Label", true, false):
+		warning = warning or label.text.contains("keep running on engine time")
+	_check(source + "_warning_removed", not warning)
+	preview._scrub.value = seconds
+	await panel.get_tree().process_frame
+	await panel.get_tree().process_frame
+	_check(source + "_scrub", _held(doc, seconds))
+	var paused: Image = preview.get_viewport_image()
+	await panel.get_tree().create_timer(0.12).timeout
+	_check(source + "_held_pixels", paused.get_data() == preview.get_viewport_image().get_data())
+	preview._pause.button_pressed = false
+	await panel.get_tree().create_timer(0.12).timeout
+	_check(source + "_resume", preview._pause.text == "Pause" and doc.material.get_shader_parameter("gst_anim_time") > seconds)
+	_check(source + "_resumed_pixels", paused.get_data() != preview.get_viewport_image().get_data())
+	preview._scrub.value = seconds
+	await panel.get_tree().process_frame
+	await panel.get_tree().process_frame
+	_check(source + "_restore", _held(doc, seconds) and paused.get_data() == preview.get_viewport_image().get_data())
 
 
 func _drag(preview: GSTPreview, start: Vector2, end: Vector2) -> void:

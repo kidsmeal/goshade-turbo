@@ -5830,3 +5830,25 @@ Release checklist:
 
 - Forward+ editor runs on Godot `4.4`, `4.6.2` and `4.7` each reported `SMOKE SUMMARY pass=93 fail=0` for `ui_animation` and `SMOKE SUMMARY pass=17 fail=0` for `ui_animation_export`.
 - The export counts use the corrected `4.4` and `4.7` reruns. Compatibility and Mobile coverage in `docs/TESTING.md` applies to GPU runners only.
+
+## Shared timer verification
+
+- Godot `4.4.stable.official.4c311cbee`, `4.6.2.stable.official.71f334935` and `4.7.stable.official.5b4e0cb0f` ran serially on an NVIDIA GeForce RTX 5070 Ti Laptop GPU.
+- Each isolated copy included the shared timer changes. Paused Disintegrate tests used the tracked baseline and excluded the untracked test. Each editor selector used a separate copy and fresh `APPDATA` and `LOCALAPPDATA`.
+- All listed final runs exited `0`. No shader or script errors. Godot `4.4` import repeated the baseline `editor/progress_dialog.cpp` task errors.
+
+| Command | Versions | Result per run |
+|---|---|---|
+| `godot --headless --path . --import` | all | exit `0` |
+| `godot --headless --path . -s res://tests/run_codegen_tests.gd` | all | `GST tests: 50 file(s), 596 test method(s), 0 failure(s)` |
+| `godot --path . --rendering-driver opengl3 -s res://tests/run_export_render_checks.gd` | all | `run_export_render_checks: PASS, 123 case(s)` |
+| `godot --path . --rendering-driver opengl3 -s res://tests/run_recipe_motion_checks.gd` | all | `RECIPE_MOTION SUMMARY PASS` |
+| `$env:GST_EDITOR_SMOKE = "ui_animation"` then `godot --path . --editor --quit-after 1600` | all, Forward+ | `SMOKE SUMMARY pass=178 fail=0` |
+| `$env:GST_EDITOR_SMOKE = "ui_animation_export"` then `godot --path . --editor --quit-after 1600` | all, Forward+ | `SMOKE SUMMARY pass=31 fail=0` |
+
+- Both GPU commands also passed on `4.6.2` with `--rendering-method mobile` and `--rendering-method forward_plus` in place of `--rendering-driver opengl3`. The editor selectors cleared `GST_EDITOR_SMOKE` after each run.
+- Exported Clock, negative scroll, nested tap, Time, idle and combined cases held identical pixels across elapsed time. Scrubbing from `0.637` to `1.393` seconds changed pixels. Returning to `0.637` restored them. The combined case checked Clock alpha and the scrolling Time-driven band against separate expected values.
+- Default exports moved. Saving a paused override and re-exporting cleared it and restored movement. Shipped `sprite_foil` and `sprite_opal` used the uniform directly at `1`, `30` and `120` seconds.
+- Editor checks covered pause, scrub and resumed pixels without a warning or new bindings. Tab switches and diagnostic preview transitions restored paused seconds before drawing. Editing Movement speed to zero reset playback. Undo and redo restored and removed the controls.
+- Reopening the exported shader started at `0` and advanced independently while the original document stayed paused. The export wrote no helper.
+- One `4.7` export editor run printed `SMOKE SUMMARY pass=31 fail=0` then exited `-1073741819`. A fresh isolated retry of the same selector printed the same summary and exited `0`. The shutdown failure remains unexplained.

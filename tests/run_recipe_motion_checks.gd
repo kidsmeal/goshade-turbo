@@ -54,11 +54,19 @@ func _run() -> void:
 			var baseline: Image = await _render(stack, time)
 			var render_errors: Array[String] = GSTRenderAssert.check(baseline)
 			_check(render_errors.is_empty(), recipe + " rendered", "time=%s errors=%s" % [time, render_errors])
+			await create_timer(0.12).timeout
 			var repeat: Image = await _render(stack, time)
 			_check(_difference(baseline, repeat) <= 0.00001, recipe + " deterministic", "time=%s" % time)
-			var later: Image = await _render(stack, time + 0.5)
+			var later: Image = await _render(stack, time + 0.613)
 			var motion: float = _difference(baseline, later)
 			_check(motion > 0.0005, recipe + " motion", "time=%s mean_rgb_delta=%f" % [time, motion])
+			var restored: Image = await _render(stack, time)
+			_check(restored.get_data() == baseline.get_data(), recipe + " scrub back", str(time))
+			var running: Image = await _render(stack, -1.0)
+			await create_timer(0.613).timeout
+			var resumed: Image = await _render(stack, -1.0)
+			var live_motion: float = _difference(running, resumed)
+			_check(live_motion > 0.0005, recipe + " resumed", "time=%s mean_rgb_delta=%f" % [time, live_motion])
 			var position: Vector2 = gradient.coord.offset
 			gradient.coord.offset.x += 0.2
 			var moved: Image = await _render(stack, time)
@@ -86,7 +94,7 @@ func _render(stack: GSTStack, time: float) -> Image:
 	if not result.ok():
 		_check(false, "compile", result.error)
 		return null
-	_material.shader.code = result.code.replace("TIME", "%.3f" % time)
+	_material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, time)
 	for frame: int in range(4):
 		await process_frame
 	return _viewport.get_texture().get_image()

@@ -131,13 +131,44 @@ func run(plugin: EditorPlugin) -> void:
 	panel.hide_export_dialog(false)
 	await panel._on_export_file_selected(path)
 	_check("stale", doc.operation_messages.Export.contains("Detach the helper") and doc.operation_messages.Export.contains("Manual inputs") and FileAccess.file_exists(helper))
+	var timer_stem: String = stem + "_timer"
+	await _timer_export(panel, timer_stem, option)
 	# EditorFileSystem queues script reads after update_file.
 	for frame: int in range(15):
 		await plugin.get_tree().process_frame
-	for suffix: String in [".tres", ".gdshader", "_material.tres", "_animation.gd", "_animation.gd.uid", ".gdshader.uid"]:
-		if FileAccess.file_exists(stem + suffix):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(stem + suffix))
+	for base: String in [stem, timer_stem]:
+		for suffix: String in [".tres", ".gdshader", "_material.tres", "_animation.gd", "_animation.gd.uid", ".gdshader.uid"]:
+			if FileAccess.file_exists(base + suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(base + suffix))
 	_finish(plugin)
+
+
+func _timer_export(panel: GSTMainPanel, stem: String, option: CheckBox) -> void:
+	# Selecting the Apply target can switch the editor to 2D. Hidden panels do not advance.
+	EditorInterface.set_main_screen_editor("GoShade Turbo")
+	await panel.open_recipe("sprite_foil")
+	var doc: GSTDocument = panel.get_active_document()
+	var clock: GSTLayer = panel.get_stack_list().add_layer_by_entry_id("generative/clock")
+	var preview: GSTPreview = panel.get_preview()
+	preview._interact.button_pressed = true
+	preview._scrub.value = 1.393
+	await panel.get_tree().process_frame
+	await panel.get_tree().process_frame
+	var path: String = stem + ".gdshader"
+	panel._on_export_pressed()
+	_check("timer_dialog", not option.visible and doc.preview_animation.paused and panel.is_visible_in_tree())
+	_check("timer_before_export", is_equal_approx(doc.material.get_shader_parameter("gst_anim_time"), 1.393))
+	panel.hide_export_dialog(false)
+	await panel._on_export_file_selected(path)
+	var material_path: String = stem + "_material.tres"
+	_check("timer_files", FileAccess.file_exists(material_path) and not FileAccess.file_exists(stem + "_animation.gd") and not FileAccess.get_file_as_string(material_path).contains("shader_parameter/gst_anim_time"))
+	await panel.reopen_shader_path(path)
+	var other: GSTDocument = panel.get_active_document()
+	_check("timer_reopen", other != doc and GSTStackOps.find_layer(other.stack, clock.id).entry == "generative/clock" and GSTAnimationSection.binding_rows(other.stack).is_empty())
+	_check("timer_fresh", preview._toolbar.visible and not other.preview_animation.paused and other.material.get_shader_parameter("gst_anim_time") == 0.0)
+	await panel.get_tree().create_timer(0.12).timeout
+	_check("timer_running", other.material.get_shader_parameter("gst_anim_time") > 0.0)
+	_check("timer_inactive", is_equal_approx(doc.material.get_shader_parameter("gst_anim_time"), 1.393))
 
 
 func _write(path: String, text: String) -> void:

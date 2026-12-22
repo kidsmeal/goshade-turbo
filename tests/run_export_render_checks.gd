@@ -93,6 +93,11 @@ func _run() -> void:
 	var case_count: int = 0
 	var preview_image: Texture2D = load(PREVIEW_IMAGE_PATH) as Texture2D
 
+	for source: String in ["clock", "scroll", "nested", "time", "idle", "combined"]:
+		case_count += 1
+		if not await _timer_case(source, library, preview_image):
+			all_passed = false
+
 	for mode: String in ["time", "manual", "interactive", "mixed"]:
 		case_count += 1
 		if not await _run_case("animation_" + mode, RECIPE_DIR + "/sprite_classic_holographic.tres", library, preview_image, Color.WHITE, false, mode):
@@ -291,6 +296,97 @@ func _run_editor_save_case(stack_path: String, library: GSTLibrary) -> bool:
 	if remaining != 0:
 		reasons.append("%d non-texture shader_parameter/ line(s) remain after re-export" % remaining)
 	print("EXPORT_RENDER %s %s filled=%d saved_lines=%d remaining=%d %s" % [case_name, "PASS" if reasons.is_empty() else "FAIL", filled, saved_lines, remaining, reasons])
+	return reasons.is_empty()
+
+
+func _timer_stack(source: String, library: GSTLibrary) -> GSTStack:
+	var stack: GSTStack = GSTStack.new()
+	if source == "nested":
+		stack = _tap_nested_stack(&"uv", 0.03, 0.012)
+		stack.layers[0].coord.scroll = Vector2(-0.17, 0.0)
+		return stack
+	if source in ["clock", "combined"]:
+		var clock: GSTLayer = GSTStackOps.add_layer(stack, "generative/clock", GSTLayer.Kind.FIELD)
+		clock.params["wave"] = 0
+		if source == "clock":
+			stack.output_color = clock.id
+			return stack
+		stack.output_alpha = clock.id
+	var phase: GSTLayer = GSTStackOps.add_layer(stack, "generative/diagonal_phase", GSTLayer.Kind.FIELD, true)
+	phase.manifest = library.get_entry(phase.entry)
+	stack.output_color = phase.id
+	if source in ["scroll", "combined"]:
+		phase.coord.scroll = Vector2(-0.17, 0.0)
+	if source in ["time", "combined"]:
+		phase.animation["phase_offset"] = GSTAnimation.defaults(phase, "phase_offset", "time")
+	if source == "idle":
+		phase.animation["phase_offset"] = GSTAnimation.defaults(phase, "phase_offset", "mouse_position")
+		phase.animation.phase_offset.idle = true
+	return stack
+
+
+func _timer_frame(view: SubViewport) -> Image:
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	return view.get_texture().get_image()
+
+
+func _timer_case(source: String, library: GSTLibrary, texture: Texture2D) -> bool:
+	var stack: GSTStack = _timer_stack(source, library)
+	var stem: String = "timer_" + source
+	var reasons: Array[String] = []
+	var material: ShaderMaterial = _export_material(stack, library, stem, reasons)
+	if material == null:
+		_print_case(stem, false, -1, reasons)
+		return false
+	var key: StringName = GSTUniformNames.ANIMATION_TIME
+	var view: SubViewport = _build_export_viewport(texture, material, Color.WHITE)
+	root.add_child(view)
+	var first: Image = await _timer_frame(view)
+	await create_timer(0.12).timeout
+	var running: Image = await _timer_frame(view)
+	if first.get_data() == running.get_data():
+		reasons.append("default export did not move")
+	var early: float = 0.637
+	material.set_shader_parameter(key, early)
+	var paused: Image = await _timer_frame(view)
+	await create_timer(0.12).timeout
+	var held: Image = await _timer_frame(view)
+	if paused.get_data() != held.get_data():
+		reasons.append("paused pixels changed")
+	material.set_shader_parameter(key, 1.393)
+	var later: Image = await _timer_frame(view)
+	if paused.get_data() == later.get_data():
+		reasons.append("scrub did not move")
+	if source == "combined":
+		# Clock controls alpha. The diagonal phase advances by 0.5 - 2 * 0.17 cycles/s.
+		for seconds: float in [early, 1.393]:
+			var sample: Color = (paused if seconds == early else later).get_pixel(0, 0)
+			var alpha: float = seconds * 0.5
+			var band: float = 2.0 / VIEWPORT_SIZE.x + seconds * 0.16
+			if absf(sample.a - alpha) > 0.01 or absf(sample.r - band * alpha) > 0.01:
+				reasons.append("combined at %s expected band=%s alpha=%s got %s" % [seconds, band, alpha, sample])
+	material.set_shader_parameter(key, early)
+	var restored: Image = await _timer_frame(view)
+	if paused.get_data() != restored.get_data():
+		reasons.append("scrub back differed")
+	view.queue_free()
+	var path: String = GSTExportMaterial.material_path(EXPORT_DIR + "/" + stem + ".gdshader")
+	if ResourceSaver.save(material, path) != OK or not FileAccess.get_file_as_string(path).contains("shader_parameter/gst_anim_time"):
+		reasons.append("override not saved")
+	var fresh: ShaderMaterial = _export_material(stack, library, stem, reasons)
+	if fresh != null:
+		if FileAccess.get_file_as_string(path).contains("shader_parameter/gst_anim_time"):
+			reasons.append("override survived re-export")
+		view = _build_export_viewport(texture, fresh, Color.WHITE)
+		root.add_child(view)
+		first = await _timer_frame(view)
+		await create_timer(0.12).timeout
+		running = await _timer_frame(view)
+		if first.get_data() == running.get_data():
+			reasons.append("re-export did not resume")
+		view.queue_free()
+	_print_case(stem, reasons.is_empty(), _compare(paused, held).max_delta, reasons)
 	return reasons.is_empty()
 
 
