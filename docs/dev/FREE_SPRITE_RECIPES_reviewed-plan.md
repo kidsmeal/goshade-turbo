@@ -185,7 +185,7 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 
 ## Phase 6: Sprite Glow editor and final regression proof
 
-**Status:** pending
+**Status:** committed
 
 **Goal:** Verify the Sprite Glow workflow and document both recipes' final acceptance matrix.
 

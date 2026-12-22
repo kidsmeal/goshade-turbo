@@ -21,6 +21,8 @@ Commands: `docs/TESTING.md`.
 - Pre-v0.3 exports in `tests/fixtures/pre_v0_3_exports/*.txt` are the real input for the older-export and schema `3` byte-identical checks. (plan P5)
 
 ## Rendered checks
+- Run `tests/run_free_sprite_render_checks.gd` in a GPU session. Require exit `0` and `FREE_SPRITE disintegrate PASS` for Disintegrate. For `-- --recipe sprite_glow`, pass `--disable-vsync --resolution 320x200` before `-s` with no FPS cap. Require `FREE_SPRITE sprite_glow pixels PASS` and `GLOW_BENCH pooled` ending in `PASS`. (`docs/TESTING.md`)
+- Sprite Glow compares preview and standalone export against `tests/fixtures/free_sprite/glow_reference.gdshader` within `1/255` per RGBA channel. Its median over `3` pooled runs of `600` frames after `120` warmup frames each must be no higher than the reference median. (`docs/dev/SHADER_PARAMETERS.md`)
 - `tests/run_free_sprite_render_checks.gd -- --recipe disintegrate` compares preview and standalone export to the independent shader in `tests/fixtures/free_sprite/disintegrate_reference.gdshader`. Each RGBA channel must match within `1/255` at all `97` positions in both directions. Equal progress must reproduce identical bytes on each path. (`docs/TESTING.md`)
 - Runner: `tests/run_render_checks.gd`, needs a GPU and display session. `--headless` cannot read back pixels. (`docs/TESTING.md`, `PLAN.md` verified engine facts)
 - Pass criteria per stack: no NaN or inf pixel, alpha within `[0, 1]`, output not uniformly one value. (`DESIGN.md` release checklist, `tests/gst_render_assert.gd`)

@@ -118,6 +118,18 @@ editor, prints `SMOKE <item> PASS|FAIL` lines and quits:
 GST_EDITOR_SMOKE=ui_apply godot --editor --path .
 ```
 
+Sprite Glow editor smoke in a GPU session
+
+```bash
+GST_EDITOR_SMOKE=free_sprite_glow godot --editor --path .
+```
+
+- Use fresh editor data. Require one enabled button each for Glow, Dissolve,
+  Disintegrate and Sprite Glow. Check for `SMOKE Sprite Glow PASS` and
+  `SMOKE frequency PASS` before accepting `fail=0` and exit `0`.
+- The selector edits all six filter parameters and the Time pulse speed.
+  It checks the saved stack, exported material and reopened shader header.
+
 Disintegrate editor smoke in a GPU session
 
 ```bash

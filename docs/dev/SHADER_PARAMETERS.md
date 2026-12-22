@@ -1,6 +1,6 @@
 # GST recipe parameter tracker
 
-The `33` remaining prototype selections need GST conversion. The `7` approved bundled recipes already render through GST. A prototype default describes the Godot study. Proposed controls still need wiring or a default decision. Keep this table current when approving a look or changing a control.
+The `31` remaining prototype selections need GST conversion. The `9` approved bundled recipes already render through GST. A prototype default describes the Godot study. Proposed controls still need wiring or a default decision. Keep this table current when approving a look or changing a control.
 
 ## Approved first release split
 
@@ -8,7 +8,7 @@ All `40` selections are approved visually. The owner approved the `20` free and 
 
 | Category | Free recipes | Paid pack | Selected | Default preview target |
 |---|---|---|---:|---|
-| Sprite | Outline, Glow, Hologram, Classic Holographic, Disintegrate | Aura Quartz, Iridescent, Prism Foil, Quantum Circuit, Void Glitch, Cotton Candy, Gold Foil, Metallic, Pearl, Galactic, Liquid Dissolve, Sparkle, Scales, Clover, Dot Matrix | 20 | Animated character |
+| Sprite | Outline, Sprite Glow, Hologram, Classic Holographic, Disintegrate | Aura Quartz, Iridescent, Prism Foil, Quantum Circuit, Void Glitch, Cotton Candy, Gold Foil, Metallic, Pearl, Galactic, Liquid Dissolve, Sparkle, Scales, Clover, Dot Matrix | 20 | Animated character |
 | Text | Wave Text, Text Reveal, Neon | Bismuth, LCD | 5 | Editable label |
 | UI | Liquid Fill, Skill Cooldown, UI Highlight Sweep | None | 3 | Orb, button or panel |
 | Terrain | Water, Cloud Shadows, Grass Wind | Moss Growth, Day/night Cycle | 5 | Tiled ground |
@@ -146,7 +146,7 @@ A soft wipe, B pixels, C center out. Godot Label preview uses measured text widt
 
 ### Glow approved
 
-Use `Glow.approved.gdshader` as the reference. Default to B with pulse depth `0`. Expose every column below and the shared controls.
+The shipped `sprite_glow` uses B with pulse depth `0`. A and C are settings on the same recipe. The original `glow` remains available.
 
 The original stack adds a constant color to the sprite and replaces output alpha with a circle. The study composites behind the source using nearby alpha. Preserve opaque colors. Allow transparent padding at least as wide as the radius.
 
@@ -203,6 +203,19 @@ builds match the Disintegrate table. Other GPUs and Android are unverified.
   All rim candidates lie inside C's disk at these times. Both paths keep
   the base read and skip the loop on opaque pixels. These counts describe
   the equations. GPU texture transactions were not measured.
+
+### Free sprite final regression
+
+Both recipes matched their reference within `0/255` per channel on every
+pair below. Each pair passed `93` general render checks and `129` export
+cases. The table gives final Sprite Glow pooled medians in microseconds,
+GST / reference, using the same workload and GPU as above.
+
+| Godot | Compatibility | Mobile | Forward+ |
+|---|---:|---:|---:|
+| `4.4` | `711 / 788` | `683 / 766` | `685 / 770` |
+| `4.6.2` | `665 / 751.5` | `677 / 754` | `676 / 752` |
+| `4.7` | `660 / 748` | `681 / 757` | `673 / 747` |
 
 ## Sprite materials
 

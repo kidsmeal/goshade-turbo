@@ -55,21 +55,22 @@ Bypass a layer:
 
 ## Filters
 
-A filter re-runs every layer it reads once per tap, so a filter over a deep
-chain costs the chain's length times the filter's `taps`.
+Each tap over a generated input evaluates its upstream layers again.
+Sprite Glow can evaluate that chain up to `122` times per output pixel,
+including the base read. Opaque pixels only need the base read.
 
 Taps per filter: `box_blur` 9, `outline` 5, `chromatic_split` 4,
-`slope_light` 4, `pixelate` 1, `dither` 1, `disintegrate` up to `24`.
-Nested filters multiply their taps. A product above 16 is refused.
+`slope_light` 4, `pixelate` 1, `dither` 1, `disintegrate` `24`, `sprite_glow` `122`.
+Nested filters multiply their declared taps. A product above `16` is refused.
+Disintegrate and Sprite Glow both accept a direct source or a generated
+input without filters. Even a single upstream filter exceeds the cap.
 
 ### Filter units
 
-Five filters have an offset param: `box_blur` `radius`, `chromatic_split`
-`offset`, `outline` `thickness`, `pixelate` `cell_size` and `slope_light`
-`radius`. Each layer of these filters has a unit, `uv` or `texel`. There is
-no control for it.
+The six filters below have an offset parameter. Each layer has a unit,
+`uv` or `texel`. There is no control for it.
 
-- A layer added in v0.3 uses `texel`. The slider range is in texels:
+- New layers use `texel`. The slider range is in texels:
 
   | Param | Min | Max | Default |
   |---|---|---|---|
@@ -78,6 +79,7 @@ no control for it.
   | `outline` `thickness` | `0.5` | `8` | `1` |
   | `pixelate` `cell_size` | `1` | `64` | `4` |
   | `slope_light` `radius` | `0.5` | `16` | `2` |
+  | `sprite_glow` `radius` | `1` | `5` | `3` |
 
 - A layer from a stack, recipe or exported shader saved before v0.3 keeps `uv`
   and renders as before. The slider keeps its old range, in UV units.
@@ -248,6 +250,30 @@ Save a recipe:
 ```gdscript
 (sprite.material as ShaderMaterial).set_shader_parameter("gst_anim_input_l1_progress", 0.5)
 ```
+
+### Sprite Glow
+
+Open **Recipes > Sprite Glow** to draw a glow behind the sprite's alpha
+silhouette. Select the filter and set **Glow color** to change tint and
+opacity. The default RGBA is `(1, 0.85, 0.4, 1)`.
+
+| Settings | Radius (source pixels) | Intensity | Rim | Pulse depth |
+|---|---:|---:|---:|---:|
+| A Soft halo | `4` | `0.83` | `0` | `0` |
+| B Bright rim (default) | `3` | `0.55` | `0.94` | `0` |
+| C Pulse | `5` | `0.88` | `0.52` | `0.68` |
+
+- For motion, raise **Pulse depth** above `0`. Open **Animate** beside
+  **Pulse level (animated)** and adjust **Speed**. The default Time pulse
+  runs at `0.5` cycles per second with base and phase `0`, amount `1`.
+- Glow clips at the texture rectangle. Leave transparent padding at least
+  as wide as **Radius** on each side. Use `5` source pixels for all settings.
+  An unpadded single-column texture cannot fit the glow. Scaling it can
+  also change the sample spacing because Godot's UV derivatives set the grid.
+- A loaded `uv` stack or shader header keeps its radius without conversion.
+  Its `128 × 128` grid has non-square cells on a non-square texture.
+  Allow the radius (`1/128` to `5/128`) times the texture width on each side
+  and times the height above and below. Round padding up to whole pixels.
 
 ## Animation
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## GST_EDITOR_SMOKE is set, driven by plugin.gd's _enter_tree. Dispatches on
 ## the env var's value: "5" preview column, "6" persistence and export, "7"
 ## recipe proof, "8" randomize, "tabs_*", "ui_*" and
-## "free_sprite_disintegrate" load a sibling script,
+## "free_sprite_*" load a sibling script,
 ## any other value runs the stack and undo checks. Prints one
 ## "SMOKE <item> PASS|FAIL <detail>" line per item, then quits the editor.
 
@@ -59,6 +59,9 @@ func run(plugin: EditorPlugin) -> void:
 	elif flag == "ui_param_links":
 		var param_links_smoke: RefCounted = load("res://tests/gst_editor_ui_param_links_smoke.gd").new()
 		await param_links_smoke.run(plugin)
+	elif flag == "free_sprite_glow":
+		var glow_smoke: RefCounted = load("res://tests/gst_editor_free_sprite_glow_smoke.gd").new()
+		await glow_smoke.run(plugin)
 	elif flag == "free_sprite_disintegrate":
 		var disintegrate_smoke: RefCounted = load("res://tests/gst_editor_free_sprite_disintegrate_smoke.gd").new()
 		await disintegrate_smoke.run(plugin)

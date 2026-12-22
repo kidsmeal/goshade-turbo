@@ -5871,3 +5871,23 @@ Release checklist:
 - Reopening the saved stack and the shader header preserved the edits, base Progress `0` and Manual amount `1`.
 - On a plain `Sprite2D` without a helper, `gst_anim_input_l1_progress` preserved the white source at `0`, produced partial coverage at `0.5` and cleared all pixels at `1`.
 - Compatibility and Mobile editor sessions and Android devices remain unverified for this selector.
+
+## Sprite Glow editor verification
+
+- Set `GST_EDITOR_SMOKE=free_sprite_glow` and run `godot --editor --path . --quit-after 600`.
+- Each isolated project used fresh `APPDATA` and `LOCALAPPDATA` for the editor after import and headless tests.
+- All editor runs used Forward+ on the NVIDIA GeForce RTX 5070 Ti Laptop GPU, Vulkan `1.4.357`.
+
+| Godot build | Headless result | Forward+ editor result | Editor exit |
+|---|---|---|---|
+| `4.4.stable.official.4c311cbee` | `GST tests: 52 file(s), 601 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=19 fail=0` | `0` |
+| `4.6.2.stable.official.71f334935` | `GST tests: 52 file(s), 601 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=19 fail=0` | `0` |
+| `4.7.stable.official.5b4e0cb0f` | `GST tests: 52 file(s), 601 test method(s), 0 failure(s)` | `SMOKE SUMMARY pass=19 fail=0` | `0` |
+
+- Glow, Dissolve, Disintegrate and Sprite Glow each appeared once and were enabled.
+- The selector edited Glow color including alpha, Radius, Intensity, Rim, Pulse depth and Pulse level. Animate changed Time pulse speed from `0.5` to `1.25` cycles per second.
+- The saved stack and reopened export header retained every edit. The material shader declared the new speed. No animation helper was written.
+- The first `4.4` and `4.6.2` test expected a new binding's amount of `0.9` after setting base level to `0.1`. The corrected check requires the existing binding to retain amount `1`.
+- The first `4.6.2` process exited `-1073741819` after its failing summary. Cause unverified. The corrected run exited `0`.
+- The `4.4` import logged progress dialog errors and exited `0`. The unit wrapper and editor checks passed separately.
+- Compatibility and Mobile editor sessions, other GPUs and Android devices remain unverified.
