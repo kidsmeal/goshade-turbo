@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="GSTStack" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_layer.gd" id="1"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_stack.gd" id="2"]
+
+[sub_resource type="Resource" id="Layer_source"]
+script = ExtResource("1")
+id = &"0"
+entry = "source/texture"
+kind_out = 1
+
+[sub_resource type="Resource" id="Layer_disintegrate"]
+script = ExtResource("1")
+id = &"1"
+entry = "filter/disintegrate"
+kind_out = 1
+slots = {
+"source": &"0"
+}
+params = {
+"grain": 1.0,
+"progress": 0.0,
+"spread": 1.0
+}
+animation = {
+"progress": {
+"amount": 1.0,
+"source": "manual"
+}
+}
+
+[resource]
+script = ExtResource("2")
+layers = Array[ExtResource("1")]([SubResource("Layer_source"), SubResource("Layer_disintegrate")])
+output_color = &"1"
+output_alpha = &"color_alpha"
+next_id = 2

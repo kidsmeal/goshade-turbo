@@ -83,7 +83,7 @@ func test_source_image_is_accepted_under_every_filter() -> void:
 	for id: String in lib.entries.keys():
 		if lib.get_entry(id).samples_source:
 			filter_ids.append(id)
-	assert_eq(filter_ids.size(), 6, "the full filter roster is present (6 entries)")
+	assert_eq(filter_ids.size(), 7, "the full filter roster is present (7 entries)")
 
 	for id: String in filter_ids:
 		var stack: GSTStack = GSTStack.new()

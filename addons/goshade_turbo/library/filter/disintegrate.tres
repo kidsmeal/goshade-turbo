@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="GSTManifestEntry" format=3]
+
+[ext_resource type="Script" path="res://addons/goshade_turbo/model/gst_manifest_entry.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "filter/disintegrate"
+function = "disintegrate"
+description = "breaks the input layer into grains that drift to the right and fade"
+source_math = "Own construction by GoShade Turbo (2026-12-22), based on the approved Disintegrate study. Cubic value noise staggers 24 groups of displaced cells. Hash without Sine by David Hoskins, https://www.shadertoy.com/view/4djSRW"
+source_code_url = "https://www.shadertoy.com/view/4djSRW (hash12)"
+source_code_license = "MIT, Copyright (c) 2014 David Hoskins"
+kind_out = 1
+inputs = Array[Dictionary]([{
+"kind": 1,
+"name": "source",
+"label": "Layer to disintegrate",
+"description": "Grains retain the layer's colors and transparency."
+}])
+params = Array[Dictionary]([{
+"default": 0.0,
+"max": 1.0,
+"min": 0.0,
+"name": "progress",
+"type": "float",
+"label": "Progress",
+"description": "Zero shows the original layer. One makes it transparent."
+}, {
+"default": 1.0,
+"max": 2.0,
+"min": 0.0,
+"name": "spread",
+"type": "float",
+"label": "Spread",
+"description": "How far the grains travel before fading."
+}, {
+"default": 1.0,
+"max": 2.0,
+"min": 0.5,
+"name": "grain",
+"type": "float",
+"label": "Grain",
+"description": "Higher values break the layer into larger pieces."
+}])
+coord = false
+samples_source = true
+taps = 24
+depends = Array[String]([])
+code = "float gst_t = GST_PARAM(progress);
+if (gst_t <= 0.0) {
+	GST_OUT = GST_SAMPLE(GST_UV);
+} else if (gst_t >= 1.0) {
+	GST_OUT = vec4(0.0);
+} else {
+	vec2 gst_p = GST_UV - 0.5;
+	vec4 gst_sum = vec4(0.0);
+	float gst_cells = 48.0 / max(GST_PARAM(grain), 0.5);
+	vec3 gst_seed = vec3(0.1031, 0.1030, 0.0973);
+	for (int gst_i = 0; gst_i < 24; gst_i++) {
+		float gst_n = float(gst_i);
+		vec3 gst_h = fract(vec3(gst_n, 3.0, gst_n) * gst_seed);
+		gst_h += dot(gst_h, gst_h.yzx + 33.33);
+		float gst_angle = fract((gst_h.x + gst_h.y) * gst_h.z) * 6.28318;
+		float gst_start = 0.06 + 0.54 * (gst_n / 24.0);
+		float gst_u = clamp((gst_t - gst_start) / 0.39, 0.0, 1.0);
+		vec2 gst_delta = vec2(0.34 * gst_u * gst_u, 0.13 * sin(gst_angle) * gst_u - 0.12 * gst_u * gst_u);
+		gst_delta.x += 0.022 * sin(8.0 * gst_u + gst_angle) * gst_u;
+		vec2 gst_q = gst_p - gst_delta * GST_PARAM(spread) + 0.5;
+		vec2 gst_id = floor(gst_q * gst_cells);
+		gst_h = fract(gst_id.xyx * gst_seed);
+		gst_h += dot(gst_h, gst_h.yzx + 33.33);
+		float gst_r = fract((gst_h.x + gst_h.y) * gst_h.z);
+
+		vec2 gst_tile = floor(gst_id * 0.24);
+		vec2 gst_f = fract(gst_id * 0.24);
+		gst_f = gst_f * gst_f * (3.0 - 2.0 * gst_f);
+		vec4 gst_corners = vec4(0.0);
+		for (int gst_j = 0; gst_j < 4; gst_j++) {
+			vec2 gst_corner = gst_tile + vec2(float(gst_j % 2), float(gst_j / 2));
+			gst_h = fract(gst_corner.xyx * gst_seed);
+			gst_h += dot(gst_h, gst_h.yzx + 33.33);
+			gst_corners[gst_j] = fract((gst_h.x + gst_h.y) * gst_h.z);
+		}
+		float gst_noise = mix(mix(gst_corners.x, gst_corners.y, gst_f.x), mix(gst_corners.z, gst_corners.w, gst_f.x), gst_f.y);
+		float gst_group = clamp((0.76 - (gst_id.x + 0.5) / gst_cells) * 1.55 + 0.23 * (gst_r - 0.5) + 0.17 * (gst_noise - 0.5), 0.0, 0.9999);
+		if (int(gst_group * 24.0) != gst_i) {
+			continue;
+		}
+		vec4 gst_c = GST_SAMPLE(clamp(gst_q, vec2(0.001), vec2(0.999)));
+		vec2 gst_dist = abs(fract(gst_q * gst_cells) - 0.5);
+		float gst_edge = max(gst_dist.x, gst_dist.y);
+		float gst_size = 0.6 - 0.49 * gst_u;
+		float gst_alpha = (1.0 - smoothstep(0.43, 0.5, max(abs(gst_p.x), abs(gst_p.y)))) * gst_c.a
+			* (1.0 - smoothstep(gst_size - 0.09, gst_size + 0.01, gst_edge)) * (1.0 - smoothstep(0.18, 1.0, gst_u));
+		gst_sum += vec4(gst_c.rgb * gst_alpha, gst_alpha) * (1.0 - gst_sum.a);
+	}
+	GST_OUT = vec4(gst_sum.rgb / max(gst_sum.a, 0.0001), gst_sum.a);
+}
+"

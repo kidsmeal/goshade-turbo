@@ -70,7 +70,7 @@ const EXPECTED_COLOR_ENTRY_IDS: Array[String] = [
 	"color/add", "color/brightness_contrast", "color/fill", "color/foil", "color/gradient_map",
 	"color/hue_shift", "color/mix", "color/multiply", "color/overlay", "color/palette",
 	"color/posterize", "color/ramp_texture", "color/saturation", "color/screen", "color/soft_light",
-	"filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
+	"filter/box_blur", "filter/chromatic_split", "filter/disintegrate", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
 	"source/image", "source/screen", "source/texture",
 ]
 

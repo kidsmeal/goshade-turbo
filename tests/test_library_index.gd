@@ -14,7 +14,7 @@ const EXPECTED_LIBRARY_IDS: Array[String] = [
 	"fieldops/abs", "fieldops/add", "fieldops/alpha", "fieldops/ease", "fieldops/fract",
 	"fieldops/invert", "fieldops/max", "fieldops/min", "fieldops/mix", "fieldops/multiply",
 	"fieldops/pow", "fieldops/ratchet", "fieldops/remap", "fieldops/smoothstep",
-	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
+	"fieldops/step", "filter/box_blur", "filter/chromatic_split", "filter/disintegrate", "filter/dither", "filter/outline", "filter/pixelate", "filter/slope_light",
 	"generative/cell_borders", "generative/cell_borders_edge_warp", "generative/cell_borders_round",
 	"generative/cell_borders_round_varied", "generative/cellular_edges", "generative/checker", "generative/clock",
 	"generative/diagonal_phase", "generative/fbm", "generative/hash", "generative/linear_gradient", "generative/perlin",
@@ -36,7 +36,7 @@ func test_scan_indexes_the_full_library_roster() -> void:
 	actual_sorted.sort()
 	var expected_sorted: Array[String] = EXPECTED_LIBRARY_IDS.duplicate()
 	expected_sorted.sort()
-	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 67-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
+	assert_eq(actual_sorted, expected_sorted, "library roster matches the expected 68-entry id set (%s)" % _roster_diff_message(actual_ids, EXPECTED_LIBRARY_IDS))
 	assert_not_null(lib.get_entry("generative/hash"), "hash manifest is indexed")
 	assert_not_null(lib.get_entry("generative/snoise"), "snoise manifest is indexed")
 	assert_not_null(lib.get_entry("generative/fbm"), "fbm manifest is indexed")
@@ -142,6 +142,7 @@ const EXPECTED_FILTER_TAPS: Dictionary = {
 	"filter/outline": 5,
 	"filter/chromatic_split": 4,
 	"filter/pixelate": 1,
+	"filter/disintegrate": 24,
 	"filter/dither": 1,
 	"filter/slope_light": 4,
 }
@@ -181,7 +182,7 @@ func test_shipped_filter_text_does_not_claim_a_texture_or_screen_source() -> voi
 			assert_false(text.contains("texture or screen"), "%s text has no 'texture or screen': %s" % [id, text])
 			assert_false(text.contains("texture space"), "%s text has no 'texture space': %s" % [id, text])
 			assert_false(text.begins_with("Image"), "%s text does not start with 'Image': %s" % [id, text])
-	assert_eq(checked, 6, "all 6 shipped filters were checked")
+	assert_eq(checked, 7, "all 7 shipped filters were checked")
 
 
 ## FIELD_TAPS phase 8: fieldops/step at softness 0 compiles.

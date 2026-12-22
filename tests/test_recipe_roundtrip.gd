@@ -8,7 +8,7 @@ extends GSTTestBase
 ## compiles alone, with TIME emitted only by sprite_holographic and clouds
 ## (the recipes with a nonzero coord scroll).
 
-const RECIPE_NAMES: Array[String] = ["dissolve", "sprite_holographic", "outline", "clouds"]
+const RECIPE_NAMES: Array[String] = ["disintegrate", "dissolve", "sprite_holographic", "outline", "clouds"]
 const RECIPE_DIR: String = "res://addons/goshade_turbo/recipes"
 const STACKS_DIR: String = "res://sandbox/stacks"
 
@@ -109,6 +109,7 @@ func test_recipes_export_reopen_and_recodegen_are_byte_equal() -> void:
 func test_every_recipe_compiles_and_time_emission_matches_scroll() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var expect_time: Dictionary = {
+		"disintegrate": false,
 		"dissolve": false,
 		"sprite_holographic": true,
 		"outline": false,
