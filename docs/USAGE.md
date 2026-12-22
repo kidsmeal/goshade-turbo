@@ -285,9 +285,11 @@ The readout shows the animated base before the link varies it per pixel.
   default, adjustable from `1` to `10000`.
 - Interactive sources support signed Sensitivity and Smoothing in seconds.
   Add idle motion to keep moving when input stops.
-- `Pause` and the time slider affect Time and idle. Pointer and transform
-  input stay live. Clock and nonzero Movement speed keep using engine time.
-  Engine `TIME` rollover can cause a jump if motion ends on a partial cycle.
+- Turn on `Interact` to show playback controls. Clock and nonzero
+  Movement speed need no animation binding. `Pause` freezes both along
+  with Time and idle. Drag the slider to pause at a specific time.
+  `Resume` continues from there. Pointer, transform and Manual inputs stay live.
+  Each tab keeps its own preview time.
 - `Manual` uses a preview slider from `0` to `1`. Preview values and
   transforms stay out of saves and undo.
 
@@ -314,7 +316,12 @@ continues with the shader and material.
 
 ### Drive inputs from game code
 
-Export lists input names and ranges. Time and Manual need no helper.
+Clock, Movement speed and Time need no script. To hold all timed motion,
+including idle, set `gst_anim_time` on the material to a time in seconds
+from `0` up. Set it to `-1` to return to engine time. Engine `TIME`
+rollover can cause a jump on a partial cycle.
+
+Export lists input names and ranges. Manual needs no helper.
 For Classic with `Phase Offset` set to Manual, write the input on the card.
 
 ```gdscript
@@ -402,9 +409,11 @@ Re-exporting a shader written before v0.3 starts tinting nodes that have
 
 ### Exports from an older version
 
-A shader exported by an earlier release differs from the current codegen
-body. The panel reports it as exported by an older version instead of
-hand-edited.
+The panel checks the shader body revision against the stack in the file.
+Re-export older shaders that use Clock or nonzero Movement speed to let
+`gst_anim_time` control them. Existing files stay unchanged until export.
+Clock or nonzero Movement speed selects revision `3`. Other stacks
+still use revision `2`.
 
 - Reopen Shader opens it with the message `<path> was exported by an older
   version of GoShade Turbo. Export to update it.`

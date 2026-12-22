@@ -22,7 +22,7 @@
 - Interactive bindings allow an optional standalone `<name>_animation.gd`. Export never edits the scene. Apply keeps its shared material and omits the helper. (`RECIPE_ANIMATION` Runtime and export)
 - Export stages and verifies every selected file in one transaction. Failure triggers rollback across all targets. Preserve backups if restoration fails. Stack save retains missing texture paths. (`GSTSafeWrite`, `GSTExport`, `GSTStackIO`)
 - Preview and export compile the same text through one code path. (`DESIGN.md d6`)
-- Hand edits to exported shaders are allowed; export asks before overwriting a differing body. An export whose header `gen` is below `GSTCodegen.BODY_REVISION` is reported as older instead of hand-edited; export asks before overwriting it and hand edits in it are not detected. (`DESIGN.md d9`, `V0_3 d39`)
+- Export asks before replacing a differing shader body or an older export. A header `gen` below `GSTCodegen.body_revision(parsed.stack)` identifies an older export. The check skips hand-edit detection for that file. (`DESIGN.md d9`, `GSTOverwriteCheck.check`)
 - Godot minimum `4.4`. No API newer than `4.4`. Tested on `4.4`, `4.6`, `4.7`. (`DESIGN.md d17`, `README.md` Requirements)
 
 ## Library ownership

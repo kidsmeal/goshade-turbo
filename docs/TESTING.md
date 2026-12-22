@@ -129,7 +129,7 @@ godot --path . --rendering-method forward_plus -s res://tests/run_export_render_
 `tests/fixtures/pre_v0_3_exports/` (exports as of tag `v0.2.3`). Do not
 re-run it after a v0.3 codegen change.
 
-## Recipe animation verification
+## Recipe animation verification (before shared time)
 
 Run `tests/run_recipe_motion_checks.gd` and `tests/run_export_render_checks.gd`
 in GPU sessions. For each script use `godot --path . -s res://tests/<script>`
@@ -153,6 +153,24 @@ same way for general rendering.
   `GST_EDITOR_SMOKE=ui_animation_export` passed `17`.
 - All `9` listed GPU pairs ran. Editor smoke on Compatibility and Mobile,
   other GPUs and Android devices are unverified for this feature.
+
+## Shared timer verification
+
+- Run the export and recipe motion scripts above. The export runner checks
+  Clock, negative scroll, nested taps, Time, idle and combined motion.
+  Holding `0.637` seconds must keep identical pixels. Scrub to `1.393` to
+  change them and back to restore them. Re-export must clear a saved
+  override and resume engine time.
+- The motion runner sets `gst_anim_time` on `sprite_foil` and `sprite_opal`
+  at `1`, `30` and `120` seconds. Scrubbing back restores the same pixels.
+  Setting `-1` resumes motion.
+- Godot `4.4`, `4.6.2` and `4.7` passed both scripts on Compatibility
+  (`123` export cases per run). Mobile and Forward+ passed on `4.6.2`.
+  Each version passed `596` unit tests.
+- Forward+ editor selectors `ui_animation` and `ui_animation_export` passed
+  `178` and `31` checks respectively on each version. One `4.7` export run
+  exited `-1073741819` after passing. An isolated retry exited `0`.
+  See `docs/dev/EDITOR_SMOKE.md` under Shared timer verification.
 
 ## Device check (Android)
 

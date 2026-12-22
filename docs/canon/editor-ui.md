@@ -36,7 +36,9 @@
 ## Animation
 - `Animate` follows `Expose` on bounded float and int rows. Opening `Animate by` is viewing state. Choosing a source installs its defaults. Off clears only the binding. Each configuration gesture is one document undo action. (`GSTAnimationControls`)
 - Display the animated base before per-pixel links. Explain zero-span targets and disabled Reverse under Pulse. Warn when limits flatten motion. (`RECIPE_ANIMATION` Editor)
-- `Interact` enables hover, drag and the rotation handle. Reset restores the transform. Pause and scrub control Time and idle only. Pointer and transform input remain live. Manual preview sliders, transform and playback are document viewing state. (`GSTPreview`)
+- `Interact` enables hover, drag and the rotation handle. Reset restores the transform. Interactive inputs and Manual sliders remain live during pause. (`GSTPreviewAnimation.update`)
+- Pause, scrub and Resume control Clock at any speed, nonzero Movement speed, Time and idle together. Clock and scroll need no binding and leave the animated parameter count unchanged. (`GSTPreview.bind_animation`)
+- Each document retains playback, Manual values and transform as viewing state. Rebinding writes retained seconds with `advance(0.0)` before the first draw. Removing the final timed source clears pause and resets seconds to `0`. (`GSTPreview.bind_animation`, `GSTPreviewAnimation.configure`)
 - Preview and helper share `gst_animation_template.gd`. Sample the pointer in local space and the transformed rect center in viewport space. Movement uses center velocity. Clear history on target changes, reset and pause transitions. (`RECIPE_ANIMATION` Preview)
 
 ## Apply

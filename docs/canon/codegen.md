@@ -3,7 +3,7 @@
 ## Locals
 - Each layer is one local in `fragment()`, in stack order, named `l<id>`. (`DESIGN.md` Codegen rules, `GSTUniformNames.local_var`)
 - A layer with a coord block has a coord local `coord<id>`: a generator, `source/image`, and `source/texture` or `source/screen` whose `coord` is not null. (`GSTUniformNames.coord_var`, `V0_3 d44`)
-- Coord order: `transform(<input>, scale, rotation, offset)`, where `<input>` is `space_coord`, or `SCREEN_UV` for `source/screen`; then `+= scroll * TIME`, then `+= vec2(l<wx>, l<wy>) * warp_strength`. A missing warp axis contributes `0.0`. (`DESIGN.md` Codegen rules)
+- Coord order: `transform(<input>, scale, rotation, offset)`, where `<input>` is `space_coord`, or `SCREEN_UV` for `source/screen`; then `+= scroll * gst_anim_seconds()`, then `+= vec2(l<wx>, l<wy>) * warp_strength`. A missing warp axis contributes `0.0`. (`GSTCodegen._coord_block_lines`)
 - Space input: `uv` reads `UV`, `screen_uv` reads `SCREEN_UV`, `local` reads `local_pos`. (`DESIGN.md` Codegen rules)
 
 ## Modulate and `vertex()`
@@ -11,16 +11,16 @@
 - The main output line is followed by `COLOR *= gst_modulate;`. The solo preview output is not multiplied. (`V0_3 d37`, plan P9, `GSTCodegen._fragment_function`)
 - A node's `modulate` and a `ColorRect`'s `color` reach the shader through vertex `COLOR`. (`V0_3 d37`, `docs/dev/EDITOR_SMOKE.md` v0.3 phase 4 `observe:colorrect_color`)
 
-## `TIME` and scroll
-- Scroll uniform and `TIME` term are emitted together or not at all. (`DESIGN.md` Codegen rules, review revisions)
-- Zero scroll omits the scroll term. `generative/clock` still reads `TIME` directly. (`RECIPE_ANIMATION` Contracts touched)
-- Time and idle bindings emit `gst_anim_time` before uniform groups and `gst_anim_seconds()` before tap functions. A negative value (default `-1`) selects engine `TIME`. Otherwise the uniform supplies seconds. Rollover can jump when the elapsed motion spans a fractional cycle. (`GSTAnimationCodegen`)
+## Shared seconds
+- `GSTAnimationCodegen.uses_time` detects `generative/clock` at any speed, nonzero saved scroll, Time bindings or idle motion. Exactly `Vector2.ZERO` omits both the scroll uniform and its term. (`GSTAnimationCodegen.has_clock_or_scroll`, `GSTCodegen._coord_block_lines`)
+- Timed stacks emit one `gst_anim_time` before uniform groups and one `gst_anim_seconds()` before library and tap functions. Clock, scroll, Time and idle read the same seconds, including in nested taps. (`GSTCodegen.generate_result`)
+- Only `gst_anim_seconds()` reads engine `TIME`, when the uniform is negative (default `-1`). Nonnegative values supply fixed seconds. Engine rollover can jump on a partial cycle. (`GSTAnimationCodegen.seconds_function`)
 
 ## Animation expressions
 - Main output, solo and tap closures use `GSTCodegen._param_arg`. Apply `base + (max - min) * displacement` in the layer's unit range. Wrap cyclic values into `[min, max)` or clamp to `[min, max]` before the existing link and clamp. Round integers once at the end. (`RECIPE_ANIMATION` Values)
 - For signed speed and normalized phase offset, `p = seconds * signed_speed + phase`. Loop uses `p * amount` for cyclic params and `fract(p) * amount` otherwise. Pulse uses `(0.5 - 0.5 * cos(TAU * p)) * amount`. (`RECIPE_ANIMATION` Values)
 - Manual uses `input * amount`. Interactive sources use `input * sensitivity` plus optional idle Loop on cyclic targets or idle Pulse elsewhere. Mapping, smoothing and full-scale speed belong to the sampler. (`RECIPE_ANIMATION` Values)
-- After the base and any link amount, emit `gst_anim_input_l<id>_<param>` for Manual (`0..1`) and interactive sources (`-1..1`), default `0`. Numeric shader settings use `gst_anim_<setting>_l<id>_<param>` with saved defaults. Source, waveform, reverse and idle selection determine generated expressions. Bypass retains declarations. Unbound stacks retain their previous bytes. (`RECIPE_ANIMATION` Runtime and export)
+- After the base and any link amount, emit `gst_anim_input_l<id>_<param>` for Manual (`0..1`) and interactive sources (`-1..1`), default `0`. Numeric shader settings use `gst_anim_<setting>_l<id>_<param>` with saved defaults. Source, waveform, reverse and idle selection determine generated expressions. Bypass retains declarations. (`RECIPE_ANIMATION` Runtime and export)
 
 ## Uniforms
 - One uniform per slider param, with `hint_range(min, max)` and the layer's value as default. (`DESIGN.md d7`, Codegen rules)
@@ -69,8 +69,9 @@
 - The export claims no license for the user's stack. (`docs/USAGE.md` Export, `d466191`)
 - `GSTHeader.SCHEMA_VERSION` is `5`. `ACCEPTED_SCHEMAS` is `[1, 2, 3, 4, 5]`. Any nonempty `animation` selects `5`. Otherwise select `4` for texel units, exposed names or a coordinate block on `source/texture` or `source/screen`, then `3` for tapping filters, else `2`. Schemas `1` through `4` read animation as empty. Preserve animated sources before reverting to an older reader. (`GSTHeader._schema_for`, `RECIPE_ANIMATION` Contracts touched)
 - Layer json omits `label`, `enabled`, `param_links`, `unit`, `exposed` and `animation` at their defaults. Schemas `1` to `3` read `unit` as `uv` and `exposed` as empty. An unknown `unit` in a schema `4` or `5` header refuses the header. (`V0_3 d36`, `GSTHeader`, plan P12)
-- Header json carries `gen`, the codegen body revision, omitted when it equals `1`. Absent reads as `1`. `GSTCodegen.BODY_REVISION` is `2`. Raise it in the diff that changes the body of every export. `gen` does not raise the schema. (`V0_3 d39`, plan B1)
-- `GSTOverwriteCheck.check` returns `older = true` when the header `gen` is below `BODY_REVISION`. An older export reports `older` instead of a hand edit, and an older export that was hand-edited is reported as older. (`V0_3 d39`, `GSTOverwriteCheck.check`)
+- `GSTCodegen.body_revision(stack)` returns `GSTCodegen.BODY_REVISION` (`3`) for Clock or nonzero saved scroll and `2` otherwise, including Time or idle alone. This leaves the schema unchanged. (`GSTAnimationCodegen.has_clock_or_scroll`)
+- `GSTHeader.serialize` and `header_line` default to that revision and accept an explicit override. Revision `1` omits `gen`. Missing `gen` reads as `1`. (`GSTHeader`)
+- `GSTOverwriteCheck.check` sets `older` when `gen` is below `GSTCodegen.body_revision(parsed.stack)`, and the reason then reports the older version. `differs` still reports the comparison, but reopen suppresses `body_differs` for an older export. Regenerate older Clock or scroll exports to use shared seconds. Existing files stay unchanged until re-export. (`GSTOverwriteCheck.check`, `GSTExport.reopen`, `GSTExport.write`)
 - Reopen refuses a missing header, an unparsable header or an unknown schema with a message naming the file and reason. No partial parse, no empty stack offered. (`PLAN.md B8`, `PLAN.md cross-cutting`)
 - Reopen from header warns when the body differs from a fresh codegen, except for an older export, which gets the older-version message. (`DESIGN.md d8`, `V0_3 d39`)
 - Export compares the target body to a fresh codegen of its own header and asks before overwriting a differing body or an older export. The older prompt states that hand edits are not detected. (`DESIGN.md d9`, `V0_3 d39`)

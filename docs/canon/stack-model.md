@@ -33,7 +33,7 @@
 - Layers with a coord block: generators and the three sources. `gst_transform` scales and rotates around `(0, 0)` of its input coordinate. (`V0_3 d44`, `GSTCodegen._gst_transform_function`)
 - Output alpha `texture` keeps reading `texture(TEXTURE, UV).a`, so a transformed source keeps the sprite's silhouette. (`V0_3 d44`)
 - `warp_x` and `warp_y` are optional field inputs applied after the transform, with one strength. (`DESIGN.md d4`)
-- Scroll and `generative/clock` use engine `TIME`. Time bindings and idle motion use `gst_anim_seconds()`. See `codegen.md`. (`RECIPE_ANIMATION` Contracts touched)
+- Clock and nonzero scroll use the same `gst_anim_seconds()` as Time and idle. Neither adds an animation binding. Elapsed seconds and pause state belong to the preview document. (`GSTAnimationCodegen.uses_time`, `GSTPreviewAnimation`)
 
 ## References and identity
 - An input picks any layer below it. The default is the layer directly below. No forward references, no cycles. (`DESIGN.md d3`)

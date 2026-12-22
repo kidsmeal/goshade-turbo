@@ -39,6 +39,7 @@ Stable rules a worker reads before a ticket. Rules and references only. Status, 
 - `V0_3 d43` supersedes the id-based uniform name rule of `V0_2 d25` and `docs/canon/codegen.md` "Uniform naming is frozen": an exposed param takes the user's name; unexposed names are unchanged. (`docs/dev/V0_3_DESIGN_reviewed.md` decision 43, plan Cross-cutting concerns)
 - `V0_3_1 d49` amends `V0_2 d27`: a missing texture still leaves the uniform unset and is reported on load; the path is no longer dropped on save or export. (`docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision 49)
 - `V0_3_1 d50` amends `V0_3 plan P14`: a material failure is an export failure, and the shader and material are staged and replaced as a pair. (`docs/dev/V0_3_1_EXPORT_RELIABILITY_reviewed.md` decision 50)
-- `RECIPE_ANIMATION` amends `DESIGN.md d4`. Time and idle motion can read `TIME` alongside scroll and Clock. (`RECIPE_ANIMATION` Contracts touched)
+- `SHARED_TIMER` amends `DESIGN.md d4`: `TIME` enters only through `gst_anim_seconds()`, shared by scroll, Clock, Time and idle. (`GSTAnimationCodegen.seconds_function`)
+- `docs/dev/SHARED_TIMER_reviewed.md` supersedes the `RECIPE_ANIMATION` engine-time exception for Clock and scroll. Both share `gst_anim_seconds()` with Time and idle. Body revision now depends on the saved stack. (`GSTAnimationCodegen`, `GSTCodegen.body_revision`)
 - `RECIPE_ANIMATION` extends `V0_3_1 d50` to include the optional interactive helper in the shader and material transaction. (`RECIPE_ANIMATION` Runtime and export)
 - A `*_reviewed.md` design supersedes its draft. (`docs/dev/CURRENTNESS_AUDIT.md` Likely Shipped)

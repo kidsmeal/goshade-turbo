@@ -95,7 +95,7 @@ Source files per phase: phase 1: 4 scripts plus 1 manifest; phase 2: 2; phase 3:
 **Blockers:** Engine/GPU availability; depends on phases 1 and 2.
 
 ## Phase 4: Current contracts and usage
-**Status:** pending
+**Status:** committed
 **Goal:** Replace the former engine-time exception in current documentation with verified shared-time behavior.
 **Files:**
 - `docs/LIBRARY.md`
