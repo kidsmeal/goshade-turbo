@@ -53,7 +53,7 @@ Source files per phase: phase 1: 4 scripts plus 1 manifest; phase 2: 2; phase 3:
 **Wires:** `generate_result`, `_coord_block_lines`, `GSTHeader` and `GSTOverwriteCheck` call the shared detection/revision paths.
 
 ## Phase 2: Preview transport integration
-**Status:** pending
+**Status:** committed
 **Goal:** Expose Pause, scrub and Resume for Clock-only and scroll-only previews without new animation bindings.
 **Files:**
 - `addons/goshade_turbo/ui/gst_preview_animation.gd`

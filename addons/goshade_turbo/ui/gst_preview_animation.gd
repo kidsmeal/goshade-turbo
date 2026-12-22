@@ -22,7 +22,6 @@ var history: Dictionary = {}
 var manual: Dictionary = {}
 var manual_labels: Dictionary = {}
 var uses_time: bool = false
-var engine_motion: bool = false
 var _table: Dictionary = {}
 var _samples: Dictionary = {}
 
@@ -35,13 +34,10 @@ func reset_transform() -> void:
 
 func configure(stack: GSTStack) -> void:
 	uses_time = GSTAnimationCodegen.uses_time(stack)
-	engine_motion = false
 	var table: Dictionary = {}
 	var sliders: Dictionary = {}
 	manual_labels.clear()
 	for layer: GSTLayer in stack.layers:
-		if layer.entry == "generative/clock" or (layer.coord != null and layer.coord.scroll != Vector2.ZERO):
-			engine_motion = true
 		for param: String in layer.animation:
 			var binding: Dictionary = layer.animation[param]
 			var key: String = GSTUniformNames.animation_uniform(layer.id, param, "input")

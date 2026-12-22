@@ -60,7 +60,6 @@ var _reset: Button
 var _pause: Button
 var _scrub: HSlider
 var _time: Label
-var _warning: Label
 var _manual_row: HBoxContainer
 var _choice: OptionButton
 var _manual: HSlider
@@ -235,17 +234,13 @@ func install_controls(area: VBoxContainer) -> void:
 	_reset.tooltip_text = "Restore position and rotation."
 	_reset.pressed.connect(_reset_transform)
 	_pause = _button(row, "Pause", true)
-	_pause.tooltip_text = "Pause Time and idle motion. Pointer and transform inputs stay live."
+	_pause.tooltip_text = "Pause time-based motion. Manual and interactive inputs stay live."
 	_pause.toggled.connect(_on_pause)
 	_time = Label.new()
 	row.add_child(_time)
 	_scrub = _slider(_toolbar, 10.0)
 	_scrub.tooltip_text = "Drag to pause and scrub time in seconds."
 	_scrub.value_changed.connect(_on_scrub)
-	_warning = Label.new()
-	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_warning.text = "Clock and nonzero Movement speed keep running on engine time."
-	_toolbar.add_child(_warning)
 	_manual_row = HBoxContainer.new()
 	_toolbar.add_child(_manual_row)
 	_choice = OptionButton.new()
@@ -289,7 +284,8 @@ func bind_animation(view: GSTPreviewAnimation, stack: GSTStack) -> void:
 	_view = view
 	if view != null:
 		view.configure(stack)
-	_toolbar.visible = view != null and stack.layers.any(func(layer: GSTLayer) -> bool: return not layer.animation.is_empty())
+	_toolbar.visible = view != null and (view.uses_time or stack.layers.any(
+			func(layer: GSTLayer) -> bool: return not layer.animation.is_empty()))
 	if not _toolbar.visible:
 		_wrapper.position = Vector2.ZERO
 		_wrapper.rotation = 0
@@ -328,7 +324,6 @@ func _on_interact(enabled: bool) -> void:
 func _on_pause(enabled: bool) -> void:
 	_view.paused = enabled
 	_pause.text = "Resume" if enabled else "Pause"
-	_warning.visible = enabled and _view.engine_motion
 
 
 func _on_scrub(seconds: float) -> void:

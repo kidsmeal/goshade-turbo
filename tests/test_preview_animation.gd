@@ -13,6 +13,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var suite: GSTTestBase = load("res://tests/test_preview_animation.gd").new()
 	suite.check_classic_preview_inputs_and_independent_time()
+	suite.check_shared_transport()
 	suite.check_movement_resets()
 	for failure: String in suite.failures:
 		print(failure)
@@ -61,18 +62,60 @@ func check_classic_preview_inputs_and_independent_time() -> void:
 	view.update(target, doc.material, 0, Vector2(100, 50))
 	assert_eq(view.animated_base(phase, "phase_offset"), 0.0, "returns to starting reflection")
 	assert_true(not doc.is_dirty() and not doc.undo_redo.has_undo(), "view only")
-	assert_true(not view.engine_motion, "Classic has no engine-only motion")
-	phase.coord.scroll = Vector2.RIGHT
+	foil.animation.band_width = GSTAnimation.defaults(foil, "band_width", "manual")
+	phase.coord.scroll = Vector2.LEFT
+	result = doc.preview_sync.sync_preview(stack, library, &"", target.size)
+	assert_true(result.ok(), result.error)
 	view.configure(stack)
-	assert_true(view.engine_motion, "scroll continues during pause")
-	phase.coord.scroll = Vector2.ZERO
-	var clock: GSTLayer = GSTLayer.new()
-	clock.entry = "generative/clock"
-	stack.layers.append(clock)
-	view.configure(stack)
-	assert_true(view.engine_motion, "Clock continues during pause")
+	view.paused = true
+	view.manual["gst_anim_input_l3_band_width"] = 0.75
+	view.update(target, doc.material, 1, Vector2(200, 50))
+	assert_eq(doc.material.get_shader_parameter("gst_anim_time"), 1.0, "scroll paused")
+	assert_eq(doc.material.get_shader_parameter("gst_anim_input_l1_phase_offset"), 1.0, "pointer live")
+	assert_eq(doc.material.get_shader_parameter("gst_anim_input_l3_band_width"), 0.75, "Manual live")
 	doc.teardown()
 	target.free()
+
+
+func check_shared_transport() -> void:
+	var library: GSTLibrary = GSTLibrary.new()
+	library.scan()
+	var stack: GSTStack = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", library).stack
+	var phase: GSTLayer = stack.layers[1]
+	phase.coord.scroll = Vector2.LEFT
+	var area: VBoxContainer = VBoxContainer.new()
+	var preview: GSTPreview = GSTPreview.new()
+	area.add_child(preview)
+	(Engine.get_main_loop() as SceneTree).root.add_child(area)
+	preview.install_controls(area)
+	var view: GSTPreviewAnimation = GSTPreviewAnimation.new()
+	_bind_fresh(preview, view, stack, library)
+	preview._interact.button_pressed = true
+	preview._scrub.value = 2.25
+	phase.animation.clear()
+	var clock_stack: GSTStack = GSTStack.new()
+	var clock: GSTLayer = GSTStackOps.add_layer(clock_stack, "generative/clock", GSTLayer.Kind.FIELD, false)
+	clock_stack.output_color = clock.id
+	for timed: GSTStack in [stack, stack, clock_stack, clock_stack, stack]:
+		_bind_fresh(preview, view, timed, library)
+		assert_true(preview.is_processing_animation() and view.uses_time, "processing without bindings")
+		assert_true(preview._pause.visible and preview._scrub.visible and view.paused, "retained pause")
+		assert_eq(preview.get_current_target_material().get_shader_parameter("gst_anim_time"), 2.25, "before draw")
+		preview.advance(1.0)
+		assert_eq(view.seconds, 2.25, "paused after regeneration")
+	phase.coord.scroll = Vector2.ZERO
+	_bind_fresh(preview, view, stack, library)
+	assert_true(not preview.is_processing_animation() and not view.uses_time, "zero scroll hides toolbar")
+	assert_true(not view.paused and view.seconds == 0.0, "final timed source removed")
+	area.free()
+
+
+func _bind_fresh(preview: GSTPreview, view: GSTPreviewAnimation, stack: GSTStack, library: GSTLibrary) -> void:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	var result: GSTCodegenResult = GSTMaterialSync.sync(stack, library, material, &"", preview.get_target_rect_size())
+	assert_true(result.ok(), result.error)
+	preview.set_shader_material(material)
+	preview.bind_animation(view, stack)
 
 
 func check_movement_resets() -> void:
