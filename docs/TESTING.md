@@ -38,6 +38,26 @@ Recipe motion checks at fixed times (1, 30 and 120 seconds):
 godot --path . --rendering-driver opengl3 -s res://tests/run_recipe_motion_checks.gd
 ```
 
+Independent Disintegrate comparison in a GPU session
+
+```bash
+godot --path . --rendering-method gl_compatibility -s res://tests/run_free_sprite_render_checks.gd -- --recipe disintegrate
+```
+
+- Repeat with `mobile` and `forward_plus`. Add `--write-screenshots` after
+  `disintegrate` for exported frames `user://disintegrate_00.png` through
+  `user://disintegrate_96.png` at intervals of `24` frames.
+- The runner compares `GSTPreview` and a plain `Sprite2D` using the exported
+  material against `tests/fixtures/free_sprite/disintegrate_reference.gdshader`.
+  It disables blending on capture copies and uses nearest filtering with
+  white modulation in matching non-HDR viewports.
+- Each path renders `k/96` forward and backward at all `97` positions.
+  The reference tolerance is `1/255` per RGBA channel. Reverse frames must
+  reproduce forward bytes exactly. A failed check exits with `1`.
+  Path indices are `0` reference, `1` preview and `2` export.
+- See the Disintegrate results in `docs/dev/SHADER_PARAMETERS.md` for
+  the inputs and engine matrix.
+
 Tap probe render (GPU probe runner; ramp edge texels and tap functions in
 three coord spaces):
 

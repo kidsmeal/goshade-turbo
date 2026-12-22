@@ -48,6 +48,34 @@ Both use progress from `0` intact to `1` transparent, default `0`. Expose progre
 - B Liquid Dissolve (`LiquidDissolve.approved.gdshader`). Preserve the fluid distortion and diffusion. The standalone prototype matched all `120` comparison frames.
 - C Disintegrate (`Disintegrate.approved.gdshader`). Directional dust with grain scale `1`. Splitting the study changed `27` pixels across `5` frames by one RGB level at most.
 
+### Disintegrate GPU verification
+
+`tests/run_free_sprite_render_checks.gd` compares the shipped `disintegrate`
+recipe against the Disintegrate appendix of `FREE_SPRITE_RECIPES_reviewed.md`.
+The fixture keeps the study's gather before both endpoint overrides.
+
+- The padded `96 × 64` input has dark and bright areas and alpha `117/255`.
+  The runner checks default spread and grain `(1, 1)`, every combination
+  of spread `0` or `2` and grain `0.5` or `2`, and an empty input at defaults.
+- Each case covers the `4 s` ramp at `24 fps` in both directions, endpoints
+  included. Preview and standalone export receive `gst_anim_input_l1_progress`.
+  The study receives the same `k/96` through `progress`.
+- Hardware was an NVIDIA GeForce RTX 5070 Ti Laptop GPU with driver
+  `621.14`. Compatibility used OpenGL `3.3.0`. Mobile and Forward+ used
+  Vulkan `1.4.357`. Other GPUs and Android devices remain unverified.
+
+Maximum error per RGBA channel across preview and export, with a limit
+of `1/255`. All reverse captures matched the forward bytes exactly.
+
+| Godot build | Compatibility | Mobile | Forward+ |
+|---|---|---|---|
+| `4.4.stable.official.4c311cbee` | `0/255` | `0/255` | `0/255` |
+| `4.6.2.stable.official.71f334935` | `0/255` | `0/255` | `0/255` |
+| `4.7.stable.official.5b4e0cb0f` | `0/255` | `0/255` | `0/255` |
+
+Each pair also passed `91` general render checks and `126` export cases.
+The general export comparison retains its `0.02` tolerance.
+
 ### Water D approved
 
 Refracted swells. Use the middle column of `raytight.gd` as the reference. Surface speed `1`, highlights `1`, wave speed `0.84`, spatial multiplier `1.85`. Six directional waves project light into a separate `1008 × 1008` viewport for the `336 × 336` study. The isolated shader pair differs slightly from the capture. Keep the original as the reference.

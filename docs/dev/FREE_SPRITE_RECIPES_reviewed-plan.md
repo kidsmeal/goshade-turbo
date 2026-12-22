@@ -74,11 +74,12 @@ Source files per phase, excluding tests, generated companions, data/assets and d
 
 ## Phase 2: Disintegrate independent pixel proof
 
-**Status:** pending
+**Status:** committed
 
 **Goal:** Prove Disintegrate preview and standalone export match the approved shader.
 
 **Files:**
+- `docs/dev/FREE_SPRITE_RECIPES_reviewed.md`
 - Create `tests/fixtures/free_sprite/disintegrate_reference.gdshader`.
 - Create `tests/run_free_sprite_render_checks.gd`.
 - Modify `docs/TESTING.md`, `docs/dev/SHADER_PARAMETERS.md`.

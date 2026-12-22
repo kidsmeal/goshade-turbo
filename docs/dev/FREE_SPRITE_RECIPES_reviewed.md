@@ -59,17 +59,17 @@ void fragment(){
   float cells=48./grain;
   for(int i=0;i<24;i++){
    float n=float(i);
-   
+
    float a=hash(vec2(n,3.))*6.28318;
    float start=.06+.54*(n/24.);
    float u=clamp((t-start)/.39,0.,1.);
-   
+
    vec2 delta=vec2(.34*u*u,.13*sin(a)*u-.12*u*u);
    delta.x+=.022*sin(8.*u+a)*u;
    vec2 q=(p-delta*spread+.5);
    vec2 id=floor(q*cells);
    float r=hash(id);
-   
+
    float group=clamp((.76-(id.x+.5)/cells)*1.55+.23*(r-.5)+.17*(noise(id*.24)-.5),0.,.9999);
    if(int(group*24.)!=i)continue;
    vec4 c=texture(TEXTURE,clamp(q,vec2(.001),vec2(.999)));
@@ -122,4 +122,3 @@ void fragment(){
  COLOR=vec4((base.rgb*base.a+light*behind)/max(alpha,.0001),alpha);
 }
 ~~~
-
