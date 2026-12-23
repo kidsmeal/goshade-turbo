@@ -667,3 +667,15 @@ func test_animation_reexport_keeps_settings_and_removes_live_values() -> void:
 	layer.animation.phase_offset = GSTAnimation.defaults(layer, "phase_offset", "manual")
 	assert_true(GSTExport.write(stack, lib, shader, true).ok, "manual")
 	assert_eq(_param_lines(path), [], "removed setting pruned")
+
+
+func test_fit_values_are_not_material_parameters() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = _clouds(lib)
+	stack.fit_mode = GSTStack.FitMode.AUTO
+	var shader_path: String = _fresh("fit_instance")
+	var result: Dictionary = GSTExport.write(stack, lib, shader_path, true)
+	assert_true(result.ok, "fitted stack exported")
+	var lines: Array[String] = _param_lines(GSTExportMaterial.material_path(shader_path))
+	assert_false(lines.has(GSTUniformNames.FIT_FRAME), "frame stays node-owned")
+	assert_false(lines.has(GSTUniformNames.FIT_RECT), "rect stays node-owned")

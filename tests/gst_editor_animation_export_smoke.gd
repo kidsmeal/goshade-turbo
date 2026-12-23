@@ -98,6 +98,7 @@ func run(plugin: EditorPlugin) -> void:
 		_check("view_" + file.get_extension(), not artifacts[file].is_empty() and artifacts[file] == FileAccess.get_file_as_bytes(file))
 	heading.button_pressed = not heading.button_pressed
 	selected.button_pressed = not selected.button_pressed
+	await _fit_helpers(plugin, panel, helper)
 	var original: String = FileAccess.get_file_as_string(helper) + "# edited\n"
 	_write(helper, original)
 	_write(path, FileAccess.get_file_as_string(path) + "// edited\n")
@@ -141,6 +142,52 @@ func run(plugin: EditorPlugin) -> void:
 			if FileAccess.file_exists(base + suffix):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(base + suffix))
 	_finish(plugin)
+
+
+func _fit_helpers(plugin: EditorPlugin, panel: GSTMainPanel, path: String) -> void:
+	var doc: GSTDocument = panel.get_active_document()
+	doc.undo.set_fit_mode(GSTStack.FitMode.AUTO)
+	var root: Node = EditorInterface.get_edited_scene_root()
+	var sprites: Array[Sprite2D] = []
+	var helpers: Array[Node] = []
+	var script: Script = load(path)
+	for index: int in range(2):
+		var sprite: Sprite2D = Sprite2D.new()
+		var image: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		image.fill(Color.TRANSPARENT)
+		image.fill_rect(Rect2i(index * 2, 0, 4, 8), Color.WHITE)
+		sprite.texture = ImageTexture.create_from_image(image)
+		root.add_child(sprite)
+		sprite.position = sprite.get_canvas_transform().affine_inverse() * (sprite.get_viewport_rect().get_center() + Vector2(-100 + index * 200, 0))
+		sprite.owner = root
+		var helper: Node = script.new()
+		sprite.add_child(helper)
+		helpers.append(helper)
+		sprites.append(sprite)
+	EditorInterface.get_selection().clear()
+	for sprite: Sprite2D in sprites:
+		EditorInterface.get_selection().add_node(sprite)
+	for frame: int in range(3):
+		await plugin.get_tree().process_frame
+	panel._on_apply_pressed()
+	for frame: int in range(3):
+		await plugin.get_tree().process_frame
+	var shared: Material = sprites[0].material
+	_check("fit_helper_shared", shared != null and sprites[1].material == shared)
+	_check("fit_helper_ownership", helpers[0].get_parent() == sprites[0] and helpers[1].get_parent() == sprites[1] and helpers[0].get_script() == script and helpers[1].get_script() == script)
+	for helper: Node in helpers:
+		helper.call("_ready")
+		helper.call("_process", 0.016)
+	var first: ShaderMaterial = sprites[0].material as ShaderMaterial
+	var second: ShaderMaterial = sprites[1].material as ShaderMaterial
+	var key: String = "gst_anim_input_l1_phase_offset"
+	_check("fit_helper_materials", first != null and second != null and first != second and first != shared and second != shared)
+	_check("fit_helper_overrides", sprites[0].get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 0.5, 1) and sprites[1].get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0.25, 0, 0.5, 1))
+	_check("fit_helper_inputs", first != null and second != null and first.get_shader_parameter(key) != second.get_shader_parameter(key))
+	for sprite: Sprite2D in sprites:
+		root.remove_child(sprite)
+		sprite.free()
+	doc.undo.set_fit_mode(GSTStack.FitMode.OFF)
 
 
 func _timer_export(panel: GSTMainPanel, stem: String, option: CheckBox) -> void:

@@ -56,15 +56,39 @@ static func refusal_reason(nodes: Array, doc: GSTDocument, picker_open: bool) ->
 
 ## Sets `material` on every CanvasItem in `nodes` as one action on the scene's
 ## undo history; returns the number of nodes assigned. Registers nothing when
-## `nodes` holds no CanvasItem.
+## `nodes` holds no CanvasItem. Snapshots fit values before writing per-node
+## `fit_values` when `active_fit` is true, skipping equal values. Otherwise,
+## clears only non-default overrides. Undo restores prior values or declared
+## defaults for unset values; no fit write uses null.
 ## Wired-by: gst_main_panel.gd _assign_to_selection.
-static func assign(nodes: Array, material: Material, undo_redo: EditorUndoRedoManager) -> int:
+static func assign(nodes: Array, material: Material, undo_redo: EditorUndoRedoManager, fit_values: Dictionary = {}, active_fit: bool = false) -> int:
 	var items: Array[CanvasItem] = canvas_items(nodes)
 	if items.is_empty():
 		return 0
+	var snapshots: Dictionary = {}
+	for item: CanvasItem in items:
+		var values: Dictionary = fit_values.get(item, {})
+		var changes: Array[Dictionary] = []
+		for entry: Array in [[GSTUniformNames.FIT_FRAME, Vector4.ZERO, "frame"], [GSTUniformNames.FIT_RECT, Vector4(0, 0, 1, 1), "rect"]]:
+			var previous: Variant = item.get_instance_shader_parameter(entry[0])
+			var target: Vector4 = values.get(entry[2], entry[1])
+			var write: bool = not (previous is Vector4 and previous == target) if active_fit else previous is Vector4 and previous != entry[1]
+			if write:
+				changes.append({"name": entry[0], "new": target, "old": previous if previous is Vector4 else entry[1]})
+		snapshots[item] = {"material": item.material, "changes": changes}
 	undo_redo.create_action(ACTION_NAME, UndoRedo.MERGE_DISABLE, items[0])
 	for item: CanvasItem in items:
-		undo_redo.add_do_property(item, &"material", material)
-		undo_redo.add_undo_property(item, &"material", item.material)
+		var snapshot: Dictionary = snapshots[item]
+		if active_fit:
+			undo_redo.add_do_property(item, &"material", material)
+		else:
+			undo_redo.add_undo_property(item, &"material", snapshot.material)
+		for change: Dictionary in snapshot.changes:
+			undo_redo.add_do_method(item, &"set_instance_shader_parameter", change.name, change.new)
+			undo_redo.add_undo_method(item, &"set_instance_shader_parameter", change.name, change.old)
+		if active_fit:
+			undo_redo.add_undo_property(item, &"material", snapshot.material)
+		else:
+			undo_redo.add_do_property(item, &"material", material)
 	undo_redo.commit_action()
 	return items.size()

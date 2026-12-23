@@ -6,7 +6,6 @@ extends RefCounted
 ## Resolves a texture or sprite without modifying its resources.
 ## Returns frame and rect as shader Vector4 values and a fallback reason.
 ## The seam is test-only; production callers leave it out.
-## Wired-by: phase 6 preview and phase 7 Apply.
 static func resolve(input: Variant, mode: int, manual: Rect2 = Rect2(0, 0, 1, 1), snap: bool = false, seam: Dictionary = {}) -> Dictionary:
 	seam["reads"] = 0
 	seam["scans"] = 0
@@ -123,4 +122,3 @@ static func _integer_rect(rect: Rect2) -> bool:
 
 static func _fallback(reason: String) -> Dictionary:
 	return {"frame": Vector4.ZERO, "rect": Vector4(0, 0, 1, 1), "reason": reason}
-

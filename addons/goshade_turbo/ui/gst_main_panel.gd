@@ -2182,8 +2182,21 @@ func _assign_to_selection(doc: GSTDocument, material_path: String) -> void:
 		_set_operation_message_for(doc, "Apply", "cannot load %s" % material_path)
 		return
 	_set_operation_message_for(doc, "Apply", "")
-	var count: int = GSTApply.assign(EditorInterface.get_selection().get_selected_nodes(), material, EditorInterface.get_editor_undo_redo())
+	var nodes: Array = EditorInterface.get_selection().get_selected_nodes()
+	var active_fit: bool = doc.stack.coord_space == GSTStack.CoordSpace.UV and doc.stack.fit_mode != GSTStack.FitMode.OFF
+	var fit_values: Dictionary = {}
+	var reasons: Array[String] = []
+	if active_fit:
+		var snap: bool = bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", false))
+		for item: CanvasItem in GSTApply.canvas_items(nodes):
+			var result: Dictionary = GSTFitResolver.resolve(item, doc.stack.fit_mode, doc.stack.fit_rect, snap)
+			fit_values[item] = result
+			if not String(result.reason).is_empty():
+				reasons.append("Fit off for %s: %s." % [item.name, result.reason])
+	var count: int = GSTApply.assign(nodes, material, EditorInterface.get_editor_undo_redo(), fit_values, active_fit)
 	_apply_message = "Applied %s to %d nodes." % [material_path.get_file(), count]
+	if not reasons.is_empty():
+		_apply_message += " " + " ".join(reasons)
 	_refresh_apply_state(true)
 
 

@@ -67,6 +67,7 @@ func run(plugin: EditorPlugin) -> void:
 		await _run_undo_per_type(plugin, panel, nodes)
 		await _run_mixed_selection(plugin, panel, nodes)
 		await _run_document_switch(plugin, panel, nodes)
+		await _run_fit_apply(plugin, panel, nodes)
 
 	EditorInterface.get_selection().clear()
 	await _frames(plugin, 3)
@@ -292,6 +293,127 @@ func _run_document_switch(plugin: EditorPlugin, panel: GSTMainPanel, nodes: Dict
 	await panel.activate_document(saved_doc)
 	await _frames(plugin, 3)
 	_check("switch_back_enables", not button.disabled and saved_doc.export_path == SHADER_PATH, "disabled=%s stored='%s'" % [button.disabled, saved_doc.export_path])
+
+
+func _run_fit_apply(plugin: EditorPlugin, panel: GSTMainPanel, nodes: Dictionary) -> void:
+	var host: Node = EditorInterface.get_edited_scene_root()
+	var a: Sprite2D = Sprite2D.new()
+	var b: Sprite2D = Sprite2D.new()
+	a.name = "FitA"
+	b.name = "FitB"
+	for sprite: Sprite2D in [a, b]:
+		host.add_child(sprite)
+		sprite.owner = host
+	var image: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	image.fill_rect(Rect2i(2, 1, 4, 6), Color.WHITE)
+	a.texture = ImageTexture.create_from_image(image)
+	var other: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	other.fill(Color.WHITE)
+	b.texture = ImageTexture.create_from_image(other)
+	var prior: ShaderMaterial = ShaderMaterial.new()
+	var prior_shader: Shader = Shader.new()
+	prior_shader.code = "shader_type canvas_item; instance uniform vec4 gst_fit_frame = vec4(0.0); instance uniform vec4 gst_fit_rect = vec4(0.0, 0.0, 1.0, 1.0); void fragment() { COLOR = vec4(1.0); }"
+	prior.shader = prior_shader
+	b.material = prior
+	var previous: Vector4 = Vector4(1, 2, 3, 4)
+	b.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, previous)
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.AUTO)
+	await _select(plugin, [a, b, nodes["rect"]])
+	var untouched: Sprite2D = Sprite2D.new()
+	untouched.name = "FitUntouched"
+	host.add_child(untouched)
+	untouched.owner = host
+	var history: UndoRedo = _scene_history(a)
+	var doc_history: UndoRedo = panel.get_watched_history()
+	var count: int = doc_history.get_history_count()
+	panel.get_apply_button().pressed.emit()
+	await _frames(plugin, 5)
+	var fitted: Material = a.material
+	var fit_scene: PackedScene = PackedScene.new()
+	var fit_saved: bool = fit_scene.pack(host) == OK and ResourceSaver.save(fit_scene, "user://fit_applied_scene.tscn") == OK
+	var fit_loaded: PackedScene = ResourceLoader.load("user://fit_applied_scene.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var fit_copy: Node = fit_loaded.instantiate() if fit_loaded != null else null
+	if fit_copy != null:
+		plugin.get_tree().root.add_child(fit_copy)
+		await _frames(plugin, 2)
+	var copy_a: Sprite2D = fit_copy.get_node_or_null("FitA") if fit_copy != null else null
+	var copy_b: Sprite2D = fit_copy.get_node_or_null("FitB") if fit_copy != null else null
+	_check("fit_applied_reload", fit_saved and copy_a != null and copy_b != null and copy_a.material == copy_b.material and copy_a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0.25, 0.125, 0.5, 0.75) and copy_b.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 1, 1), "saved=%s copy_a=%s copy_b=%s shared=%s rect_a=%s rect_b=%s" % [fit_saved, copy_a, copy_b, copy_a != null and copy_b != null and copy_a.material == copy_b.material, copy_a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) if copy_a != null else null, copy_b.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) if copy_b != null else null])
+	if fit_copy != null:
+		fit_copy.free()
+	_check("fit_shared", fitted != null and fitted == b.material and fitted == nodes["rect"].material, "shared material")
+	_check("fit_values", a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0.25, 0.125, 0.5, 0.75) and b.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 1, 1), "per-node bounds")
+	_check("fit_fallback_status", panel.get_apply_status_label().text.contains("Fit off for") and panel.get_apply_status_label().tooltip_text == panel.get_apply_status_label().text, panel.get_apply_status_label().text)
+	_check("fit_document_history", doc_history.get_history_count() == count, "document history unchanged")
+	history.undo()
+	await _frames(plugin, 2)
+	_check("fit_undo", a.material == null and b.material == prior and b.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == previous, "prior materials and value")
+	var packed: PackedScene = PackedScene.new()
+	var packed_ok: bool = packed.pack(host) == OK and ResourceSaver.save(packed, "user://fit_apply_scene.tscn") == OK
+	var loaded: PackedScene = ResourceLoader.load("user://fit_apply_scene.tscn", "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var restored: Node = loaded.instantiate() if loaded != null else null
+	if restored != null:
+		plugin.get_tree().root.add_child(restored)
+		await _frames(plugin, 2)
+	var restored_a: Sprite2D = restored.get_node_or_null("FitA") if restored != null else null
+	var restored_b: Sprite2D = restored.get_node_or_null("FitB") if restored != null else null
+	_check("fit_undo_reload", packed_ok and restored_a != null and restored_b != null and restored_a.material == null and restored_b.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == previous, "undo survives scene save and reload")
+	_check("fit_undo_defaults", restored_a != null and _fit_properties_default(restored_a), "unset target stores only declared defaults")
+	if restored_a != null:
+		restored_a.material = prior
+		await _frames(plugin, 2)
+	_check("fit_undo_reassigned_defaults", restored_a != null and restored_a.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == Vector4.ZERO and restored_a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 1, 1), "unset target reads declared defaults after reassignment")
+	if restored != null:
+		restored.free()
+	history.redo()
+	await _frames(plugin, 2)
+	_check("fit_redo", a.material == fitted and b.material == fitted and a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0.25, 0.125, 0.5, 0.75), "fit restored")
+	a.offset = Vector2(3, 4)
+	a.texture = ImageTexture.create_from_image(other)
+	await _select(plugin, [a])
+	panel.get_apply_button().pressed.emit()
+	await _frames(plugin, 5)
+	_check("fit_reapply", a.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == Vector4(-1, 0, 8, 8) and a.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 1, 1), "updated offset and texture")
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.OFF)
+	panel.get_apply_button().pressed.emit()
+	await _frames(plugin, 5)
+	_check("fit_clear", a.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == Vector4.ZERO, "identity after off")
+	await _select(plugin, [untouched])
+	panel.get_apply_button().pressed.emit()
+	await _frames(plugin, 5)
+	_check("fit_off_untouched", not _has_fit_properties(untouched), "off writes no fit properties")
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.AUTO)
+	panel.get_undo().set_coord_space(GSTStack.CoordSpace.SCREEN_UV)
+	await _select(plugin, [b])
+	panel.get_apply_button().pressed.emit()
+	await _frames(plugin, 5)
+	b.material = prior
+	_check("fit_non_uv_clear", b.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == Vector4.ZERO and b.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == Vector4(0, 0, 1, 1), "non-uv clears fit values")
+	panel.get_undo().set_coord_space(GSTStack.CoordSpace.UV)
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.OFF)
+	host.remove_child(untouched)
+	untouched.free()
+	for sprite: Sprite2D in [a, b]:
+		host.remove_child(sprite)
+		sprite.free()
+
+
+func _has_fit_properties(item: CanvasItem) -> bool:
+	for property: Dictionary in item.get_property_list():
+		if String(property.name).begins_with("instance_shader_parameters/gst_fit_") and property.usage & PROPERTY_USAGE_STORAGE:
+			return true
+	return false
+
+
+func _fit_properties_default(item: CanvasItem) -> bool:
+	for property: Dictionary in item.get_property_list():
+		var name: String = property.name
+		if name == "instance_shader_parameters/gst_fit_frame" and property.usage & PROPERTY_USAGE_STORAGE and item.get(name) != Vector4.ZERO:
+			return false
+		if name == "instance_shader_parameters/gst_fit_rect" and property.usage & PROPERTY_USAGE_STORAGE and item.get(name) != Vector4(0, 0, 1, 1):
+			return false
+	return true
 
 
 func _ramp_uniform(panel: GSTMainPanel) -> String:

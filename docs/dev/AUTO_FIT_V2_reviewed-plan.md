@@ -206,7 +206,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wires:** Main-panel input actions call GSTFitResolver; GSTPreview applies resolved values to the current target.
 
 ## Phase 7: Atomic scene Apply
-**Status:** pending
+**Status:** committed
 **Goal:** Assign shared materials and independent node fit values in one scene undo action.
 
 **Files:**
