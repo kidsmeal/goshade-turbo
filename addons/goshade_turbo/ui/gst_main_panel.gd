@@ -107,6 +107,7 @@ var _active_document: GSTDocument = null
 ## _install_stack/_activate_document.
 var _undo_redo: UndoRedo = null
 var _undo: GSTUndo = null
+var _selected_sprite_button: Button = null
 var _preview_sync: GSTMaterialSync = GSTMaterialSync.new()
 var _material: ShaderMaterial = _preview_sync.get_material()
 var _preview_layer_id: StringName = &""
@@ -243,6 +244,14 @@ func _ready() -> void:
 		_preset_option.add_item(preset_name)
 	_preset_option.item_selected.connect(_on_preset_selected)
 	_image_button.pressed.connect(_on_image_button_pressed)
+	_selected_sprite_button = Button.new()
+	_selected_sprite_button.name = "UseSelectedSprite"
+	_selected_sprite_button.text = "Use selected sprite"
+	_image_button.get_parent().add_child(_selected_sprite_button)
+	_image_button.get_parent().move_child(_selected_sprite_button, _image_button.get_index() + 1)
+	_selected_sprite_button.pressed.connect(_on_use_selected_sprite)
+	EditorInterface.get_selection().selection_changed.connect(_refresh_selected_sprite_button)
+	_refresh_selected_sprite_button()
 	var layer_popup: PopupMenu = _layer_menu.get_popup()
 	layer_popup.add_item("Preview this layer", LAYER_PREVIEW)
 	layer_popup.add_separator()
@@ -376,7 +385,10 @@ func _exit_tree() -> void:
 	var selection: EditorSelection = EditorInterface.get_selection()
 	if is_instance_valid(selection) and selection.selection_changed.is_connected(_refresh_apply_state):
 		selection.selection_changed.disconnect(_refresh_apply_state)
+	if is_instance_valid(selection) and selection.selection_changed.is_connected(_refresh_selected_sprite_button):
+		selection.selection_changed.disconnect(_refresh_selected_sprite_button)
 	for doc: GSTDocument in _documents:
+		_clear_preview_fit_input(doc)
 		doc.teardown()
 	_documents.clear()
 	_active_document = null
@@ -941,6 +953,7 @@ func _activate_document(doc: GSTDocument) -> void:
 	# rebound. selected_layer_id is kept live by _on_layer_selected; scroll
 	# position has no signal, so it is captured here.
 	if _active_document != null and _active_document != doc:
+		_clear_preview_fit_input(_active_document)
 		_active_document.list_scroll_anchor_id = _stack_list.get_scroll_anchor_id()
 		_active_document.list_scroll_offset = _stack_list.get_scroll_offset()
 	_active_document = doc
@@ -990,6 +1003,7 @@ func _restore_document_preview_controls(doc: GSTDocument) -> void:
 			_preview.set_image(texture)
 		else:
 			_preview.reset_image()
+	doc.preview_fit_auto.clear()
 	_resync_material()
 
 
@@ -1380,6 +1394,7 @@ func _close_document_now(doc: GSTDocument) -> void:
 	# Close and successful save (_save_stack_to_path) are the only two places
 	# a recovery record is removed. No-op when doc never held one.
 	_forget_recovery_record(doc)
+	_clear_preview_fit_input(doc)
 	doc.teardown()
 	if not was_active:
 		_refresh_tabs()
@@ -2367,6 +2382,7 @@ func _on_preview_image_selected(path: String) -> void:
 	var texture: Texture2D = load(path) as Texture2D
 	if texture == null:
 		return
+	_clear_preview_fit_input(doc)
 	doc.preview_image_path = path
 	if doc != _active_document:
 		return
@@ -2494,6 +2510,7 @@ func _resync_material() -> void:
 	var rect_size: Vector2 = _preview.get_target_rect_size()
 	var result: GSTCodegenResult = _preview_sync.sync_preview(_stack, _library, _preview_layer_id, rect_size)
 	_preview.set_shader_material(_material)
+	var fit_reason: String = _sync_preview_fit()
 	if _active_document != null:
 		_preview.bind_animation(_active_document.preview_animation if result.ok() else null, _stack)
 	_codegen_message.text = result.error
@@ -2502,6 +2519,8 @@ func _resync_material() -> void:
 	_preview_status.text = "No effect yet" if _stack.layers.is_empty() else ""
 	if not result.ok() and _preview_sync.has_successful_preview():
 		_preview_status.text = "Showing last successful preview"
+	if not fit_reason.is_empty():
+		_preview_status.text = fit_reason if _preview_status.text.is_empty() else _preview_status.text + "\n" + fit_reason
 	_preview_status.visible = not _preview_status.text.is_empty()
 	_preview_heading.text = "Preview"
 	if diagnostic_layer != null:
@@ -2997,3 +3016,110 @@ func _refresh_operation_message_label() -> void:
 				lines.append("%s: %s" % [String(name), reason_line])
 	_message_label.text = "\n".join(lines)
 	_message_label.visible = not lines.is_empty()
+
+
+func _refresh_selected_sprite_button() -> void:
+	if _selected_sprite_button == null:
+		return
+	var nodes: Array[Node] = EditorInterface.get_selection().get_selected_nodes()
+	_selected_sprite_button.disabled = nodes.size() != 1 or not (nodes[0] is Sprite2D or nodes[0] is AnimatedSprite2D)
+
+
+func _clear_preview_fit_input(doc: GSTDocument) -> void:
+	if doc.preview_fit_input is Node:
+		(doc.preview_fit_input as Node).free()
+	doc.preview_fit_input = null
+	doc.preview_fit_auto.clear()
+
+
+func _on_use_selected_sprite() -> void:
+	if _selected_sprite_button.disabled or _active_document == null:
+		return
+	var node: Node = EditorInterface.get_selection().get_selected_nodes()[0]
+	var texture: Texture2D = null
+	if node is Sprite2D:
+		var sprite: Sprite2D = node
+		texture = sprite.texture
+		if texture != null and (sprite.region_enabled or sprite.hframes > 1 or sprite.vframes > 1):
+			var region: Rect2 = sprite.region_rect if sprite.region_enabled else Rect2(Vector2.ZERO, texture.get_size())
+			var cell: Vector2 = region.size / Vector2(sprite.hframes, sprite.vframes)
+			var frame_region: Rect2 = Rect2(region.position + Vector2(sprite.frame_coords) * cell, cell)
+			var atlas: AtlasTexture = AtlasTexture.new()
+			if texture is AtlasTexture and not (texture as AtlasTexture).atlas is AtlasTexture:
+				var source_atlas: AtlasTexture = texture
+				var backing_region: Rect2 = source_atlas.region
+				if backing_region.size == Vector2.ZERO and source_atlas.atlas != null:
+					backing_region = Rect2(Vector2.ZERO, source_atlas.atlas.get_size())
+				var visible: Rect2 = frame_region.intersection(Rect2(source_atlas.margin.position, backing_region.size))
+				if visible.has_area():
+					atlas.atlas = source_atlas.atlas
+					atlas.region = Rect2(backing_region.position + visible.position - source_atlas.margin.position, visible.size)
+					atlas.margin = Rect2(visible.position - frame_region.position, frame_region.size - visible.size)
+				else:
+					var empty: Image = Image.create(maxi(1, int(cell.x)), maxi(1, int(cell.y)), false, Image.FORMAT_RGBA8)
+					empty.fill(Color.TRANSPARENT)
+					texture = ImageTexture.create_from_image(empty)
+			else:
+				atlas.atlas = texture
+				atlas.region = frame_region
+			if atlas.atlas != null:
+				texture = atlas
+	elif node is AnimatedSprite2D:
+		var animated: AnimatedSprite2D = node
+		if animated.sprite_frames != null and animated.sprite_frames.has_animation(animated.animation) and animated.frame < animated.sprite_frames.get_frame_count(animated.animation):
+			texture = animated.sprite_frames.get_frame_texture(animated.animation, animated.frame)
+	_clear_preview_fit_input(_active_document)
+	_active_document.preview_fit_input = _snapshot_fit_sprite(node)
+	_preview.set_image(texture)
+	_resync_material()
+
+
+func _sync_preview_fit() -> String:
+	if _active_document == null or _stack == null:
+		return ""
+	var doc: GSTDocument = _active_document
+	if _stack.coord_space != GSTStack.CoordSpace.UV or _stack.fit_mode == GSTStack.FitMode.OFF:
+		_preview.set_fit(Vector4(0, 0, 1, 1), false)
+		return ""
+	var input: Variant = doc.preview_fit_input
+	if input == null:
+		input = _preview._preview_image
+	var result: Dictionary
+	if _stack.fit_mode == GSTStack.FitMode.AUTO:
+		if doc.preview_fit_auto.is_empty():
+			doc.preview_fit_auto = GSTFitResolver.resolve(input, GSTStack.FitMode.AUTO, _stack.fit_rect, false, doc.preview_fit_seam)
+		result = doc.preview_fit_auto
+	else:
+		result = GSTFitResolver.resolve(input, GSTStack.FitMode.MANUAL, _stack.fit_rect)
+	var reason: String = result.get("reason", "")
+	if _preview._preset_name != GSTPreviewPresets.SPRITE:
+		reason = "Fit is unavailable for this preview preset."
+	_preview.set_fit(result.get("rect", Vector4(0, 0, 1, 1)), reason.is_empty())
+	return reason
+
+
+func _snapshot_fit_sprite(node: Node) -> Node:
+	if node is Sprite2D:
+		var source: Sprite2D = node
+		var copy: Sprite2D = Sprite2D.new()
+		copy.texture = source.texture
+		copy.region_enabled = source.region_enabled
+		copy.region_rect = source.region_rect
+		copy.hframes = source.hframes
+		copy.vframes = source.vframes
+		copy.centered = source.centered
+		copy.offset = source.offset
+		return copy
+	var source: AnimatedSprite2D = node as AnimatedSprite2D
+	var copy: AnimatedSprite2D = AnimatedSprite2D.new()
+	copy.centered = source.centered
+	copy.offset = source.offset
+	if source.sprite_frames != null:
+		var frames: SpriteFrames = SpriteFrames.new()
+		frames.remove_animation("default")
+		for animation: StringName in source.sprite_frames.get_animation_names():
+			frames.add_animation(animation)
+			for index: int in range(source.sprite_frames.get_frame_count(animation)):
+				frames.add_frame(animation, source.sprite_frames.get_frame_texture(animation, index))
+		copy.sprite_frames = frames
+	return copy

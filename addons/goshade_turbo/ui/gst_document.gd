@@ -58,6 +58,12 @@ var list_scroll_offset: float = 0.0
 var preview_preset: String = ""
 var preview_animation: GSTPreviewAnimation = GSTPreviewAnimation.new()
 var preview_image_path: String = ""
+## Owned snapshot node, freed by GSTMainPanel._clear_preview_fit_input.
+var preview_fit_input: Variant = null
+## Cached Auto resolution for the current preview input.
+var preview_fit_auto: Dictionary = {}
+## Resolver instrumentation configured only by tests.
+var preview_fit_seam: Dictionary = {}
 ## Diagnostic solo-preview layer id (gst_main_panel.gd's _preview_layer_id).
 var preview_layer_id: StringName = &""
 

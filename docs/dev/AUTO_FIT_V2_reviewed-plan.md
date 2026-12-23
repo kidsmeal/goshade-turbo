@@ -179,7 +179,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wires:** Main-panel fit controls call GSTUndo; proxy supports the native Rect2 editor.
 
 ## Phase 6: Preview input and retained playback
-**Status:** pending
+**Status:** committed
 **Goal:** Render resolved fit on the preview node without rescanning or resetting shared time during viewing changes.
 
 **Files:**

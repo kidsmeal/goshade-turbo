@@ -66,6 +66,8 @@ var _manual: HSlider
 var _handle: Button
 var _drag_start: Vector2 = Vector2.INF
 var _rotating: bool = false
+var _fit_rect: Vector4 = Vector4(0, 0, 1, 1)
+var _fit_enabled: bool = false
 
 
 func _ready() -> void:
@@ -152,12 +154,14 @@ func set_preset(preset_name: String) -> void:
 		_view.history.clear()
 	_target_node = new_node
 	_target_node.resized.connect(_on_target_resized)
+	_apply_fit()
 	target_rect_changed.emit(get_target_rect_size())
 
 
 ## Only the current target node is connected: freeing the old one in
 ## set_preset severs its `resized` connection.
 func _on_target_resized() -> void:
+	_apply_fit()
 	target_rect_changed.emit(get_target_rect_size())
 
 
@@ -170,6 +174,7 @@ func set_image(texture: Texture2D) -> void:
 	_background.texture = texture
 	if _target_node is TextureRect:
 		(_target_node as TextureRect).texture = texture
+	_apply_fit()
 
 
 ## Pixel readback for tests. Returns null under --headless.
@@ -313,17 +318,20 @@ func _on_interact(enabled: bool) -> void:
 	_view.interacting = enabled
 	_reset.visible = enabled
 	_handle.visible = enabled
-	_pause.visible = enabled and _view.uses_time
-	_scrub.visible = enabled and _view.uses_time
+	_pause.visible = (enabled or _view.paused) and _view.uses_time
+	_scrub.visible = _pause.visible
 	_time.visible = _scrub.visible
 	_manual_row.visible = enabled and not _view.manual.is_empty()
-	_pause.set_pressed_no_signal(enabled and _view.paused)
-	_on_pause(_pause.button_pressed)
+	_pause.set_pressed_no_signal(_view.paused)
+	_pause.text = "Resume" if _view.paused else "Pause"
 
 
 func _on_pause(enabled: bool) -> void:
 	_view.paused = enabled
 	_pause.text = "Resume" if enabled else "Pause"
+	_pause.visible = (_view.interacting or enabled) and _view.uses_time
+	_scrub.visible = _pause.visible
+	_time.visible = _pause.visible
 
 
 func _on_scrub(seconds: float) -> void:
@@ -378,3 +386,24 @@ func _gui_input(event: InputEvent) -> void:
 			_view.translation += event.position - _drag_start
 		_drag_start = event.position
 		accept_event()
+
+
+func set_fit(rect: Vector4, enabled: bool) -> void:
+	_fit_rect = rect
+	_fit_enabled = enabled
+	_apply_fit()
+
+
+func _apply_fit() -> void:
+	if _target_node == null:
+		return
+	var frame: Vector4 = Vector4.ZERO
+	if _fit_enabled and _target_node is TextureRect and _preview_image != null:
+		var image_size: Vector2 = _preview_image.get_size()
+		var control_size: Vector2 = _target_node.size
+		if image_size.x > 0 and image_size.y > 0 and control_size.x > 0 and control_size.y > 0:
+			var drawn: Vector2 = image_size * minf(control_size.x / image_size.x, control_size.y / image_size.y)
+			var origin: Vector2 = (control_size - drawn) / 2.0
+			frame = Vector4(origin.x, origin.y, drawn.x, drawn.y)
+	_target_node.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, frame)
+	_target_node.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, _fit_rect if frame != Vector4.ZERO else Vector4(0, 0, 1, 1))

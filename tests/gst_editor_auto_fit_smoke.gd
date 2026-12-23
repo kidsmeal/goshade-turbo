@@ -20,6 +20,121 @@ func run(plugin: EditorPlugin) -> void:
 	if fit == null:
 		_finish(plugin)
 		return
+	EditorInterface.open_scene_from_path("res://tests/fixtures/shader_tabs_host.tscn")
+	for i: int in range(5):
+		await plugin.get_tree().process_frame
+	EditorInterface.set_main_screen_editor("GoShade Turbo")
+	var selected_button: Button = panel.find_child("UseSelectedSprite", true, false) as Button
+	_check("selected_button", selected_button != null)
+	if selected_button != null:
+		var selection: EditorSelection = EditorInterface.get_selection()
+		selection.clear()
+		_check("selection_empty", selected_button.disabled)
+		var sprite: Sprite2D = Sprite2D.new()
+		var image: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		image.fill(Color.TRANSPARENT)
+		image.set_pixel(2, 3, Color.WHITE)
+		sprite.texture = ImageTexture.create_from_image(image)
+		var host: Node = EditorInterface.get_edited_scene_root()
+		host.add_child(sprite)
+		sprite.owner = host
+		selection.add_node(sprite)
+		for i: int in range(3):
+			await plugin.get_tree().process_frame
+		_check("selection_sprite", not selected_button.disabled)
+		var screenshot: String = OS.get_environment("GST_UI_SCREENSHOT_PATH")
+		if not screenshot.is_empty():
+			_check("screenshot", plugin.get_tree().root.get_texture().get_image().save_png(screenshot) == OK)
+		var controls: Control = selected_button.get_parent()
+		_check("button_layout", selected_button.size.x >= selected_button.get_combined_minimum_size().x and controls.get_global_rect().encloses(selected_button.get_global_rect()))
+		var doc_for_fit: GSTDocument = panel.get_active_document()
+		var read_count: Array[int] = [0]
+		doc_for_fit.preview_fit_seam["read"] = func(texture: Texture2D) -> Image:
+			read_count[0] += 1
+			return texture.get_image()
+		var before_history: int = doc_for_fit.undo_redo.get_history_count()
+		selected_button.pressed.emit()
+		panel.get_undo().set_fit_mode(GSTStack.FitMode.MANUAL)
+		panel.get_undo().set_fit_mode(GSTStack.FitMode.AUTO)
+		var rect: Vector4 = doc_for_fit.preview_fit_auto.get("rect", Vector4.ZERO)
+		_check("auto_union", rect == Vector4(0.25, 0.375, 0.125, 0.125))
+		_check("current_frame", panel._preview._preview_image == sprite.texture)
+		_check("selection_immutable", sprite.material == null and sprite.texture.get_size() == Vector2(8, 8) and doc_for_fit.undo_redo.get_history_count() == before_history + 2)
+		var reads: int = read_count[0]
+		panel._preview._on_target_resized()
+		panel._resync_material()
+		_check("cached_resize", read_count[0] == reads)
+		panel.get_undo().set_fit_rect(Rect2(0.1, 0.1, 0.8, 0.8))
+		_check("cached_slider", read_count[0] == reads)
+		panel.get_stack_list().add_layer_by_entry_id("generative/clock")
+		var start_seconds: float = doc_for_fit.preview_animation.seconds
+		for i: int in range(5):
+			await plugin.get_tree().process_frame
+		_check("cached_playback", doc_for_fit.preview_animation.seconds > start_seconds and read_count[0] == reads)
+		var target: Control = panel._preview._target_node
+		var size: Vector2 = target.size
+		var drawn: float = minf(size.x, size.y)
+		var expected_frame: Vector4 = Vector4((size.x - drawn) / 2.0, (size.y - drawn) / 2.0, drawn, drawn)
+		_check("drawn_frame", target.get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) == expected_frame)
+		panel._on_preset_selected(1)
+		panel._on_preset_selected(0)
+		_check("preset_restore", panel._preview._target_node.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) == rect)
+		panel.get_undo().set_fit_mode(GSTStack.FitMode.OFF)
+		selection.clear()
+		for i: int in range(3):
+			await plugin.get_tree().process_frame
+		host.remove_child(sprite)
+		sprite.free()
+		var animated: AnimatedSprite2D = AnimatedSprite2D.new()
+		var backing_image: Image = Image.create(16, 6, false, Image.FORMAT_RGBA8)
+		backing_image.fill(Color.TRANSPARENT)
+		backing_image.set_pixel(1, 2, Color.WHITE)
+		backing_image.set_pixel(13, 4, Color.WHITE)
+		var backing: Texture2D = ImageTexture.create_from_image(backing_image)
+		var first_atlas: AtlasTexture = AtlasTexture.new()
+		first_atlas.atlas = backing
+		first_atlas.region = Rect2(0, 0, 6, 6)
+		first_atlas.margin = Rect2(1, 1, 2, 2)
+		var second_atlas: AtlasTexture = AtlasTexture.new()
+		second_atlas.atlas = backing
+		second_atlas.region = Rect2(8, 0, 6, 6)
+		second_atlas.margin = Rect2(1, 1, 2, 2)
+		var frames: SpriteFrames = SpriteFrames.new()
+		frames.add_frame("default", first_atlas)
+		frames.add_frame("default", second_atlas)
+		animated.sprite_frames = frames
+		animated.frame = 1
+		host.add_child(animated)
+		animated.owner = host
+		selection.add_node(animated)
+		for i: int in range(3):
+			await plugin.get_tree().process_frame
+		selected_button.pressed.emit()
+		panel.get_undo().set_fit_mode(GSTStack.FitMode.AUTO)
+		_check("animated_current_frame", panel._preview._preview_image == frames.get_frame_texture("default", 1))
+		_check("animated_union", doc_for_fit.preview_fit_auto.get("rect") == Vector4(0.25, 0.375, 0.625, 0.375))
+		selection.clear()
+		var grid: Sprite2D = Sprite2D.new()
+		grid.texture = first_atlas
+		grid.hframes = 2
+		grid.frame = 1
+		host.add_child(grid)
+		grid.owner = host
+		selection.add_node(grid)
+		for i: int in range(3):
+			await plugin.get_tree().process_frame
+		selected_button.pressed.emit()
+		var current_atlas: AtlasTexture = panel._preview._preview_image as AtlasTexture
+		_check("atlas_grid_frame", current_atlas != null and current_atlas.atlas == backing and current_atlas.region == Rect2(3, 0, 3, 6) and current_atlas.margin == Rect2(0, 1, 1, 2))
+		selection.clear()
+		for i: int in range(3):
+			await plugin.get_tree().process_frame
+		host.remove_child(animated)
+		animated.free()
+		host.remove_child(grid)
+		grid.free()
+		panel.get_undo().set_fit_mode(GSTStack.FitMode.OFF)
+		panel.get_undo().set_fit_rect(Rect2(0, 0, 1, 1))
 	var option: OptionButton = fit.get_node("%FitModeOption")
 	option.item_selected.emit(GSTStack.FitMode.MANUAL)
 	await plugin.get_tree().process_frame
@@ -81,7 +196,7 @@ func run(plugin: EditorPlugin) -> void:
 	var pending: Rect2 = Rect2(0.2, 0.1, 0.5, 0.8)
 	editor.emit_changed(&"rect", pending, &"", true)
 	var other: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
-	_check("rebind", other != doc and other.stack.fit_rect == Rect2(0, 0, 1, 1) and doc.stack.fit_rect == pending)
+	_check("rebind", other != doc and other.stack.fit_rect == Rect2(0, 0, 1, 1) and doc.stack.fit_rect == pending and doc.preview_fit_input == null and other.preview_fit_input == null)
 	await panel.activate_document(doc)
 	editor.emit_changed(&"rect", retained, &"", true)
 	panel.get_recipes_button().pressed.emit()

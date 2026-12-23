@@ -490,6 +490,12 @@ func _timer_checks(panel: GSTMainPanel) -> void:
 	movement.emit_changed(&"scroll", Vector2(-0.17, 0))
 	_check("scroll_transport", preview._toolbar.visible and heading.text == "Animation (0)" and phase.animation.is_empty())
 	await _playback(panel, "scroll", 1.393)
+	doc.undo.set_fit_mode(GSTStack.FitMode.MANUAL)
+	_check("fit_manual_time", _held(doc, 1.393))
+	doc.undo.set_fit_mode(GSTStack.FitMode.AUTO)
+	_check("fit_auto_time", _held(doc, 1.393))
+	doc.undo.set_fit_mode(GSTStack.FitMode.OFF)
+	_check("fit_off_time", _held(doc, 1.393))
 	var full: String = doc.material.shader.code
 	# Clear the previous value so a missed first write cannot pass on a cached uniform.
 	doc.material.set_shader_parameter("gst_anim_time", -1.0)
@@ -528,6 +534,12 @@ func _playback(panel: GSTMainPanel, source: String, seconds: float) -> void:
 	var stopped: float = doc.preview_animation.seconds
 	await panel.get_tree().create_timer(0.12).timeout
 	_check(source + "_pause", preview._pause.text == "Resume" and _held(doc, stopped))
+	preview._interact.button_pressed = false
+	_check(source + "_pause_interact_off", preview._pause.is_visible_in_tree() and preview._pause.button_pressed and preview._scrub.is_visible_in_tree() and preview._time.is_visible_in_tree() and _held(doc, stopped))
+	preview._pause.button_pressed = false
+	_check(source + "_resume_interact_off", not preview._pause.visible and not preview._scrub.visible and not preview._time.visible)
+	preview._interact.button_pressed = true
+	preview._pause.button_pressed = true
 	var warning: bool = false
 	for label: Label in preview._toolbar.find_children("*", "Label", true, false):
 		warning = warning or label.text.contains("keep running on engine time")
