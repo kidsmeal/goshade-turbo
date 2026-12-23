@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://addons/goshade_turbo/ui/gst_main_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_stack_list.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_preview.tscn" id="5"]
 
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_picker.tscn" id="6"]
+[ext_resource type="Script" path="res://addons/goshade_turbo/ui/gst_fit_controls.gd" id="8"]
 [ext_resource type="PackedScene" path="res://addons/goshade_turbo/ui/gst_animation_section.tscn" id="7"]
 
 [sub_resource type="StyleBoxEmpty" id="EditingStyle"]
@@ -121,19 +122,44 @@ theme_type_variation = &"HeaderSmall"
 [node name="LayersSeparator" type="HSeparator" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane"]
 layout_mode = 2
 
-[node name="StackHeader" type="HBoxContainer" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane"]
+[node name="FitControls" type="VBoxContainer" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("8")
+
+[node name="StackHeader" type="HFlowContainer" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls"]
 layout_mode = 2
 
-[node name="CoordSpaceLabel" type="Label" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/StackHeader"]
+[node name="CoordGroup" type="HBoxContainer" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader"]
+layout_mode = 2
+
+[node name="CoordSpaceLabel" type="Label" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader/CoordGroup"]
 layout_mode = 2
 text = "Coord space"
 
-[node name="CoordSpaceOption" type="OptionButton" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/StackHeader"]
+[node name="CoordSpaceOption" type="OptionButton" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader/CoordGroup"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-fit_to_longest_item = false
-clip_text = true
+fit_to_longest_item = true
+
+[node name="FitGroup" type="HBoxContainer" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader"]
+layout_mode = 2
+
+[node name="FitLabel" type="Label" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader/FitGroup"]
+layout_mode = 2
+text = "Fit"
+
+[node name="FitModeOption" type="OptionButton" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls/StackHeader/FitGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = true
+
+[node name="FitReason" type="Label" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane/FitControls"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
 
 [node name="StackList" parent="MainSplit/EditingArea/EditingContent/EditingSplit/LayerPane" instance=ExtResource("2")]
 unique_name_in_owner = true

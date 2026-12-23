@@ -83,6 +83,7 @@ func _check_animation_scroll(panel: GSTMainPanel, section: Control) -> void:
 func _check_animation_sizes(panel: GSTMainPanel, section: Control) -> void:
 	var original_window_size: Vector2i = DisplayServer.window_get_size()
 	await panel.open_recipe("sprite_classic_holographic")
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.MANUAL)
 	var body: ScrollContainer = section.get_node("%Body")
 	var heading: Button = section.get_node("%Heading")
 	var add: Button = section.get_node("Header/Add")
@@ -109,6 +110,16 @@ func _check_animation_sizes(panel: GSTMainPanel, section: Control) -> void:
 		_check(id + "_preview", actual == window and preview.size.y >= metrics.preview_minimum.y - 0.5 and preview.size.x >= metrics.preview_minimum.x - 0.5 and host.encloses(metrics.preview_rect), str(metrics.preview_rect))
 		_check(id + "_header", heading.is_visible_in_tree() and add.is_visible_in_tree() and host.encloses(heading.get_global_rect()) and host.encloses(add.get_global_rect()), str(add.get_global_rect()))
 		_check(id + "_body", host.encloses(body.get_global_rect()) and body.size.y >= heading.size.y and body.size.y <= metrics.preview_area_rect.size.y * 0.4 and not body.get_h_scroll_bar().visible and body.get_child(0).size.x <= body.size.x, str(body.size))
+		var fit: Control = panel.get_node("%FitControls")
+		var editor: EditorProperty = fit.find_children("*", "EditorProperty", true, false)[0]
+		var spins: Array[Node] = editor.find_children("*", "EditorSpinSlider", true, false)
+		var reachable: bool = editor.is_visible_in_tree() and spins.size() == 4 and host.encloses(editor.get_global_rect())
+		for control_name: String in ["%FitModeOption", "%CoordSpaceOption"]:
+			var control: OptionButton = panel.get_node(control_name)
+			reachable = reachable and control.is_visible_in_tree() and host.encloses(control.get_global_rect()) and control.size.x >= control.get_combined_minimum_size().x
+		for spin: Node in spins:
+			reachable = reachable and editor.get_global_rect().encloses((spin as Control).get_global_rect())
+		_check(id + "_fit", reachable, str(editor.get_global_rect()))
 		await RenderingServer.frame_post_draw
 		var image: Image = panel.get_viewport().get_texture().get_image()
 		_check(id + "_capture", image != null and image.get_size() == window and image.save_png("user://animation_" + id + ".png") == OK, id)

@@ -17,7 +17,10 @@ var _fail_count: int = 0
 ## dispatched here.
 func run(plugin: EditorPlugin) -> void:
 	var flag: String = OS.get_environment("GST_EDITOR_SMOKE")
-	if flag == "tabs_proof":
+	if flag == "auto_fit":
+		var fit_smoke: RefCounted = load("res://tests/gst_editor_auto_fit_smoke.gd").new()
+		await fit_smoke.run(plugin)
+	elif flag == "tabs_proof":
 		var document_proof: RefCounted = load("res://tests/gst_editor_document_proof.gd").new()
 		await document_proof.run(plugin)
 	elif flag == "tabs_native":

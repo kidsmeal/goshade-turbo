@@ -151,10 +151,11 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wired-by:** Existing codegen callers emit fit; phase 6 and phase 7 supply node values.
 
 ## Phase 5: Native fit controls
-**Status:** pending
+**Status:** committed
 **Goal:** Expose validated fit editing through document undo without disrupting editor layout.
 
 **Files:**
+- `addons/goshade_turbo/ui/gst_inspector_column.gd`, `addons/goshade_turbo/ui/gst_animation_section.gd`, `tests/gst_editor_native_undo_smoke.gd`
 - `addons/goshade_turbo/ui/gst_main_panel.gd`
 - `addons/goshade_turbo/ui/gst_main_panel.tscn`
 - `addons/goshade_turbo/ui/gst_fit_controls.gd` (new)

@@ -40,6 +40,7 @@ signal stack_changed
 @onready var _create_empty: Button = %CreateEmpty
 @onready var _start_open: Button = %StartOpen
 @onready var _coord_space_option: OptionButton = %CoordSpaceOption
+@onready var _fit_controls: GSTFitControls = %FitControls
 @onready var _save_button: Button = %SaveButton
 @onready var _export_button: Button = %ExportButton
 @onready var _apply_button: Button = %ApplyButton
@@ -805,6 +806,7 @@ func _install_stack(stack: GSTStack, undo: GSTUndo) -> void:
 	_output_block.clear_refusals()
 	_stack = stack
 	_undo = undo
+	_fit_controls.bind(stack, undo)
 	if _active_document != null:
 		_active_document.stack = stack
 		_active_document.undo = undo
@@ -1397,6 +1399,7 @@ func _close_document_now(doc: GSTDocument) -> void:
 ## synchronously when nothing is pending: GSTInspectorColumn only awaits a
 ## frame while an open color popup's typed text is being committed.
 func _finish_pending_edits() -> void:
+	_fit_controls.finish_pending_edits()
 	_animation_section.finish_pending_edits()
 	await _inspector_column.finish_pending_edits()
 
@@ -1933,6 +1936,7 @@ func _on_save_pressed() -> void:
 
 
 func _on_save_as_pressed() -> void:
+	_fit_controls.finish_pending_edits()
 	_pending_save_as = _capture_active_document_request()
 	_save_as_dialog.popup_centered_ratio()
 
@@ -2298,6 +2302,7 @@ func _on_refused(reason: String) -> void:
 
 ## GSTUndo's on_changed callback: fires after every do and undo.
 func _on_stack_changed() -> void:
+	_fit_controls.refresh(true)
 	for key: String in _control_refusals.keys():
 		if key.begins_with("input:") or key.begins_with("warp:") or key.begins_with("link:"):
 			if GSTStackOps.find_layer(_stack, StringName(key.get_slice(":", 1))) == null:
@@ -2322,6 +2327,7 @@ func _on_stack_changed() -> void:
 ## current: a property edit changes is_dirty()'s fingerprint without passing
 ## through _on_stack_changed.
 func _on_property_changed() -> void:
+	_fit_controls.refresh(true)
 	_animation_section.refresh()
 	_inspector_column.refresh_animation_settings()
 	_resync_material()
@@ -2560,6 +2566,7 @@ func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: Str
 		return
 	if is_picker_open():
 		return
+	_fit_controls.finish_pending_edits()
 	_animation_section.finish_pending_edits()
 	_picker_context = {"stack": _stack, "purpose": purpose, "layer_id": layer_id, "slot_name": slot_name}
 	_picker_focus = weakref(initiator)
@@ -2589,6 +2596,7 @@ func _on_chooser_requested(purpose: String, layer_id: StringName, slot_name: Str
 
 
 func _set_picker_modality(blocked: bool) -> void:
+	_fit_controls.set_mutations_blocked(blocked)
 	_animation_section.set_mutations_blocked(blocked)
 	_stack_list.set_mutations_blocked(blocked)
 	_inspector_column.set_mutations_blocked(blocked)

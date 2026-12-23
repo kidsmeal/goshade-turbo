@@ -247,7 +247,7 @@ func _flush_pending_row_text(entry: Dictionary) -> void:
 	var editor: EditorProperty = entry["editor"] as EditorProperty
 	if editor == null or not is_instance_valid(editor):
 		return
-	var line_edit: LineEdit = _find_focused_line_edit(editor)
+	var line_edit: LineEdit = find_focused_line_edit(editor)
 	if line_edit == null:
 		return
 	var state: Dictionary = entry["state"]
@@ -256,11 +256,12 @@ func _flush_pending_row_text(entry: Dictionary) -> void:
 	state["suppress_live_edit"] = false
 
 
-static func _find_focused_line_edit(node: Node) -> LineEdit:
+## Return the focused LineEdit in the node subtree, if present.
+static func find_focused_line_edit(node: Node) -> LineEdit:
 	if node is LineEdit and (node as LineEdit).has_focus():
 		return node as LineEdit
 	for child: Node in node.get_children():
-		var found: LineEdit = _find_focused_line_edit(child)
+		var found: LineEdit = find_focused_line_edit(child)
 		if found != null:
 			return found
 	return null

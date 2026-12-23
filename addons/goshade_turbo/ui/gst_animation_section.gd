@@ -327,7 +327,7 @@ func _changed(key: StringName, value: Variant, _field: StringName, changing: boo
 func finish_pending_edits() -> void:
 	if _pending == null:
 		return
-	var field: LineEdit = GSTInspectorColumn._find_focused_line_edit(_pending)
+	var field: LineEdit = GSTInspectorColumn.find_focused_line_edit(_pending)
 	if field != null:
 		field.release_focus()
 	if _pending != null:
