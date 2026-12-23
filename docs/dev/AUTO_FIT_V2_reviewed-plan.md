@@ -121,7 +121,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wired-by:** Phase 6 preview input resolution; phase 7 Apply target resolution.
 
 ## Phase 4: Generator coordinate emission
-**Status:** pending
+**Status:** committed
 **Goal:** Add fitted generator coordinates while preserving sampling, timer and body revision contracts.
 
 **Files:**

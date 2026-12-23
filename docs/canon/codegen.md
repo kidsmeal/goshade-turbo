@@ -5,6 +5,8 @@
 - A layer with a coord block has a coord local `coord<id>`: a generator, `source/image`, and `source/texture` or `source/screen` whose `coord` is not null. (`GSTUniformNames.coord_var`, `V0_3 d44`)
 - Coord order: `transform(<input>, scale, rotation, offset)`, where `<input>` is `space_coord`, or `SCREEN_UV` for `source/screen`; then `+= scroll * gst_anim_seconds()`, then `+= vec2(l<wx>, l<wy>) * warp_strength`. A missing warp axis contributes `0.0`. (`GSTCodegen._coord_block_lines`)
 - Space input: `uv` reads `UV`, `screen_uv` reads `SCREEN_UV`, `local` reads `local_pos`. (`DESIGN.md` Codegen rules)
+- In `uv` space, Auto and Manual fit map generator input through `gst_fit_a + gst_fit_b * space_coord` before the coord block. Sources, texture alpha and tap steps retain their sampling coordinates. Off, screen and local retain their prior body. (`AUTO_FIT_V2_reviewed.md` Decisions)
+- Fitted shaders declare the instance uniforms `gst_fit_frame` and `gst_fit_rect` and the varying `gst_fit_uv`. Vertex computes frame coordinates; fragment computes derivatives and the affine mapping before layers. A nonpositive frame extent selects exact identity. (`GSTCodegen._fit_fragment_lines`)
 
 ## Modulate and `vertex()`
 - Every export declares `varying vec4 gst_modulate;` and a `vertex()` that sets `gst_modulate = COLOR;`. `local` space adds `local_pos = VERTEX / gst_rect_size;` to the same function. (`V0_3 d37`, `GSTCodegen._vertex_function`)
@@ -54,6 +56,7 @@
 - `GST_TEXEL` is a `vec2`. A template uses it as `GST_PARAM(<param>) * GST_TEXEL` for each offset param. For a `uv` layer it expands to `vec2(1.0)`. For a `texel` layer it expands by input: `source/texture` `(TEXTURE_PIXEL_SIZE.x > 0.75 ? fwidth(UV) : TEXTURE_PIXEL_SIZE)`; `source/screen` `SCREEN_PIXEL_SIZE`; `source/image` `(1.0 / vec2(textureSize(<sampler>, 0)))`; a tap input by coord space: `uv` the `source/texture` expression, `screen_uv` `SCREEN_PIXEL_SIZE`, `local` `(1.0 / gst_rect_size)`. (`V0_3 d38`, `GSTCodegen._source_texel_size`, `_tap_texel_size`)
 - Codegen reads `GSTLayer.unit` only for a filter whose template contains `GST_TEXEL`; `dither` ignores it. A `texel` layer whose offset param lacks `texel_min`, `texel_max` or `texel_default` is a codegen error naming the layer, entry and param. (`V0_3 d38`, plan P10, `GSTCodegen._effective_unit`, `_texel_range_error`)
 - `TEXTURE_PIXEL_SIZE` and `SCREEN_PIXEL_SIZE` are fragment-only. A stack with a `texel` filter inside a tap closure whose input is not `source/image` declares `vec2 gst_texel` in `fragment()` and passes it as a trailing argument to every `gst_tap_l<id>` function; `GST_TEXEL` inside a tap function expands to it. (`V0_3 d38` addendum 2026-12-17, `GSTCodegen._stack_needs_gst_texel`)
+- Fitted tap functions and calls pass `gst_fit_a` and `gst_fit_b` after the optional `gst_texel`, including nested taps. (`GSTCodegen._tap_function_lines`)
 - A tap over a field input returns `vec4(vec3(f), f)`; a color input returns its `vec4` local. (`FIELD_TAPS s3`)
 - A tap that fails `GSTStackOps.tap_violation` is a codegen error naming the filter. (`FIELD_TAPS s6`)
 - A stack with no tap generates text byte-identical to pre-tap codegen. (`FIELD_TAPS` Contracts touched)

@@ -51,6 +51,23 @@ func _fraction(value: float) -> float:
 	return value - floorf(value)
 
 
+func test_fit_keeps_fixed_time_and_idle_animation() -> void:
+	var timed: Dictionary = _setup("time", true)
+	timed["amount"] = 0.25
+	_stack.fit_mode = GSTStack.FitMode.AUTO
+	var code: String = _compile()
+	assert_true(code.contains("gst_fit_a + gst_fit_b * space_coord"), "time animation uses fit")
+	assert_true(code.contains("gst_anim_time < 0.0 ? TIME : gst_anim_time"), "time binding uses fixed seconds")
+	_check(code, 1.0, 0.0, 0.25)
+	var binding: Dictionary = _setup("mouse_position")
+	binding["idle"] = true
+	binding["idle_amount"] = 0.25
+	_stack.fit_mode = GSTStack.FitMode.AUTO
+	code = _compile()
+	assert_true(code.contains("gst_fit_a + gst_fit_b * space_coord"), "idle animation uses fit")
+	_check(code, 1.0, -0.5, 0.0)
+
+
 func test_time_loop_wraps_once_after_fractional_amount() -> void:
 	var binding: Dictionary = _setup("time", true)
 	binding["amount"] = 0.25

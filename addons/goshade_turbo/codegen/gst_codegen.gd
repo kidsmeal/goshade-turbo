@@ -82,7 +82,12 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 	lines.append("")
 
 	var is_local: bool = stack.coord_space == GSTStack.CoordSpace.LOCAL
+	var fit: bool = _uses_fit(stack)
 	lines.append("varying vec4 gst_modulate;")
+	if fit:
+		lines.append("instance uniform vec4 %s = vec4(0.0);" % GSTUniformNames.FIT_FRAME)
+		lines.append("instance uniform vec4 %s = vec4(0.0, 0.0, 1.0, 1.0);" % GSTUniformNames.FIT_RECT)
+		lines.append("varying vec2 %s;" % GSTUniformNames.FIT_UV)
 	if is_local:
 		lines.append("uniform vec2 gst_rect_size = vec2(1.0);")
 		lines.append("varying vec2 local_pos;")
@@ -128,7 +133,7 @@ static func generate_result(stack: GSTStack, library: GSTLibrary, solo_layer_id:
 			continue
 		lines.append(entry.code)
 
-	for vertex_line: String in _vertex_function(is_local):
+	for vertex_line: String in _vertex_function(is_local, fit):
 		lines.append(vertex_line)
 
 	var pass_texel: bool = _stack_needs_gst_texel(stack, library)
@@ -273,11 +278,41 @@ static func _luma_function() -> Array[String]:
 	]
 
 
-## The one vertex(): `gst_modulate` always (V0_3 decision 37), `local_pos` too
-## in local space. COLOR in vertex() carries modulate, self_modulate,
-## per-vertex colors and a Label's font color.
-static func _vertex_function(is_local: bool) -> Array[String]:
+static func _uses_fit(stack: GSTStack) -> bool:
+	return stack.coord_space == GSTStack.CoordSpace.UV and stack.fit_mode != GSTStack.FitMode.OFF
+
+
+static func _fit_fragment_lines() -> Array[String]:
+	var uv: String = GSTUniformNames.FIT_UV
+	var gx: String = GSTUniformNames.FIT_GX
+	var gy: String = GSTUniformNames.FIT_GY
+	var ux: String = GSTUniformNames.FIT_UX
+	var uy: String = GSTUniformNames.FIT_UY
+	var m: String = GSTUniformNames.FIT_M
+	var t: String = GSTUniformNames.FIT_T
+	var frame: String = GSTUniformNames.FIT_FRAME
+	var rect: String = GSTUniformNames.FIT_RECT
+	var active: String = "(%s.z > 0.0 && %s.w > 0.0)" % [frame, frame]
+	return [
+		"\tvec2 %s = vec2(dFdx(%s.x), dFdy(%s.x));" % [gx, uv, uv],
+		"\tvec2 %s = vec2(dFdx(%s.y), dFdy(%s.y));" % [gy, uv, uv],
+		"\tvec2 %s = vec2(dFdx(UV.x), dFdy(UV.x));" % ux,
+		"\tvec2 %s = vec2(dFdx(UV.y), dFdy(UV.y));" % uy,
+		"\tvec2 %s = vec2(dot(%s, %s) / max(dot(%s, %s), 1e-20), dot(%s, %s) / max(dot(%s, %s), 1e-20));" % [m, gx, ux, ux, ux, gy, uy, uy, uy],
+		"\tvec2 %s = mix(%s, vec2(1.0) - %s, lessThan(%s, vec2(0.0)));" % [t, uv, uv, m],
+		"\tvec2 %s = %s ? abs(%s) / %s.zw : vec2(1.0);" % [GSTUniformNames.FIT_B, active, m, rect],
+		"\tvec2 %s = %s ? (%s - %s.xy) / %s.zw - %s * UV : vec2(0.0);" % [GSTUniformNames.FIT_A, active, t, rect, rect, GSTUniformNames.FIT_B],
+	]
+
+
+## The one vertex(): `gst_modulate` always (V0_3 decision 37), `local_pos` in
+## local space, and `gst_fit_uv` when fit is active. COLOR in vertex() carries
+## modulate, self_modulate, per-vertex colors and a Label's font color.
+static func _vertex_function(is_local: bool, fit: bool) -> Array[String]:
 	var lines: Array[String] = ["void vertex() {"]
+	if fit:
+		var frame: String = GSTUniformNames.FIT_FRAME
+		lines.append("\t%s = (%s.z > 0.0 && %s.w > 0.0) ? (VERTEX - %s.xy) / %s.zw : UV;" % [GSTUniformNames.FIT_UV, frame, frame, frame, frame])
 	if is_local:
 		lines.append("\tlocal_pos = VERTEX / gst_rect_size;")
 	lines.append("\tgst_modulate = COLOR;")
@@ -483,7 +518,8 @@ static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_re
 		if _is_bypassed(layer, entry):
 			continue
 		var closure: Array[StringName] = GSTStackOps.tap_closure(stack, layer.id, library, true)
-		lines.append("vec4 %s(vec2 space_coord%s) {" % [GSTUniformNames.tap_function(layer.id), ", vec2 gst_texel" if pass_texel else ""])
+		var fit_args: String = ", vec2 %s, vec2 %s" % [GSTUniformNames.FIT_A, GSTUniformNames.FIT_B] if _uses_fit(stack) else ""
+		lines.append("vec4 %s(vec2 space_coord%s%s) {" % [GSTUniformNames.tap_function(layer.id), ", vec2 gst_texel" if pass_texel else "", fit_args])
 		for member: GSTLayer in stack.layers:
 			if not closure.has(member.id):
 				continue
@@ -506,6 +542,8 @@ static func _tap_function_lines(stack: GSTStack, library: GSTLibrary, codegen_re
 static func _fragment_function(stack: GSTStack, library: GSTLibrary, solo_layer_id: StringName, codegen_result: GSTCodegenResult, pass_texel: bool) -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("void fragment() {")
+	if _uses_fit(stack):
+		lines.append_array(_fit_fragment_lines())
 	lines.append("\tvec2 space_coord = %s;" % _space_coord_source(stack.coord_space))
 	if pass_texel:
 		lines.append("\tvec2 gst_texel = %s;" % _tap_texel_size(stack.coord_space))
@@ -605,7 +643,8 @@ static func _bypassed_filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry
 
 
 static func _generator_body_lines(layer: GSTLayer, entry: GSTManifestEntry, stack: GSTStack) -> Array[String]:
-	var lines: Array[String] = _coord_block_lines(layer, stack, "space_coord")
+	var input_coord: String = "%s + %s * space_coord" % [GSTUniformNames.FIT_A, GSTUniformNames.FIT_B] if _uses_fit(stack) else "space_coord"
+	var lines: Array[String] = _coord_block_lines(layer, stack, input_coord)
 	var coord_var: String = GSTUniformNames.coord_var(layer.id)
 	var args: Array[String] = [coord_var]
 	for param: Dictionary in entry.params:
@@ -709,6 +748,8 @@ static func _filter_body_lines(layer: GSTLayer, entry: GSTManifestEntry, library
 		texel_source = "gst_texel" if in_tap else _tap_texel_size(stack.coord_space)
 		if pass_texel:
 			sample_suffix = ", gst_texel)"
+		if _uses_fit(stack):
+			sample_suffix = sample_suffix.trim_suffix(")") + ", %s, %s)" % [GSTUniformNames.FIT_A, GSTUniformNames.FIT_B]
 	var out_var: String = GSTUniformNames.local_var(layer.id)
 	var texel_size: String = texel_source if _effective_unit(layer, entry) == &"texel" else "vec2(1.0)"
 

@@ -44,6 +44,22 @@ func _generate(stack: GSTStack, lib: GSTLibrary) -> GSTCodegenResult:
 	return result
 
 
+func test_fit_taps_without_texel_forward_affine_arguments() -> void:
+	var lib: GSTLibrary = _scanned_library()
+	var stack: GSTStack = GSTStack.new()
+	stack.fit_mode = GSTStack.FitMode.MANUAL
+	var base: GSTLayer = _field(stack)
+	var inner: GSTLayer = _filter(stack, "filter/chromatic_split", base.id)
+	var outer: GSTLayer = _filter(stack, "filter/pixelate", inner.id)
+	stack.output_color = outer.id
+	var code: String = _generate(stack, lib).code
+	assert_true(GSTShaderCompile.compiles(code, true), "fitted tap shader compiles")
+	var signature: String = "vec4 gst_tap_l%s(vec2 space_coord, vec2 gst_fit_a, vec2 gst_fit_b) {" % outer.id
+	var body: String = _function_text(code, signature)
+	assert_false(body.is_empty(), "outer tap accepts affine arguments")
+	assert_true(body.contains(", gst_fit_a, gst_fit_b)"), "nested calls forward affine arguments")
+
+
 func test_field_input_returns_the_field_as_a_vec4_with_alpha() -> void:
 	var lib: GSTLibrary = _scanned_library()
 	var stack: GSTStack = GSTStack.new()

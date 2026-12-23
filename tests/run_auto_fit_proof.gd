@@ -4,6 +4,7 @@ const SIZE: Vector2i = Vector2i(64, 64)
 const TOLERANCE: float = 0.02
 const SHADER_PATH: String = "res://tests/fixtures/auto_fit/proof.gdshader"
 var failures: int = 0
+var matrix_name: String = ""
 
 
 func _initialize() -> void:
@@ -11,7 +12,7 @@ func _initialize() -> void:
 
 
 func _check(label: String, condition: bool, details: String = "") -> void:
-	print("FIT_PROOF %s %s %s" % [label, "PASS" if condition else "FAIL", details])
+	print("FIT_PROOF %s%s %s %s" % [matrix_name, label, "PASS" if condition else "FAIL", details])
 	if not condition:
 		failures += 1
 
@@ -44,6 +45,69 @@ func _run() -> void:
 		return
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = shader
+	matrix_name = "standalone_"
+	await _geometry_matrix(material)
+	matrix_name = "production_"
+	var production: Shader = _production_matrix_shader()
+	_check("matrix_shader", production != null)
+	if production != null:
+		var production_material: ShaderMaterial = ShaderMaterial.new()
+		production_material.shader = production
+		await _geometry_matrix(production_material)
+	matrix_name = ""
+	await _production_checks()
+	print("FIT_PROOF SUMMARY fail=%d" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+func _production_matrix_shader() -> Shader:
+	var library: GSTLibrary = GSTLibrary.new()
+	library.scan()
+	var generator: GSTManifestEntry = GSTManifestEntry.new()
+	generator.id = "generative/matrix_probe"
+	generator.function = "matrix_probe"
+	generator.coord = true
+	generator.kind_out = GSTLayer.Kind.COLOR
+	generator.code = "vec4 matrix_probe(vec2 p) { return vec4(p, 0.0, 1.0); }\n"
+	library.add_entry(generator)
+	for offset: int in range(2):
+		var tap: GSTManifestEntry = GSTManifestEntry.new()
+		tap.id = "filter/matrix_probe_%d" % offset
+		tap.function = "matrix_probe_tap_%d" % offset
+		tap.kind_out = GSTLayer.Kind.COLOR
+		tap.inputs = [{"name": "source", "kind": GSTLayer.Kind.COLOR}]
+		tap.samples_source = true
+		tap.taps = 1
+		tap.code = "GST_OUT = GST_SAMPLE(GST_UV + GST_TEXEL * %s);\n" % ("1.0" if offset == 0 else "0.0")
+		library.add_entry(tap)
+	var stack: GSTStack = GSTStack.new()
+	stack.fit_mode = GSTStack.FitMode.AUTO
+	var base: GSTLayer = GSTStackOps.add_layer(stack, generator.id, GSTLayer.Kind.COLOR, true)
+	var inner: GSTLayer = GSTStackOps.add_layer(stack, "filter/matrix_probe_0", GSTLayer.Kind.COLOR, false)
+	inner.slots["source"] = base.id
+	inner.unit = &"texel"
+	var outer: GSTLayer = GSTStackOps.add_layer(stack, "filter/matrix_probe_1", GSTLayer.Kind.COLOR, false)
+	outer.slots["source"] = inner.id
+	outer.unit = &"texel"
+	stack.output_color = outer.id
+	stack.output_alpha = &"none"
+	var generated: GSTCodegenResult = GSTCodegen.generate_result(stack, library)
+	_check("matrix_generate", generated.ok(), generated.error)
+	if not generated.ok():
+		return null
+	var output: String = "COLOR = vec4(l%s.rgb, 1.0);" % outer.id
+	_check("matrix_capture_anchor", generated.code.count(output) == 1)
+	if generated.code.count(output) != 1:
+		return null
+	var capture: String = "COLOR = source_mode ? texture(TEXTURE, UV) : (tap_mode ? texture(TEXTURE, UV + TEXTURE_PIXEL_SIZE) : vec4(l%s.rg, l%s.r - l%s.r, texture(TEXTURE, UV).a));" % [base.id, outer.id, base.id]
+	var code: String = generated.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\nuniform bool source_mode = false;\nuniform bool tap_mode = false;")
+	code = code.replace(output, capture)
+	var shader: Shader = Shader.new()
+	shader.code = code
+	return shader
+
+
+func _geometry_matrix(material: ShaderMaterial) -> void:
 	var image: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.3, 0.5, 0.7, 1.0))
 	var texture: ImageTexture = ImageTexture.create_from_image(image)
@@ -79,8 +143,91 @@ func _run() -> void:
 	await _persistence_checks(material, texture)
 	await _mapping_matrix(material)
 	sprite.free()
-	print("FIT_PROOF SUMMARY fail=%d" % failures)
-	quit(0 if failures == 0 else 1)
+
+
+func _production_checks() -> void:
+	var library: GSTLibrary = GSTLibrary.new()
+	library.scan()
+	var entry: GSTManifestEntry = GSTManifestEntry.new()
+	entry.id = "generative/fit_proof"
+	entry.function = "fit_proof"
+	entry.coord = true
+	entry.kind_out = GSTLayer.Kind.COLOR
+	entry.code = "vec4 fit_proof(vec2 p) { return vec4(p, 0.0, 1.0); }\n"
+	library.add_entry(entry)
+	var tap: GSTManifestEntry = GSTManifestEntry.new()
+	tap.id = "filter/fit_proof"
+	tap.function = "fit_proof_tap"
+	tap.kind_out = GSTLayer.Kind.COLOR
+	tap.inputs = [{"name": "source", "kind": GSTLayer.Kind.COLOR}]
+	tap.samples_source = true
+	tap.taps = 1
+	tap.code = "GST_OUT = GST_SAMPLE(GST_UV + GST_TEXEL * 0.25);\n"
+	library.add_entry(tap)
+	for nested: bool in [false, true]:
+		var stack: GSTStack = GSTStack.new()
+		stack.fit_mode = GSTStack.FitMode.AUTO
+		var base: GSTLayer = GSTStackOps.add_layer(stack, entry.id, GSTLayer.Kind.COLOR, true)
+		stack.output_color = base.id
+		if nested:
+			var inner: GSTLayer = GSTStackOps.add_layer(stack, tap.id, GSTLayer.Kind.COLOR, false)
+			inner.slots["source"] = base.id
+			inner.unit = &"texel"
+			var outer: GSTLayer = GSTStackOps.add_layer(stack, tap.id, GSTLayer.Kind.COLOR, false)
+			outer.slots["source"] = inner.id
+			outer.unit = &"texel"
+			stack.output_color = outer.id
+		var generated: GSTCodegenResult = GSTCodegen.generate_result(stack, library)
+		_check("production_generate_%s" % nested, generated.ok(), generated.error)
+		if not generated.ok():
+			continue
+		var shader: Shader = Shader.new()
+		shader.code = generated.code
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = shader
+		var image: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		image.fill(Color.WHITE)
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = ImageTexture.create_from_image(image)
+		sprite.centered = false
+		sprite.position = Vector2(16, 16)
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.material = material
+		sprite.set_instance_shader_parameter("gst_fit_frame", Vector4(0, 0, 8, 8))
+		sprite.set_instance_shader_parameter("gst_fit_rect", Vector4(0.25, 0.25, 0.5, 0.5))
+		for h: bool in [false, true]:
+			for v: bool in [false, true]:
+				sprite.flip_h = h
+				sprite.flip_v = v
+				var result: Image = await _render(sprite)
+				var valid: bool = true
+				for y: int in range(2, 6):
+					for x: int in range(2, 6):
+						var expected: Vector2 = (Vector2(7 - x if h else x, 7 - y if v else y) + Vector2(0.5, 0.5)) / 8.0
+						expected = (expected - Vector2(0.25, 0.25)) / 0.5
+						if nested:
+							expected += Vector2(0.125, 0.125)
+						expected = expected.clamp(Vector2.ZERO, Vector2.ONE)
+						valid = valid and _close(result.get_pixel(16 + x, 16 + y), Color(expected.x, expected.y, 0.0, 1.0))
+				_check("production_pixels_nested_%s_h_%s_v_%s" % [nested, h, v], valid)
+		sprite.flip_h = false
+		sprite.flip_v = false
+		sprite.set_instance_shader_parameter("gst_fit_frame", Vector4.ZERO)
+		var identity: Image = await _render(sprite)
+		var identity_coord: float = 0.3125 + (0.0625 if nested else 0.0)
+		_check("production_identity_%s" % nested, _close(identity.get_pixel(18, 18), Color(identity_coord, identity_coord, 0, 1)))
+		var backing: Image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		backing.fill(Color.WHITE)
+		var atlas: AtlasTexture = AtlasTexture.new()
+		atlas.atlas = ImageTexture.create_from_image(backing)
+		atlas.region = Rect2(4, 6, 4, 4)
+		atlas.margin = Rect2(1, 1, 4, 4)
+		sprite.texture = atlas
+		sprite.set_instance_shader_parameter("gst_fit_frame", Vector4(0, 0, 8, 8))
+		var atlas_result: Image = await _render(sprite)
+		var atlas_coord: float = 0.125 + (0.125 if nested else 0.0)
+		_check("production_atlas_%s" % nested, _close(atlas_result.get_pixel(18, 18), Color(atlas_coord, atlas_coord, 0, 1)), "pixel=%s" % atlas_result.get_pixel(18, 18))
+		sprite.free()
 
 
 func _bounds(image: Image) -> Rect2i:

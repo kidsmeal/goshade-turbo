@@ -17,6 +17,17 @@ extends RefCounted
 
 const ANIMATION_TIME: String = "gst_anim_time"
 const ANIMATION_SECONDS: String = "gst_anim_seconds"
+const FIT_FRAME: String = "gst_fit_frame"
+const FIT_RECT: String = "gst_fit_rect"
+const FIT_UV: String = "gst_fit_uv"
+const FIT_GX: String = "gst_fit_gx"
+const FIT_GY: String = "gst_fit_gy"
+const FIT_UX: String = "gst_fit_ux"
+const FIT_UY: String = "gst_fit_uy"
+const FIT_M: String = "gst_fit_m"
+const FIT_T: String = "gst_fit_t"
+const FIT_A: String = "gst_fit_a"
+const FIT_B: String = "gst_fit_b"
 
 
 static func animation_uniform(layer_id: StringName, param_name: String, setting: String) -> String:
