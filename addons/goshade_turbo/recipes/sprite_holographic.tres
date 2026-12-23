@@ -46,6 +46,7 @@ params = {
 
 [resource]
 script = ExtResource("3_oc4ab")
+fit_mode = 1
 layers = Array[ExtResource("1_e84ip")]([SubResource("Resource_edqk1"), SubResource("Resource_2d1qm"), SubResource("Resource_1563b"), SubResource("Resource_godjw")])
 output_color = &"3"
 output_alpha = &"texture"

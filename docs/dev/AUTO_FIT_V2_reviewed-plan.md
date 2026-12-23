@@ -237,7 +237,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wires:** GSTMainPanel resolves targets, passes per-node values to GSTApply.assign and reports fallback reasons.
 
 ## Phase 8: Approved recipe defaults
-**Status:** pending
+**Status:** committed
 **Goal:** Enable Auto for the five approved material templates while retaining all other recipe behavior.
 
 **Files:**

@@ -46,6 +46,7 @@ slots = {
 
 [resource]
 script = ExtResource("3_4yg7o")
+fit_mode = 1
 layers = Array[ExtResource("1_wto6f")]([SubResource("Resource_fchb0"), SubResource("Resource_6np2e"), SubResource("Resource_6iow7"), SubResource("Resource_4vl37")])
 output_color = &"3"
 output_alpha = &"texture"
