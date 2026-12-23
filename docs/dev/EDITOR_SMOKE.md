@@ -5891,3 +5891,57 @@ Release checklist:
 - The first `4.6.2` process exited `-1073741819` after its failing summary. Cause unverified. The corrected run exited `0`.
 - The `4.4` import logged progress dialog errors and exited `0`. The unit wrapper and editor checks passed separately.
 - Compatibility and Mobile editor sessions, other GPUs and Android devices remain unverified.
+
+## Auto Fit v2 phase 9: shutdown investigation
+
+- `tabs_recovery` previously exited `-1073741819` intermittently after all
+  assertions passed. Phase 6 reproduced it on the prior committed code on
+  Godot `4.6.2`; phase 9 rechecks the selector on each engine.
+- The investigated `ui_animation_export` variant cleared selection and waited
+  three frames before freeing fitted sprites. That ineffective change was removed.
+  Scene undo history is preserved.
+- Three fresh Godot `4.4` and three fresh Godot `4.6.2` Forward+ runs each
+  reported `pass=36 fail=0` and exited `0`.
+- Godot `4.7` Forward+ run 1 reported `pass=36 fail=0` and exited
+  `-1073741819`; selection clearing did not resolve the shutdown failure.
+- Godot `4.7` runs 2 and 3 each reported `pass=36 fail=0` and exited `0`.
+- Windows Application errors recorded executable offsets `0x191bbee` on
+  `4.7` and `0x174418e` on `4.6.2`. The cause remains unverified.
+- The `4.7` Forward+ `free_sprite_disintegrate` selector reported
+  `pass=21 fail=0` and exited `-1073741819` on the matrix run.
+- Three fresh `4.7` Disintegrate retries each reported `pass=21 fail=0`;
+  runs 1 and 3 exited `0`, while run 2 exited `-1073741819`.
+- Each `tabs_recovery` stage 1 exited `0`; each stage 2 reported
+  `pass=6 fail=0` and exited `0` on `4.4`, `4.6.2` and `4.7`.
+- An isolated `4.7` comparison retained the test sprites until scene teardown
+  and still exited `-1073741819` after `pass=36 fail=0`. Undo was preserved.
+- Two further fresh retained-sprite runs each reported `pass=36 fail=0` and
+  exited `0`; the crash remains intermittent and its cause is unverified.
+- Disintegrate and Glow passed on `4.4` and `4.6.2`: Disintegrate reported
+  `pass=21 fail=0`; Glow reported `pass=19 fail=0`; all exited `0`.
+- Glow also reported `pass=19 fail=0` and exited `0` on `4.7`.
+- The shutdown failures remain unresolved despite successful retries.
+- Logs are under `.gantry/afv2p9-editor-r2/`, `.gantry/afv2p9-matrix/`,
+  `.gantry/afv2p9-retain-probe/` and `.gantry/afv2p9-dis-editor-retry/`.
+
+
+### Phase 9 review: isolated shutdown runs
+
+- Baseline `38f866c`, Godot `4.7` Forward+, fresh project and editor data
+  per run: `free_sprite_disintegrate` reported `SMOKE SUMMARY pass=21 fail=0`
+  in all three runs; exit codes were `-1073741819`, `-1073741819`, `0`.
+- The same baseline `ui_animation_export` reported `SMOKE SUMMARY pass=31 fail=0`
+  and exited `0` in all three runs.
+- Current code, Godot `4.7` Forward+, fresh project and editor data per run,
+  with `--accessibility-driver dummy`: three `free_sprite_disintegrate` runs
+  each reported `SMOKE SUMMARY pass=21 fail=0` and exited `0`; three
+  `ui_animation_export` runs each reported `SMOKE SUMMARY pass=36 fail=0`
+  and exited `0`. No `ERROR:`, `SCRIPT ERROR` or `FAIL` markers were logged.
+- This option changes the test process accessibility driver; the default driver
+  shutdown crash cause remains unverified. No undo history was cleared.
+- Baseline logs: `.gantry/afv2p9-baseline3/` and
+  `.gantry/afv2p9-baseline-summary.log`. Current logs:
+  `.gantry/afv2p9-dummy/` and `.gantry/afv2p9-dummy-summary.log`.
+- After removing the selection-clear experiment, `ui_animation_export` on
+  `4.4` and `4.6.2` Forward+ each reported `SMOKE SUMMARY pass=36 fail=0`
+  and exited `0`. Logs: `.gantry/afv2p9-fix-other/`.

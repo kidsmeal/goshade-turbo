@@ -13,6 +13,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 - Run units with `godot --headless --path . -s res://tests/run_codegen_tests.gd`; discovery includes new `test_*.gd` files automatically.
 - Run GPU scripts with `godot --path . --rendering-method gl_compatibility -s res://tests/<runner>.gd`; repeat with `mobile` and `forward_plus` where specified.
 - Run editor selectors by setting `GST_EDITOR_SMOKE` and launching `godot --editor --path .`; restore the environment afterward.
+- For Windows Godot `4.7` Forward+ verification of `free_sprite_disintegrate` and `ui_animation_export`, add `--accessibility-driver dummy` to the isolated process only. Require three fresh runs per selector with `fail=0` and exit `0`. Record default-driver crashes separately against pre-Auto Fit `38f866c`; see `docs/dev/EDITOR_SMOKE.md`.
 - Use isolated `APPDATA` and `LOCALAPPDATA` and disposable project copies for every engine/editor run. Preserve the user's project metadata, scenes, recovery state and running editor.
 - Record actual engine version, renderer/backend, command, exit status and failed assertions. Missing engines or GPU support block the relevant exit criteria.
 - Require unit exit `0` without `SCRIPT ERROR`, `ERROR:` or parse failures; require editor `fail=0` and exit `0`.
@@ -265,10 +266,12 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wires:** Existing recipe loading starts the five named templates in Auto.
 
 ## Phase 9: Export and regression acceptance
-**Status:** pending
+**Status:** committed
 **Goal:** Verify fitted preview and standalone export behavior across the current renderer matrix.
 
 **Files:**
+- `tests/gst_editor_animation_export_smoke.gd` (phase 7 shutdown investigation)
+- `tests/gst_editor_smoke.gd` (editor shutdown verification)
 - `docs/canon/stack-model.md`, `docs/canon/glossary.md`
 - `tests/run_export_render_checks.gd`
 - `tests/run_auto_fit_proof.gd` (existing regression)

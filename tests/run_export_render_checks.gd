@@ -97,13 +97,43 @@ func _run() -> void:
 		case_count += 1
 		if not await _timer_case(source, library, preview_image):
 			all_passed = false
+	for source: String in ["clock", "scroll", "nested", "time", "idle"]:
+		case_count += 1
+		if not await _timer_case(source, library, preview_image, true):
+			all_passed = false
 
 	for mode: String in ["time", "manual", "interactive", "mixed"]:
 		case_count += 1
 		if not await _run_case("animation_" + mode, RECIPE_DIR + "/sprite_classic_holographic.tres", library, preview_image, Color.WHITE, false, mode):
 			all_passed = false
+		case_count += 1
+		if not await _run_case("fit_animation_" + mode, RECIPE_DIR + "/sprite_classic_holographic.tres", library, preview_image, Color.WHITE, false, mode, true):
+			all_passed = false
+	for fit_case: String in ["auto", "manual", "empty"]:
+		case_count += 1
+		if not await _run_fitted_case(fit_case, library):
+			all_passed = false
+	case_count += 1
+	if not await _run_fit_atlas_edge(library):
+		all_passed = false
+	case_count += 1
+	if not await _run_fit_reload(library):
+		all_passed = false
+	case_count += 1
+	if not await _run_fit_frames(library):
+		all_passed = false
+	for source: String in ["texture", "image", "screen"]:
+		case_count += 1
+		if not await _run_case("fit_source_" + source, SANDBOX_DIR + "/ref_source_" + source + ".tres", library, preview_image, Color.WHITE, false, "", true):
+			all_passed = false
+	case_count += 1
+	if not await _run_texel_pair_case("fit_texel_in_tap", library, _tap_nested_stack(&"texel", 4.0, 2.0), _tap_nested_stack(&"uv", 4.0 / float(preview_image.get_width()), 2.0 / float(preview_image.get_width())), preview_image, true):
+		all_passed = false
 	case_count += 1
 	if not await _runtime_cards(library, preview_image):
+		all_passed = false
+	case_count += 1
+	if not await _runtime_cards(library, preview_image, true):
 		all_passed = false
 
 	for path: String in _collect_stack_paths():
@@ -148,15 +178,295 @@ func _run() -> void:
 	quit(0 if all_passed else 1)
 
 
+func _run_fitted_case(case_name: String, library: GSTLibrary) -> bool:
+	var reasons: Array[String] = []
+	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_foil.tres", library)
+	if not loaded.ok:
+		_print_case("fit_" + case_name, false, -1.0, [loaded.reason])
+		return false
+	var stack: GSTStack = loaded.stack
+	stack.fit_mode = GSTStack.FitMode.MANUAL if case_name == "manual" else GSTStack.FitMode.AUTO
+	stack.fit_rect = Rect2(0.25, 0.25, 0.5, 0.5)
+	var image: Image = Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	if case_name != "empty":
+		image.fill_rect(Rect2i(16, 16, 32, 32), Color.WHITE)
+	var texture: Texture2D = ImageTexture.create_from_image(image)
+	var material: ShaderMaterial = _export_material(stack, library, "fit_" + case_name, reasons)
+	if material == null:
+		_print_case("fit_" + case_name, false, -1.0, reasons)
+		return false
+	var preview_material: ShaderMaterial = ShaderMaterial.new()
+	var result: GSTCodegenResult = GSTMaterialSync.sync(stack, library, preview_material, &"", Vector2(VIEWPORT_SIZE))
+	if not result.ok():
+		_print_case("fit_" + case_name, false, -1.0, [result.error])
+		return false
+	material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, 0.5)
+	preview_material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, 0.5)
+	var preview: GSTPreview = GSTPreview.new()
+	preview.size = Vector2(VIEWPORT_SIZE)
+	root.add_child(preview)
+	preview.set_image(texture)
+	preview.set_preset(GSTPreviewPresets.SPRITE)
+	preview.set_shader_material(preview_material)
+	var fit: Dictionary = GSTFitResolver.resolve(texture, stack.fit_mode, stack.fit_rect)
+	preview.set_fit(fit.rect, fit.reason.is_empty())
+	var viewport: SubViewport = _build_export_viewport(texture, material, Color.WHITE)
+	var sprite: Sprite2D = viewport.get_child(viewport.get_child_count() - 1) as Sprite2D
+	var scene_fit: Dictionary = GSTFitResolver.resolve(sprite, stack.fit_mode, stack.fit_rect)
+	sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, scene_fit.frame)
+	sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, scene_fit.rect)
+	root.add_child(viewport)
+	var cropped_view: SubViewport = null
+	if case_name == "auto":
+		var cropped: Image = image.get_region(Rect2i(16, 16, 32, 32))
+		var cropped_texture: Texture2D = ImageTexture.create_from_image(cropped)
+		cropped_view = _build_export_viewport(cropped_texture, material, Color.WHITE)
+		var cropped_sprite: Sprite2D = cropped_view.get_child(cropped_view.get_child_count() - 1) as Sprite2D
+		cropped_sprite.scale = sprite.scale
+		var cropped_fit: Dictionary = GSTFitResolver.resolve(cropped_sprite, stack.fit_mode, stack.fit_rect)
+		cropped_sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, cropped_fit.frame)
+		cropped_sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, cropped_fit.rect)
+		root.add_child(cropped_view)
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	var a: Image = preview.get_viewport_image()
+	var b: Image = viewport.get_texture().get_image()
+	var comparison: Dictionary = _compare(a, b)
+	if comparison.max_delta > EXPORT_RENDER_TOLERANCE:
+		reasons.append("preview mismatch: %d pixels" % comparison.count)
+	if case_name == "empty":
+		if fit.reason != "No visible pixels" or scene_fit.frame != Vector4.ZERO:
+			reasons.append("missing empty fallback")
+	elif fit.rect != Vector4(0.25, 0.25, 0.5, 0.5) or scene_fit.rect != fit.rect:
+		reasons.append("unexpected fit rectangle")
+	if cropped_view != null:
+		var cropped_image: Image = cropped_view.get_texture().get_image()
+		var max_delta: float = 0.0
+		for y: int in range(2, 62):
+			for x: int in range(2, 62):
+				var padded_pixel: Color = b.get_pixel(x + 32, y + 32)
+				var cropped_pixel: Color = cropped_image.get_pixel(x + 32, y + 32)
+				max_delta = maxf(max_delta, maxf(maxf(absf(padded_pixel.r - cropped_pixel.r), absf(padded_pixel.g - cropped_pixel.g)), maxf(absf(padded_pixel.b - cropped_pixel.b), absf(padded_pixel.a - cropped_pixel.a))))
+		if max_delta > EXPORT_RENDER_TOLERANCE:
+			reasons.append("padded/cropped delta %.4f" % max_delta)
+		comparison.max_delta = maxf(comparison.max_delta, max_delta)
+		cropped_view.queue_free()
+	preview.queue_free()
+	viewport.queue_free()
+	await process_frame
+	_print_case("fit_" + case_name, reasons.is_empty(), comparison.max_delta, reasons)
+	return reasons.is_empty()
+
+
+func _run_fit_atlas_edge(library: GSTLibrary) -> bool:
+	var reasons: Array[String] = []
+	var image: Image = Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var atlas: AtlasTexture = AtlasTexture.new()
+	atlas.atlas = ImageTexture.create_from_image(image)
+	atlas.region = Rect2(4, 0, 8, 8)
+	var fit: Dictionary = GSTFitResolver.resolve(atlas, GSTStack.FitMode.AUTO)
+	if fit.rect != Vector4(0, 0, 0.5, 1):
+		reasons.append("unexpected clipped bounds %s" % fit.rect)
+	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_foil.tres", library)
+	if not loaded.ok:
+		_print_case("fit_atlas_edge", false, -1.0, [loaded.reason])
+		return false
+	var material: ShaderMaterial = _export_material(loaded.stack, library, "fit_atlas_edge", reasons)
+	if material == null:
+		_print_case("fit_atlas_edge", false, -1.0, reasons)
+		return false
+	material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, 0.5)
+	var viewport: SubViewport = _build_export_viewport(atlas, material, Color.WHITE)
+	var sprite: Sprite2D = viewport.get_child(viewport.get_child_count() - 1) as Sprite2D
+	var scene_fit: Dictionary = GSTFitResolver.resolve(sprite, GSTStack.FitMode.AUTO)
+	sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, scene_fit.frame)
+	sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, scene_fit.rect)
+	root.add_child(viewport)
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	var rendered: Image = viewport.get_texture().get_image()
+	var inside_alpha: float = rendered.get_pixel(32, 64).a
+	var beyond_alpha: float = rendered.get_pixel(96, 64).a
+	if inside_alpha <= 0.0:
+		reasons.append("in-bounds atlas pixels absent")
+	print("EXPORT_RENDER fit_atlas_edge observed inside_alpha=%.4f beyond_alpha=%.4f" % [inside_alpha, beyond_alpha])
+	viewport.queue_free()
+	await process_frame
+	_print_case("fit_atlas_edge", reasons.is_empty(), 0.0, reasons)
+	return reasons.is_empty()
+
+
+func _run_fit_reload(library: GSTLibrary) -> bool:
+	var reasons: Array[String] = []
+	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_foil.tres", library)
+	if not loaded.ok:
+		_print_case("fit_reload", false, -1.0, [loaded.reason])
+		return false
+	var material: ShaderMaterial = _export_material(loaded.stack, library, "fit_reload", reasons)
+	if material == null:
+		_print_case("fit_reload", false, -1.0, reasons)
+		return false
+	material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, 0.5)
+	if ResourceSaver.save(material, GSTExportMaterial.material_path(EXPORT_DIR + "/fit_reload.gdshader")) != OK:
+		_print_case("fit_reload", false, -1.0, ["material save failed"])
+		return false
+	var scene: Node2D = Node2D.new()
+	for index: int in range(2):
+		var image: Image = Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+		image.fill(Color.TRANSPARENT)
+		image.fill_rect(Rect2i(index * 16, 0, 16, 32), Color.WHITE)
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = ImageTexture.create_from_image(image)
+		sprite.position = Vector2(32 + 64 * index, 64)
+		sprite.material = material
+		scene.add_child(sprite)
+		sprite.owner = scene
+		var fit: Dictionary = GSTFitResolver.resolve(sprite, GSTStack.FitMode.AUTO)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
+	var packed: PackedScene = PackedScene.new()
+	var path: String = EXPORT_DIR + "/fit_reload.tscn"
+	if packed.pack(scene) != OK or ResourceSaver.save(packed, path) != OK:
+		scene.free()
+		_print_case("fit_reload", false, -1.0, ["save failed"])
+		return false
+	var saved: PackedScene = ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if saved == null:
+		scene.free()
+		_print_case("fit_reload", false, -1.0, ["reload failed"])
+		return false
+	var restored: Node2D = saved.instantiate() as Node2D
+	var first: Sprite2D = restored.get_child(0) as Sprite2D
+	var second: Sprite2D = restored.get_child(1) as Sprite2D
+	if first.material != second.material or first.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) != Vector4(0, 0, 0.5, 1) or second.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) != Vector4(0.5, 0, 0.5, 1):
+		reasons.append("shared material or instance values changed")
+	var original_view: SubViewport = _new_viewport()
+	var restored_view: SubViewport = _new_viewport()
+	original_view.add_child(scene)
+	restored_view.add_child(restored)
+	var images: Array[Image] = await _render_viewports([original_view, restored_view])
+	var comparison: Dictionary = _compare(images[0], images[1])
+	if comparison.max_delta > EXPORT_RENDER_TOLERANCE:
+		reasons.append("scene reload pixels differ")
+	_print_case("fit_reload", reasons.is_empty(), comparison.max_delta, reasons)
+	return reasons.is_empty()
+
+
+func _run_fit_frames(library: GSTLibrary) -> bool:
+	var reasons: Array[String] = []
+	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_foil.tres", library)
+	if not loaded.ok:
+		_print_case("fit_frames", false, -1.0, [loaded.reason])
+		return false
+	var material: ShaderMaterial = _export_material(loaded.stack, library, "fit_frames", reasons)
+	if material == null:
+		_print_case("fit_frames", false, -1.0, reasons)
+		return false
+	material.set_shader_parameter(GSTUniformNames.ANIMATION_TIME, 0.5)
+	var image: Image = Image.create_empty(48, 48, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var areas: Array[Rect2i] = [Rect2i(2, 2, 8, 8), Rect2i(4, 3, 6, 6), Rect2i(1, 4, 7, 8), Rect2i(0, 0, 16, 16)]
+	for index: int in range(3):
+		var origin: Vector2i = Vector2i(8 + (index % 2) * 16, 8 + (index / 2) * 16)
+		image.fill_rect(Rect2i(origin + areas[index].position, areas[index].size), Color.WHITE)
+	var texture: Texture2D = ImageTexture.create_from_image(image)
+	var sheet: Sprite2D = Sprite2D.new()
+	sheet.texture = texture
+	sheet.region_enabled = true
+	sheet.region_rect = Rect2(8, 8, 32, 32)
+	sheet.hframes = 2
+	sheet.vframes = 2
+	sheet.position = Vector2(64, 64)
+	sheet.scale = Vector2(4, 4)
+	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sheet.material = material
+	var frames: SpriteFrames = SpriteFrames.new()
+	frames.add_animation(&"other")
+	for index: int in range(4):
+		var area: Rect2i = areas[index]
+		var origin: Vector2i = Vector2i(8 + (index % 2) * 16, 8 + (index / 2) * 16)
+		var atlas: AtlasTexture = AtlasTexture.new()
+		atlas.atlas = texture
+		atlas.region = Rect2(origin + area.position, area.size)
+		atlas.margin = Rect2(Vector2(area.position), Vector2(16, 16) - Vector2(area.size))
+		frames.add_frame(&"default" if index < 2 else &"other", atlas)
+	var animated: AnimatedSprite2D = AnimatedSprite2D.new()
+	animated.sprite_frames = frames
+	animated.position = sheet.position
+	animated.scale = sheet.scale
+	animated.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	animated.material = material
+	var sheet_fit: Dictionary = GSTFitResolver.resolve(sheet, GSTStack.FitMode.AUTO)
+	var animated_fit: Dictionary = GSTFitResolver.resolve(animated, GSTStack.FitMode.AUTO)
+	if sheet_fit.rect != animated_fit.rect or sheet_fit.frame != animated_fit.frame or not sheet_fit.reason.is_empty() or not animated_fit.reason.is_empty():
+		reasons.append("frame union differs")
+	for node: CanvasItem in [sheet, animated]:
+		node.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, sheet_fit.frame)
+		node.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, sheet_fit.rect)
+	var sheet_view: SubViewport = _new_viewport()
+	var animated_view: SubViewport = _new_viewport()
+	sheet_view.add_child(sheet)
+	animated_view.add_child(animated)
+	root.add_child(sheet_view)
+	root.add_child(animated_view)
+	var maximum: float = 0.0
+	for index: int in range(4):
+		sheet.frame = index
+		animated.animation = &"default" if index < 2 else &"other"
+		animated.frame = index % 2
+		for frame: int in range(SETTLE_FRAMES):
+			await process_frame
+		var sheet_image: Image = sheet_view.get_texture().get_image()
+		var animated_image: Image = animated_view.get_texture().get_image()
+		if index < 3 and not sheet_image.get_used_rect().has_area():
+			reasons.append("frame %d has no visible pixels" % index)
+		if index == 3 and (sheet_image.get_used_rect().has_area() or animated_image.get_used_rect().has_area()):
+			reasons.append("transparent frame is visible")
+		var comparison: Dictionary = _compare(sheet_image, animated_image)
+		maximum = maxf(maximum, comparison.max_delta)
+		if comparison.max_delta > EXPORT_RENDER_TOLERANCE:
+			reasons.append("frame %d differs by %.4f" % [index, comparison.max_delta])
+	if sheet.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) != sheet_fit.rect or animated.get_instance_shader_parameter(GSTUniformNames.FIT_RECT) != sheet_fit.rect:
+		reasons.append("frame switch changed fit")
+	sheet.frame = 0
+	animated.animation = &"default"
+	animated.frame = 0
+	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	animated.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	var fitted_linear: Dictionary = _compare(sheet_view.get_texture().get_image(), animated_view.get_texture().get_image())
+	var control: ShaderMaterial = ShaderMaterial.new()
+	control.shader = Shader.new()
+	control.shader.code = "shader_type canvas_item; void fragment() { COLOR = texture(TEXTURE, UV); }"
+	sheet.material = control
+	animated.material = control
+	for frame: int in range(SETTLE_FRAMES):
+		await process_frame
+	var control_linear: Dictionary = _compare(sheet_view.get_texture().get_image(), animated_view.get_texture().get_image())
+	print("EXPORT_RENDER fit_frames_linear observed fitted_delta=%.4f control_delta=%.4f" % [fitted_linear.max_delta, control_linear.max_delta])
+	sheet_view.queue_free()
+	animated_view.queue_free()
+	await process_frame
+	_print_case("fit_frames", reasons.is_empty(), maximum, reasons)
+	return reasons.is_empty()
+
+
 ## Renders `stack_path` both ways over `sprite_texture` and prints one
 ## EXPORT_RENDER line. `tint_expected` applies `modulate` to the preview
 ## render before comparing; every other case expects equal images.
-func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprite_texture: Texture2D, modulate: Color, tint_expected: bool, mode: String = "") -> bool:
+## `fit_enabled` enables Manual fit; `fit_source_*` also compares an Off control.
+func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprite_texture: Texture2D, modulate: Color, tint_expected: bool, mode: String = "", fit_enabled: bool = false) -> bool:
 	var load_result: Dictionary = GSTStackIO.load(stack_path, library)
 	if not load_result["ok"]:
 		_print_case(case_name, false, -1.0, ["load: %s" % load_result["reason"]])
 		return false
 	var stack: GSTStack = load_result["stack"]
+	if fit_enabled:
+		stack.fit_mode = GSTStack.FitMode.MANUAL
+		stack.fit_rect = Rect2(0.2, 0.25, 0.6, 0.5)
 
 	var fixed: Dictionary = {}
 	if not mode.is_empty():
@@ -207,20 +517,39 @@ func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprit
 	preview.set_image(sprite_texture)
 	preview.set_preset(GSTPreviewPresets.SPRITE)
 	preview.set_shader_material(preview_material)
+	if fit_enabled:
+		preview.set_fit(Vector4(0.2, 0.25, 0.6, 0.5), true)
 
 	var export_viewport: SubViewport = _build_export_viewport(sprite_texture, export_material, modulate)
+	if fit_enabled:
+		var sprite: Sprite2D = export_viewport.get_child(export_viewport.get_child_count() - 1) as Sprite2D
+		var fit: Dictionary = GSTFitResolver.resolve(sprite, stack.fit_mode, stack.fit_rect)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
 	root.add_child(export_viewport)
+	var control_viewport: SubViewport = null
+	var control_reasons: Array[String] = []
+	if case_name.begins_with("fit_source_"):
+		stack.fit_mode = GSTStack.FitMode.OFF
+		var control: ShaderMaterial = _export_material(stack, library, _case_stem(case_name) + "_off", control_reasons)
+		stack.fit_mode = GSTStack.FitMode.MANUAL
+		if control != null:
+			control_viewport = _build_export_viewport(sprite_texture, control, modulate)
+			root.add_child(control_viewport)
 
 	for frame: int in range(SETTLE_FRAMES):
 		await process_frame
 
 	var preview_image: Image = preview.get_viewport_image()
 	var export_image: Image = export_viewport.get_texture().get_image()
+	var control_image: Image = control_viewport.get_texture().get_image() if control_viewport != null else null
 	preview.queue_free()
 	export_viewport.queue_free()
+	if control_viewport != null:
+		control_viewport.queue_free()
 	await process_frame
 
-	var reasons: Array[String] = []
+	var reasons: Array[String] = control_reasons
 	if preview_image == null or preview_image.is_empty() or export_image == null or export_image.is_empty():
 		_print_case(case_name, false, -1.0, ["readback failed (null or empty image)"])
 		return false
@@ -232,6 +561,11 @@ func _run_case(case_name: String, stack_path: String, library: GSTLibrary, sprit
 		reasons.append("image sizes differ: %s vs %s" % [expected.get_size(), export_image.get_size()])
 	elif float(comparison["max_delta"]) > EXPORT_RENDER_TOLERANCE:
 		reasons.append("%d pixel(s) over tolerance %.3f" % [comparison["count"], EXPORT_RENDER_TOLERANCE])
+	if control_image != null:
+		var raw_comparison: Dictionary = _compare(control_image, export_image)
+		comparison.max_delta = maxf(comparison.max_delta, raw_comparison.max_delta)
+		if raw_comparison.max_delta > EXPORT_RENDER_TOLERANCE:
+			reasons.append("source sampling changed with fit")
 
 	_print_case(case_name, reasons.is_empty(), float(comparison["max_delta"]), reasons)
 	return reasons.is_empty()
@@ -331,9 +665,12 @@ func _timer_frame(view: SubViewport) -> Image:
 	return view.get_texture().get_image()
 
 
-func _timer_case(source: String, library: GSTLibrary, texture: Texture2D) -> bool:
+func _timer_case(source: String, library: GSTLibrary, texture: Texture2D, fitted: bool = false) -> bool:
 	var stack: GSTStack = _timer_stack(source, library)
-	var stem: String = "timer_" + source
+	if fitted:
+		stack.fit_mode = GSTStack.FitMode.MANUAL
+		stack.fit_rect = Rect2(0.2, 0.25, 0.6, 0.5)
+	var stem: String = ("fit_timer_" if fitted else "timer_") + source
 	var reasons: Array[String] = []
 	var material: ShaderMaterial = _export_material(stack, library, stem, reasons)
 	if material == null:
@@ -341,6 +678,11 @@ func _timer_case(source: String, library: GSTLibrary, texture: Texture2D) -> boo
 		return false
 	var key: StringName = GSTUniformNames.ANIMATION_TIME
 	var view: SubViewport = _build_export_viewport(texture, material, Color.WHITE)
+	if fitted:
+		var sprite: Sprite2D = view.get_child(view.get_child_count() - 1) as Sprite2D
+		var fit: Dictionary = GSTFitResolver.resolve(sprite, stack.fit_mode, stack.fit_rect)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+		sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
 	root.add_child(view)
 	var first: Image = await _timer_frame(view)
 	await create_timer(0.12).timeout
@@ -379,6 +721,11 @@ func _timer_case(source: String, library: GSTLibrary, texture: Texture2D) -> boo
 		if FileAccess.get_file_as_string(path).contains("shader_parameter/gst_anim_time"):
 			reasons.append("override survived re-export")
 		view = _build_export_viewport(texture, fresh, Color.WHITE)
+		if fitted:
+			var sprite: Sprite2D = view.get_child(view.get_child_count() - 1) as Sprite2D
+			var fit: Dictionary = GSTFitResolver.resolve(sprite, stack.fit_mode, stack.fit_rect)
+			sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+			sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
 		root.add_child(view)
 		first = await _timer_frame(view)
 		await create_timer(0.12).timeout
@@ -639,8 +986,12 @@ func _run_outline_texel_case(library: GSTLibrary) -> bool:
 ## texel stack's scaled by the node's pixel size. A null `sprite_texture`
 ## renders on a textureless ColorRect (pixel size 1 / COLORRECT_SIZE); else on
 ## a Sprite2D over `sprite_texture`.
-func _run_texel_pair_case(case_name: String, library: GSTLibrary, texel_stack: GSTStack, uv_stack: GSTStack, sprite_texture: Texture2D) -> bool:
+func _run_texel_pair_case(case_name: String, library: GSTLibrary, texel_stack: GSTStack, uv_stack: GSTStack, sprite_texture: Texture2D, fitted: bool = false) -> bool:
 	var reasons: Array[String] = []
+	if fitted:
+		for stack: GSTStack in [texel_stack, uv_stack]:
+			stack.fit_mode = GSTStack.FitMode.MANUAL
+			stack.fit_rect = Rect2(0.2, 0.25, 0.6, 0.5)
 	var texel_material: ShaderMaterial = _export_material(texel_stack, library, "%s_texel" % _case_stem(case_name), reasons)
 	var uv_material: ShaderMaterial = _export_material(uv_stack, library, "%s_uv" % _case_stem(case_name), reasons)
 	if texel_material == null or uv_material == null:
@@ -651,7 +1002,13 @@ func _run_texel_pair_case(case_name: String, library: GSTLibrary, texel_stack: G
 		if sprite_texture == null:
 			viewports.append(_build_color_rect_viewport(material, Color.WHITE))
 		else:
-			viewports.append(_build_export_viewport(sprite_texture, material, Color.WHITE))
+			var viewport: SubViewport = _build_export_viewport(sprite_texture, material, Color.WHITE)
+			if fitted:
+				var sprite: Sprite2D = viewport.get_child(viewport.get_child_count() - 1) as Sprite2D
+				var fit: Dictionary = GSTFitResolver.resolve(sprite, GSTStack.FitMode.MANUAL, Rect2(0.2, 0.25, 0.6, 0.5))
+				sprite.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+				sprite.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
+			viewports.append(viewport)
 	var images: Array[Image] = await _render_viewports(viewports)
 	if images[0] == null or images[1] == null:
 		_print_case(case_name, false, -1.0, ["readback failed (null or empty image)"])
@@ -830,20 +1187,24 @@ class Card extends Sprite2D:
 		started = true
 
 
-func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
+func _runtime_cards(library: GSTLibrary, texture: Texture2D, fitted: bool = false) -> bool:
 	var reasons: Array[String] = []
+	var case_name: String = "fit_runtime_cards" if fitted else "runtime_cards"
 	var loaded: Dictionary = GSTStackIO.load(RECIPE_DIR + "/sprite_classic_holographic.tres", library)
 	if not loaded.ok:
-		_print_case("runtime_cards", false, -1, [loaded.reason])
+		_print_case(case_name, false, -1, [loaded.reason])
 		return false
 	var stack: GSTStack = loaded.stack
+	if fitted:
+		stack.fit_mode = GSTStack.FitMode.MANUAL
+		stack.fit_rect = Rect2(0.2, 0.25, 0.6, 0.5)
 	var phase: GSTLayer = stack.layers[1]
 	var key: String = GSTUniformNames.animation_uniform(phase.id, "phase_offset", "input")
 	var views: Array[SubViewport] = []
 	var cards: Array[Card] = []
 	for source: String in ["object_position", "object_rotation"]:
 		phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", source)
-		var path: String = EXPORT_DIR + "/" + source + ".gdshader"
+		var path: String = EXPORT_DIR + "/" + ("fit_" if fitted else "") + source + ".gdshader"
 		var result: Dictionary = GSTExport.write(stack, library, path, true, GSTExport.Helper.WRITE)
 		if not result.has("helper_path") or not GSTShaderCompile.compiles(result.code):
 			reasons.append("export " + source + ": " + result.reason)
@@ -861,6 +1222,11 @@ func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
 			card.texture = texture
 			card.scale = Vector2.ONE * 96.0 / texture.get_width()
 			card.material = material
+			if fitted:
+				var fit_rect: Rect2 = Rect2(0.1 + 0.1 * cards.size(), 0.25, 0.6, 0.5)
+				var fit: Dictionary = GSTFitResolver.resolve(card, GSTStack.FitMode.MANUAL, fit_rect)
+				card.set_instance_shader_parameter(GSTUniformNames.FIT_FRAME, fit.frame)
+				card.set_instance_shader_parameter(GSTUniformNames.FIT_RECT, fit.rect)
 			var child: Node = script.new()
 			card.add_child(child)
 			view.add_child(card)
@@ -878,6 +1244,11 @@ func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
 			var sample: Variant = cards[i].material.get_shader_parameter(key)
 			if sample == null or not is_equal_approx(sample, expected[i]):
 				reasons.append("card %d input %s" % [i, sample])
+			if fitted:
+				var expected_rect: Vector4 = Vector4(0.1 + 0.1 * i, 0.25, 0.6, 0.5)
+				var expected_fit: Dictionary = GSTFitResolver.resolve(cards[i], GSTStack.FitMode.MANUAL, Rect2(expected_rect.x, expected_rect.y, expected_rect.z, expected_rect.w))
+				if cards[i].get_instance_shader_parameter(GSTUniformNames.FIT_FRAME) != expected_fit.frame or not (cards[i].get_instance_shader_parameter(GSTUniformNames.FIT_RECT) as Vector4).is_equal_approx(expected_rect):
+					reasons.append("card %d fit override" % i)
 			before.append(views[i].get_texture().get_image())
 			reasons.append_array(GSTRenderAssert.check(before[i]))
 		cards[0].position.x += 32
@@ -895,7 +1266,7 @@ func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
 		if copy == null or copy.animation != phase.animation or copy.id == phase.id:
 			reasons.append("duplicate binding")
 		phase.animation.phase_offset = GSTAnimation.defaults(phase, "phase_offset", "object_position")
-		var changed: Dictionary = GSTExport.write(stack, library, EXPORT_DIR + "/object_rotation.gdshader", true, GSTExport.Helper.WRITE)
+		var changed: Dictionary = GSTExport.write(stack, library, EXPORT_DIR + "/" + ("fit_" if fitted else "") + "object_rotation.gdshader", true, GSTExport.Helper.WRITE)
 		if not changed.has("helper_path") or not GSTShaderCompile.compiles(changed.code):
 			reasons.append("source switch " + changed.reason)
 		else:
@@ -907,5 +1278,5 @@ func _runtime_cards(library: GSTLibrary, texture: Texture2D) -> bool:
 			instance.free()
 	for view: SubViewport in views:
 		view.queue_free()
-	_print_case("runtime_cards", reasons.is_empty(), 0, reasons)
+	_print_case(case_name, reasons.is_empty(), 0, reasons)
 	return reasons.is_empty()

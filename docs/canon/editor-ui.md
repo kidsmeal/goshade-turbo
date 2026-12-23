@@ -23,6 +23,8 @@
 - Native rows bind through `set_object_and_property`; no Godot editor internals are patched. (`SHADER_TABS d7`)
 - Ineffective controls are read-only with the reason shown below them. (`EDITOR_UI d33`)
 - Raw `id`, `entry`, `kind_out`, `slots`, `params`, `coord`, `unit`, `exposed`, `animation` stay off the editing surface. (`EDITOR_UI d30`, `V0_3 d38`)
+- Fit offers Off, Auto and Manual beside Coord space. Manual exposes a normalized rectangle; non-`uv` spaces make the controls read-only and show the reason. (`GSTFitControls`)
+- Preview can use the selected sprite's configured frames for Auto bounds. Missing, empty or unsupported inputs use identity and report the reason. (`GSTMainPanel._sync_preview_fit`)
 
 ## Exposed row
 - A `float`, `int`, `color` or `vec3` param row has an `Expose` toggle on the slider line, after `Link`. `color` and `vec3` rows have no `Link`. Texture params have neither. (`V0_3 d43`, plan B6, `GSTInspectorColumn._add_expose_controls`)
@@ -38,6 +40,7 @@
 - Display the animated base before per-pixel links. Explain zero-span targets and disabled Reverse under Pulse. Warn when limits flatten motion. (`RECIPE_ANIMATION` Editor)
 - `Interact` enables hover, drag and the rotation handle. Reset restores the transform. Interactive inputs and Manual sliders remain live during pause. (`GSTPreviewAnimation.update`)
 - Pause, scrub and Resume control Clock at any speed, nonzero Movement speed, Time and idle together. Clock and scroll need no binding and leave the animated parameter count unchanged. (`GSTPreview.bind_animation`)
+- Turning Interact off while paused keeps Pause, scrub and time visible until playback resumes. (`GSTPreview._on_interact`)
 - Each document retains playback, Manual values and transform as viewing state. Rebinding writes retained seconds with `advance(0.0)` before the first draw. Removing the final timed source clears pause and resets seconds to `0`. (`GSTPreview.bind_animation`, `GSTPreviewAnimation.configure`)
 - Preview and helper share `gst_animation_template.gd`. Sample the pointer in local space and the transformed rect center in viewport space. Movement uses center velocity. Clear history on target changes, reset and pause transitions. (`RECIPE_ANIMATION` Preview)
 

@@ -54,6 +54,8 @@
 
 ## Coord space
 - Stack-level `coord_space`: `uv` (default), `screen_uv`, `local`. (`DESIGN.md d11`)
+- Fit stores Off, Auto or Manual and a retained normalized rectangle. Auto unions visible pixels across configured frames; Manual uses the authored rectangle. Fit affects generator coordinates in `uv` space only. (`GSTFitResolver`, `GSTCodegen`)
+- Missing, empty or unsupported inputs use identity fit and report a reason. Apply writes computed values per node; changing texture or frame geometry requires Apply again. (`GSTFitResolver`, `GSTApply`)
 - `local` is `VERTEX / gst_rect_size`, computed in `vertex()` and passed through a varying, because `VERTEX` in `fragment()` is screen space. (`DESIGN.md d11`, `PLAN.md B5`)
 - `gst_rect_size` defaults to `vec2(1.0)` in an export; the user sets it to the node's rect size. (`PLAN.md B5`, `docs/USAGE.md` `local` section)
 - A shared material cannot hold a per-node `gst_rect_size`, so Apply is refused in `local` space. A script-free `local` definition is out of v0.3. (`V0_3 d42`)

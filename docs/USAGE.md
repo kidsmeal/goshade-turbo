@@ -333,6 +333,8 @@ The readout shows the animated base before the link varies it per pixel.
   with Time and idle. Drag the slider to pause at a specific time.
   `Resume` continues from there. Pointer, transform and Manual inputs stay live.
   Each tab keeps its own preview time.
+- If you turn `Interact` off while paused, the playback controls remain
+  visible until you resume.
 - `Manual` uses a preview slider from `0` to `1`. Preview values and
   transforms stay out of saves and undo.
 
@@ -503,6 +505,26 @@ tooltip, in this order:
 2. `Apply: save the stack first.`
 3. `Apply: local coord space needs a per-node rect size, which a shared material cannot hold.`
 4. `Apply: close the picker first.`
+
+## Fit
+
+Fit adjusts generator coordinates in `uv` space. Choose `Off` for the full
+frame, `Auto` for the union of visible pixels across configured frames, or
+`Manual` to enter a normalized rectangle. The Manual rectangle remains saved
+when another mode is selected.
+
+Select one `Sprite2D` or `AnimatedSprite2D`, then choose `Use selected sprite`
+in Preview to use its frames. Missing textures, empty Auto results and
+unsupported geometry use identity fit and show a reason. Fit is inactive
+outside `uv` space. Source sampling and texture transparency retain their
+original coordinates.
+
+Keep atlas regions inside the backing image. Regions extending beyond it can
+draw clamped edge pixels outside the bounds used by Auto fit.
+
+Apply writes fit values to each selected node, so nodes can share a material.
+Apply again after changing the texture, frame layout or draw rectangle. Frame
+and animation switches within the configured layout do not require reapply.
 
 ## `local` coordinate space
 

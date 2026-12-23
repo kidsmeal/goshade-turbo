@@ -83,10 +83,22 @@ three coord spaces):
 godot --path . --rendering-driver opengl3 -s res://tests/run_tap_probe_render.gd
 ```
 
+Auto Fit proof (GPU readback, run once with and once without snapping):
+
+```bash
+godot --path . --rendering-method gl_compatibility -s res://tests/run_auto_fit_proof.gd
+godot --path . --rendering-method gl_compatibility -s res://tests/run_auto_fit_proof.gd -- --snap
+```
+
+Repeat with `mobile` and `forward_plus`; require `FIT_PROOF SUMMARY fail=0`
+and exit `0` for each run.
+
 Export render harness (GPU runner). Renders every recipe and sandbox stack,
 plus the fixed cases `fixed:modulate`, `fixed:non_square`, `fixed:atlas`,
 `fixed:schema3_uv_regression`, `fixed:outline_texel_32x64`,
 `fixed:texel_colorrect`, `fixed:texel_in_tap` and `fixed:clouds_material`,
+`fit_auto`, `fit_manual`, `fit_empty`, `fit_atlas_edge`, `fit_reload`,
+`fit_frames`, fitted source and tap cases, and fitted animation cases,
 the `editor_save:<recipe>` cases (an editor-style material save followed by a
 re-export must leave no non-texture `shader_parameter/` line),
 and the `observe:pixel_size`
@@ -98,6 +110,10 @@ PASS|FAIL max_delta=<v>` line per case and exits `1` on any failure:
 ```bash
 godot --path . --rendering-driver opengl3 -s res://tests/run_export_render_checks.gd
 ```
+
+The fitted sheet/atlas comparison uses nearest filtering for its pixel
+assertion. Linear filtering can produce different edge samples on trimmed
+atlas quads; the runner also reports fitted and unshaded control deltas.
 
 Reserved-name probe. Compiles `uniform float <name>;` for every Godot name
 an exposed uniform may not take, on the running engine. It prints an engine

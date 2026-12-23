@@ -77,3 +77,52 @@ try {
 ```
 
 Inspect every log for `FAIL`, `ERROR:`, `SCRIPT ERROR`, and parse errors. Acceptance requires exit `0`, `FIT_PROOF SUMMARY fail=0`, no such errors, and the assertions described above.
+
+## Phase 9 regression matrix
+
+All runs used an isolated project and data directories on an NVIDIA GeForce
+RTX 5070 Ti Laptop GPU. Compatibility used OpenGL; Mobile and Forward+ used
+Vulkan. Godot versions were `4.4.stable.official.4c311cbee`,
+`4.6.2.stable.official.71f334935` and `4.7.stable.official.5b4e0cb0f`.
+
+Each pair passed the final export runner with `149 case(s)`, exit `0` and
+maximum asserted per-channel delta `0.0078`. Each proof runner passed with
+snap off and on, `FIT_PROOF SUMMARY fail=0` and exit `0`. Render, recipe
+motion, tap probe, Disintegrate and Sprite Glow runners passed with exit `0`.
+Disintegrate's maximum error was `0/255`; Sprite Glow passed its independent
+`1/255` comparison and pooled benchmark on every pair.
+
+The unit suite on each engine exited `0`: `GST tests: 56 file(s), 624 test
+method(s), 0 failure(s)`. This includes the Phase 4 Auto/tap compile case
+`test_nested_texel_taps_forward_fit`.
+
+| Godot | Backend | Glow GST / reference median (µs) |
+| --- | --- | --- |
+| 4.4 | Compatibility | 636.0 / 769.0 |
+| 4.4 | Mobile | 676.0 / 791.0 |
+| 4.4 | Forward+ | 478.0 / 557.0 |
+| 4.6.2 | Compatibility | 501.0 / 585.0 |
+| 4.6.2 | Mobile | 475.0 / 552.0 |
+| 4.6.2 | Forward+ | 472.5 / 552.0 |
+| 4.7 | Compatibility | 498.0 / 576.0 |
+| 4.7 | Mobile | 478.5 / 549.0 |
+| 4.7 | Forward+ | 473.0 / 549.0 |
+
+Commands used `godot --path <copy> --rendering-method <backend> -s
+res://tests/<runner>.gd`. Glow additionally used `--disable-vsync
+--resolution 320x200` and `-- --recipe sprite_glow`; Disintegrate used
+`-- --recipe disintegrate`. Snap proof added `-- --snap`. Logs and exit codes
+are in `.gantry/afv2p9-matrix/` and `.gantry/afv2p9-matrix-summary.log`.
+The earlier 4.4 Forward+ export failure used the superseded linear-filter
+comparison and is replaced by `export-final-forward_plus.log`.
+
+## Phase 9 atlas edge observation
+
+- Godot `4.4` Compatibility rendered an atlas region extending past its
+  backing image with alpha `1.0000` inside and beyond the backing edge.
+- Auto fit clipped its bounds to the backing image. The rendered edge pixels
+  therefore extended beyond those bounds. Keep atlas regions inside the image.
+- All nine engine/backend pairs showed the same `1.0000` alpha samples.
+- The sheet/trimmed-atlas fixture uses nearest filtering for its `0.02`
+  assertion. On Godot `4.6.2` Compatibility the nearest delta was `0.0000`;
+  linear filtering produced `0.3765` for both fitted and unshaded controls.
