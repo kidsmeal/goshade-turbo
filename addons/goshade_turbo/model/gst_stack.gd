@@ -10,6 +10,10 @@ enum CoordSpace {
 	LOCAL,
 }
 
+enum FitMode { OFF, AUTO, MANUAL }
+
+@export var fit_mode: FitMode = FitMode.OFF
+@export var fit_rect: Rect2 = Rect2(0, 0, 1, 1)
 @export var coord_space: CoordSpace = CoordSpace.UV
 ## Order is stack order. Index 0 is bottom.
 @export var layers: Array[GSTLayer] = []

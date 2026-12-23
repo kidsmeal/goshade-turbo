@@ -6,15 +6,16 @@ extends RefCounted
 ## exported .gdshader. GSTCodegen._header_lines calls header_line().
 ##
 ## Schema: {schema: int, coord_space: String, output_color: String,
-## output_alpha: String, next_id: int, layers: [{id, entry, kind_out, slots,
-## params, coord, label?, enabled?, param_links?, unit?, exposed?, animation?}]}. coord_space is "uv" |
-## "screen_uv" | "local". Vectors serialize as [x, y] / [x, y, z]; colors as
+## output_alpha: String, next_id: int, fit?: {mode: "off"|"auto"|"manual",
+## rect: [x, y, w, h]}, layers: [{id, entry, kind_out, slots, params, coord,
+## label?, enabled?, param_links?, unit?, exposed?, animation?}]}. coord_space
+## is "uv" | "screen_uv" | "local". Vectors serialize as [x, y] / [x, y, z]; colors as
 ## [r, g, b, a]. A texture param serializes as its resource_path string, an
 ## unset one as null (decision 27). coord is null for an operator layer.
 ## label, enabled and param_links are written only when non-default, so a
 ## stack using none of them differs from its v0.1 header only in `schema`
-## (decision 23). Animation requires schema 5. Otherwise the schema
-## is 4 when any layer uses a v0.3 model field (V0_3
+## (decision 23). Nondefault fit requires schema 6; animation requires schema 5.
+## Otherwise the schema is 4 when any layer uses a v0.3 model field (V0_3
 ## decision 36): `unit == "texel"`, a non-empty `exposed`, or a non-null coord
 ## block on `source/texture` or `source/screen`. Otherwise it is 3 when any
 ## filter's input slot targets a non-source layer (a tap, field taps design
@@ -38,8 +39,10 @@ const HEADER_PREFIX: String = "// stack: "
 ## The highest schema serialize() writes. 2 added label, enabled and
 ## param_links (decision 23); 3 marks a stack with a tapping filter; 4 marks a
 ## stack using a v0.3 model field (`unit`, `exposed`, a source coord block).
-## Schema 5 adds animation bindings.
-const SCHEMA_VERSION: int = 5
+## Schema 5 adds animation bindings; schema 6 adds authored fit.
+const SCHEMA_VERSION: int = 6
+const ANIMATION_SCHEMA_VERSION: int = 5
+const FIT_SCHEMA_VERSION: int = 6
 ## Written for v0.3 model fields when no layer has animation bindings.
 const V0_3_SCHEMA_VERSION: int = 4
 ## Written when a filter taps a non-source layer and no v0.3 field is used.
@@ -49,7 +52,7 @@ const UNTAPPED_SCHEMA_VERSION: int = 2
 ## Every schema parse() opens. Schema 1 opens with label, enabled and
 ## param_links at their defaults (decision 23); schemas 1 to 3 open with `unit`
 ## and `exposed` at their defaults.
-const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3, 4, 5]
+const ACCEPTED_SCHEMAS: Array[int] = [1, 2, 3, 4, 5, 6]
 ## The `unit` values a schema 4 header may carry.
 const UNITS: Array[StringName] = [&"uv", &"texel"]
 ## Entries whose coord block is a v0.3 model field (V0_3 decision 44).
@@ -76,6 +79,8 @@ static func serialize(stack: GSTStack, library: GSTLibrary = null, body_revision
 		"next_id": stack.next_id,
 		"layers": _layers_to_json(stack.layers),
 	}
+	if _has_fit(stack):
+		data["fit"] = {"mode": ["off", "auto", "manual"][int(stack.fit_mode)], "rect": [stack.fit_rect.position.x, stack.fit_rect.position.y, stack.fit_rect.size.x, stack.fit_rect.size.y]}
 	if body_revision != 1:
 		data["gen"] = body_revision
 	return JSON.stringify(data)
@@ -108,11 +113,17 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	if not ACCEPTED_SCHEMAS.has(schema):
 		return {"ok": false, "stack": null, "reason": "unknown stack header schema %d (expected %d)" % [schema, SCHEMA_VERSION], "missing_textures": missing_textures, "gen": 0}
 
+	var fit_stack: GSTStack = GSTStack.new()
+	if schema >= FIT_SCHEMA_VERSION and data.has("fit"):
+		var fit_reason: String = _read_fit(data["fit"], fit_stack)
+		if not fit_reason.is_empty():
+			return {"ok": false, "stack": null, "reason": fit_reason, "missing_textures": missing_textures, "gen": 0}
+
 	var reason: String = _layer_data_error(data.get("layers", []), schema)
 	if not reason.is_empty():
 		return {"ok": false, "stack": null, "reason": reason, "missing_textures": missing_textures, "gen": 0}
 
-	var stack: GSTStack = GSTStack.new()
+	var stack: GSTStack = fit_stack
 	stack.coord_space = _coord_space_from_string(String(data.get("coord_space", "uv")))
 	stack.output_color = StringName(String(data.get("output_color", "")))
 	stack.output_alpha = StringName(String(data.get("output_alpha", "")))
@@ -127,10 +138,34 @@ static func parse(line: String, library: GSTLibrary) -> Dictionary:
 	return {"ok": true, "stack": stack, "reason": "", "missing_textures": missing_textures, "gen": int(data.get("gen", 1))}
 
 
+static func _has_fit(stack: GSTStack) -> bool:
+	return stack.fit_mode != GSTStack.FitMode.OFF or stack.fit_rect != Rect2(0, 0, 1, 1)
+
+
+static func _read_fit(value: Variant, stack: GSTStack) -> String:
+	if not value is Dictionary:
+		return "Fit must be a dictionary."
+	var fit: Dictionary = value
+	var mode: Variant = fit.get("mode")
+	if not mode is String or mode not in ["off", "auto", "manual"]:
+		return "Unknown fit mode."
+	var rect: Variant = fit.get("rect")
+	if not rect is Array or rect.size() != 4:
+		return "Fit rectangle must contain four numbers."
+	for component: Variant in rect:
+		if not (component is int or component is float) or not is_finite(float(component)):
+			return "Fit rectangle must contain four finite numbers."
+	stack.fit_mode = ["off", "auto", "manual"].find(mode)
+	stack.fit_rect = Rect2(float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
+	return GSTStackOps.fit_error(stack)
+
+
 static func _schema_for(stack: GSTStack, library: GSTLibrary) -> int:
+	if _has_fit(stack):
+		return FIT_SCHEMA_VERSION
 	for layer: GSTLayer in stack.layers:
 		if not layer.animation.is_empty():
-			return SCHEMA_VERSION
+			return ANIMATION_SCHEMA_VERSION
 	if _uses_v0_3_field(stack):
 		return V0_3_SCHEMA_VERSION
 	if _has_tapping_filter(stack, library):
@@ -150,7 +185,7 @@ static func _uses_v0_3_field(stack: GSTStack) -> bool:
 
 
 ## Schemas 4 and above refuse units outside UNITS. Earlier schemas ignore unit.
-## Schema 5 also checks container types before assigning typed resource fields.
+## Schema 5 and later check container types before assigning typed resource fields.
 static func _layer_data_error(layers_data: Variant, schema: int) -> String:
 	if schema >= 5 and not layers_data is Array:
 		return "Expected an array of layers."

@@ -20,7 +20,8 @@ extends RefCounted
 const STAGING_PATH: String = "user://gst_stack_io_staging.tres"
 
 
-## Saves `stack` to `path`. `{ok, reason}`. A stack with no `missing_params`
+## Saves `stack` to `path`. `{ok, reason}`. Invalid fit is refused.
+## A stack with no `missing_params`
 ## entry is one `ResourceSaver.save`. Otherwise (V0_3_1 decisions 49 and 51)
 ## every layer's entry is written into the `.tres` as an
 ## `[ext_resource type="Texture2D"]` line without a `uid=` (the file is
@@ -33,7 +34,10 @@ const STAGING_PATH: String = "user://gst_stack_io_staging.tres"
 ## `reason` names the step and the paths not written. A `.gst_bak` that cannot
 ## be removed after the swap keeps `ok = true` and is named in `reason`.
 static func save(stack: GSTStack, path: String) -> Dictionary:
-	var reason: String = GSTAnimation.stack_error(stack)
+	var reason: String = GSTStackOps.fit_error(stack)
+	if not reason.is_empty():
+		return {"ok": false, "reason": reason}
+	reason = GSTAnimation.stack_error(stack)
 	if not reason.is_empty():
 		return {"ok": false, "reason": reason}
 	var entries: Array[String] = _missing_paths(stack)
@@ -222,6 +226,8 @@ const SUBSTITUTED_PATH: String = "user://gst_stack_io_missing_ext.tres"
 ## refused naming the entry and layer; downstream codegen and inspector calls
 ## cannot report the cause. On success every layer's `manifest` is set.
 ##
+## Invalid fit is refused with a reason; no partial stack is returned.
+##
 ## Every layer's `exposed` names must pass GSTStackOps.validate_exposed_stack
 ## or the load is refused with a reason naming the layer, the param and the
 ## rule (V0_3 decision 43, plan B7); no partial stack is returned.
@@ -275,7 +281,10 @@ static func load(path: String, library: GSTLibrary) -> Dictionary:
 			}
 		layer.manifest = entry
 
-	var reason: String = GSTAnimation.stack_error(stack)
+	var reason: String = GSTStackOps.fit_error(stack)
+	if not reason.is_empty():
+		return {"ok": false, "stack": null, "reason": "%s refused: %s" % [path, reason], "missing_textures": missing_textures}
+	reason = GSTAnimation.stack_error(stack)
 	if not reason.is_empty():
 		return {"ok": false, "stack": null, "reason": "%s refused: %s" % [path, reason], "missing_textures": missing_textures}
 	var exposed_check: Dictionary = GSTStackOps.validate_exposed_stack(stack, library)

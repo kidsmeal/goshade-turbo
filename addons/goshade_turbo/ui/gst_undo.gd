@@ -732,6 +732,58 @@ func _raw_set_output_alpha(value: StringName) -> void:
 	_stack.output_alpha = value
 
 
+## Sets authored fit mode as one document action.
+## Wired-by: phase 5 fit controls.
+func set_fit_mode(mode: int) -> Dictionary:
+	var previous: int = int(_stack.fit_mode)
+	_stack.fit_mode = mode
+	var reason: String = GSTStackOps.fit_error(_stack)
+	_stack.fit_mode = previous
+	if not reason.is_empty():
+		return {"ok": false, "reason": reason}
+	if previous == mode:
+		return {"ok": true, "reason": ""}
+	_raw_set_fit_mode(mode)
+	_create_action("GST: fit mode")
+	_undo_redo.add_do_method(_raw_set_fit_mode.bind(mode))
+	_undo_redo.add_undo_method(_raw_set_fit_mode.bind(previous))
+	_undo_redo.add_do_method(_notify)
+	_undo_redo.add_undo_method(_notify)
+	_undo_redo.commit_action(false)
+	_notify()
+	return {"ok": true, "reason": ""}
+
+
+func _raw_set_fit_mode(mode: int) -> void:
+	_stack.fit_mode = mode
+
+
+## Sets authored fit rectangle as one document action.
+## Wired-by: phase 5 fit controls.
+func set_fit_rect(rect: Rect2) -> Dictionary:
+	var previous: Rect2 = _stack.fit_rect
+	_stack.fit_rect = rect
+	var reason: String = GSTStackOps.fit_error(_stack)
+	_stack.fit_rect = previous
+	if not reason.is_empty():
+		return {"ok": false, "reason": reason}
+	if previous == rect:
+		return {"ok": true, "reason": ""}
+	_raw_set_fit_rect(rect)
+	_create_action("GST: fit rectangle")
+	_undo_redo.add_do_method(_raw_set_fit_rect.bind(rect))
+	_undo_redo.add_undo_method(_raw_set_fit_rect.bind(previous))
+	_undo_redo.add_do_method(_notify_property)
+	_undo_redo.add_undo_method(_notify_property)
+	_undo_redo.commit_action(false)
+	_notify_property()
+	return {"ok": true, "reason": ""}
+
+
+func _raw_set_fit_rect(rect: Rect2) -> void:
+	_stack.fit_rect = rect
+
+
 ## Sets stack.coord_space (uv / screen_uv / local). coord_space is a
 ## stack-level enum, not a layer reference, so this is never refused. A no-op
 ## selection registers no action.

@@ -211,8 +211,18 @@ func _run_initial(plugin: EditorPlugin, panel: GSTMainPanel) -> void:
 	# --- Confirmed-quit setup: two dirty documents, one untitled and one with
 	# an unwritable current_path, identified by a stack.next_id marker the
 	# next process can look up. ---
-	var quit_untitled: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
+	var quit_source: Dictionary = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", panel.get_library())
+	var quit_stack: GSTStack = quit_source.get("stack") as GSTStack
+	if quit_stack == null:
+		_check("quit_fit_source", false, "recipe load failed")
+		_finish(plugin)
+		return
+	var quit_untitled: GSTDocument = await panel.open_document(quit_stack, "", false)
 	await plugin.get_tree().process_frame
+	panel.get_undo().set_fit_mode(GSTStack.FitMode.MANUAL)
+	panel.get_undo().set_fit_rect(Rect2(0.125, 0.25, 0.5, 0.5))
+	var quit_layer: GSTLayer = quit_untitled.stack.layers[1]
+	panel.get_undo().set_animation(quit_layer.id, "phase_offset", GSTAnimation.defaults(quit_layer, "phase_offset", "manual"))
 	quit_untitled.stack.next_id = QUIT_UNTITLED_MARKER
 
 	var quit_failed: GSTDocument = await panel.open_document(GSTStack.new(), "", false)
@@ -300,7 +310,14 @@ func _close_current_scene(plugin: EditorPlugin) -> void:
 func _check_record_schema_round_trip(panel: GSTMainPanel) -> void:
 	var dir: String = ProjectSettings.globalize_path("user://gst_recovery_schema_check")
 	_wipe_dir_contents(dir)
-	var stack: GSTStack = GSTStack.new()
+	var source: Dictionary = GSTStackIO.load("res://addons/goshade_turbo/recipes/sprite_classic_holographic.tres", panel.get_library())
+	var stack: GSTStack = source.get("stack") as GSTStack
+	if stack == null:
+		_check("record_schema_round_trip", false, "recipe load failed")
+		return
+	stack.fit_mode = GSTStack.FitMode.MANUAL
+	stack.fit_rect = Rect2(0.125, 0.25, 0.5, 0.5)
+	stack.layers[1].animation["phase_offset"] = GSTAnimation.defaults(stack.layers[1], "phase_offset", "manual")
 	stack.next_id = 99
 	var write_result: Dictionary = GSTDocumentRecovery.write_record(dir, stack, "res://original.tres", true, "fire", false, true)
 	var loaded: Dictionary = GSTDocumentRecovery.load_all(dir, panel.get_library())
@@ -315,6 +332,8 @@ func _check_record_schema_round_trip(panel: GSTMainPanel) -> void:
 		and bool(entry.get("recipe_open", false)) == true and String(entry.get("recipe_name", "")) == "fire"
 		and bool(entry.get("reopened_import", false)) == false and bool(entry.get("save_failed", false)) == true
 		and loaded_stack != null and loaded_stack.next_id == 99
+		and loaded_stack.fit_mode == stack.fit_mode and loaded_stack.fit_rect == stack.fit_rect
+		and loaded_stack.layers[1].animation == stack.layers[1].animation
 	)
 	_check("record_schema_round_trip", schema_ok, "write_result=%s entry_keys=%s" % [write_result, entry.keys()])
 	_wipe_dir_contents(dir)
@@ -1065,6 +1084,8 @@ func _verify_fresh_open(plugin: EditorPlugin, panel: GSTMainPanel, stage: Dictio
 	var recovered_failed: GSTDocument = _find_by_marker(docs, named_failed_marker)
 	var untitled_ok: bool = recovered_untitled != null and recovered_untitled.is_dirty() and recovered_untitled.current_path.is_empty()
 	var failed_ok: bool = recovered_failed != null and recovered_failed.is_dirty() and recovered_failed.current_path == named_failed_path
+	var fit_animation_ok: bool = recovered_untitled != null and recovered_untitled.stack.fit_mode == GSTStack.FitMode.MANUAL and recovered_untitled.stack.fit_rect == Rect2(0.125, 0.25, 0.5, 0.5) and not recovered_untitled.stack.layers[1].animation.is_empty()
+	_check("restored_fit_and_animation", fit_animation_ok, "fit_animation_ok=%s" % fit_animation_ok)
 	_check("restoration_before_entry", start_screen_hidden and untitled_ok and failed_ok, "start_screen_hidden=%s untitled_ok=%s failed_ok=%s document_count=%d" % [start_screen_hidden, untitled_ok, failed_ok, docs.size()])
 	print("SMOKE_RECOVERY recovery_dir=%s listing_after_reopen=%s" % [dir, _list_dir(dir)])
 

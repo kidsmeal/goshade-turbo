@@ -59,7 +59,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Blockers:** Engine/backend availability or an unsupported required mapping.
 
 ## Phase 2: Validated fit persistence
-**Status:** pending
+**Status:** committed
 **Goal:** Persist authored fit settings without changing default headers or existing animation recovery.
 
 **Files:**
@@ -267,6 +267,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Goal:** Verify fitted preview and standalone export behavior across the current renderer matrix.
 
 **Files:**
+- `docs/canon/stack-model.md`, `docs/canon/glossary.md`
 - `tests/run_export_render_checks.gd`
 - `tests/run_auto_fit_proof.gd` (existing regression)
 - `tests/run_free_sprite_render_checks.gd` (existing regression)

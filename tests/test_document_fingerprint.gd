@@ -42,6 +42,8 @@ func _changed_value(value: Variant) -> Variant:
 			return String(value) + "x"
 		TYPE_STRING_NAME:
 			return StringName(String(value) + "x")
+		TYPE_RECT2:
+			return Rect2(0.1, 0.2, 0.5, 0.5)
 		TYPE_VECTOR2:
 			return (value as Vector2) + Vector2(0.25, 0.5)
 		TYPE_DICTIONARY:

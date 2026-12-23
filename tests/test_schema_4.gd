@@ -60,10 +60,10 @@ func _layer_keys(stack: GSTStack, index: int) -> Array:
 
 
 func test_header_constants_name_the_schema_ladder() -> void:
-	assert_eq(GSTHeader.SCHEMA_VERSION, 5, "highest written schema is 5")
+	assert_eq(GSTHeader.SCHEMA_VERSION, 6, "highest written schema is 6")
 	assert_eq(GSTHeader.TAPPED_SCHEMA_VERSION, 3, "tapped stacks write schema 3")
 	assert_eq(GSTHeader.UNTAPPED_SCHEMA_VERSION, 2, "untapped stacks write schema 2")
-	assert_eq(GSTHeader.ACCEPTED_SCHEMAS, [1, 2, 3, 4, 5] as Array[int], "schemas 1 to 5 are accepted")
+	assert_eq(GSTHeader.ACCEPTED_SCHEMAS, [1, 2, 3, 4, 5, 6] as Array[int], "schemas 1 to 6 are accepted")
 
 
 func test_schema_4_when_any_layer_uses_texel_unit() -> void:
@@ -202,13 +202,13 @@ func test_schema_4_accepts_uv_and_texel_unit_values() -> void:
 		assert_true(GSTHeader.parse(line, lib)["ok"], "unit %s parses" % unit)
 
 
-func test_schema_6_is_refused_and_reports_schema_5_as_expected() -> void:
+func test_schema_7_is_refused_and_reports_schema_6_as_expected() -> void:
 	var lib: GSTLibrary = _scanned_library()
-	var line: String = "// stack: {\"schema\":6,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
+	var line: String = "// stack: {\"schema\":7,\"coord_space\":\"uv\",\"output_color\":\"\",\"output_alpha\":\"\",\"next_id\":0,\"layers\":[]}"
 	var parsed: Dictionary = GSTHeader.parse(line, lib)
-	assert_false(parsed["ok"], "schema 6 is refused")
-	assert_true(String(parsed["reason"]).contains("unknown stack header schema 6"), "refusal names the schema: %s" % parsed["reason"])
-	assert_true(String(parsed["reason"]).contains("(expected 5)"), "refusal reports 5 as the highest: %s" % parsed["reason"])
+	assert_false(parsed["ok"], "schema 7 is refused")
+	assert_true(String(parsed["reason"]).contains("unknown stack header schema 7"), "refusal names the schema: %s" % parsed["reason"])
+	assert_true(String(parsed["reason"]).contains("(expected 6)"), "refusal reports 6 as the highest: %s" % parsed["reason"])
 
 
 func test_export_header_carries_schema_4_and_reopens() -> void:

@@ -34,6 +34,22 @@ const EXPOSABLE_PARAM_TYPES: Array[String] = ["float", "int", "color", "vec3"]
 const AMOUNT_SUFFIX: String = "_amount"
 
 
+## Validates authored fit settings for edits and persistence.
+static func fit_error(stack: GSTStack) -> String:
+	if int(stack.fit_mode) < GSTStack.FitMode.OFF or int(stack.fit_mode) > GSTStack.FitMode.MANUAL:
+		return "Unknown fit mode."
+	var rect: Rect2 = stack.fit_rect
+	if not is_finite(rect.position.x) or not is_finite(rect.position.y) or not is_finite(rect.size.x) or not is_finite(rect.size.y):
+		return "Fit rectangle must contain finite values."
+	if rect.position.x < 0.0 or rect.position.y < 0.0:
+		return "Fit rectangle origin must be nonnegative."
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return "Fit rectangle extents must be positive."
+	if rect.end.x > 1.0 + 0.000001 or rect.end.y > 1.0 + 0.000001:
+		return "Fit rectangle must stay within the frame."
+	return ""
+
+
 ## True for a source/texture or source/screen layer stored with no coord block
 ## (every pre-v0.3 stack, V0_3 decision 44). The block is identity until the
 ## first edit stores a real one.

@@ -177,7 +177,7 @@ func is_dirty() -> bool:
 
 
 ## Deterministic content fingerprint: every field of the on-disk schema
-## (coord_space, next_id, output_color, output_alpha, each layer's
+## (coord_space, fit_mode, fit_rect, next_id, output_color, output_alpha, each layer's
 ## id/entry/kind_out/slots/params/coord/label/enabled/param_links, plus the
 ## runtime-only missing_params paths), keys sorted. Excludes paths, layout,
 ## selection, history position, and session metadata. Never uses ResourceSaver's text: it assigns each sub_resource id
@@ -194,6 +194,8 @@ static func compute_fingerprint(stack: GSTStack) -> String:
 		return ""
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append("coord_space=%d" % int(stack.coord_space))
+	parts.append("fit_mode=%d" % int(stack.fit_mode))
+	parts.append("fit_rect=%s" % var_to_str(stack.fit_rect))
 	parts.append("next_id=%d" % stack.next_id)
 	parts.append("output_color=%s" % String(stack.output_color))
 	parts.append("output_alpha=%s" % String(stack.output_alpha))
