@@ -97,7 +97,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Wired-by:** Phase 5 fit controls; phase 6 preview; phase 7 Apply.
 
 ## Phase 3: Shared geometry and alpha resolver
-**Status:** pending
+**Status:** committed
 **Goal:** Resolve deterministic frame geometry and normalized bounds for Preview and Apply.
 
 **Files:**
@@ -209,6 +209,7 @@ Source files per phase: phase 1: `0`, phase 2: `6`, phase 3: `1`, phase 4: `2`, 
 **Goal:** Assign shared materials and independent node fit values in one scene undo action.
 
 **Files:**
+- `addons/goshade_turbo/ui/gst_fit_resolver.gd`
 - `addons/goshade_turbo/ui/gst_apply.gd`
 - `addons/goshade_turbo/ui/gst_main_panel.gd`
 - `tests/gst_editor_apply_smoke.gd`
